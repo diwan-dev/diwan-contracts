@@ -1,0 +1,84 @@
+# Diwan Contracts
+
+Diwan Contracts is a set of shared Java interfaces. The Diwan libraries implement these
+interfaces and accept them as input, so one library can convert or read another library's objects
+without knowing their classes. It has no runtime dependency.
+
+Version 0.1.0 has one contract: `Arrayable<K, V>`.
+
+## Install
+
+Diwan Contracts is not published yet. Until it is, run `./gradlew publishToMavenLocal` in this
+repository, add `mavenLocal()` to your repositories, and depend on `0.1.0-SNAPSHOT`. The `0.1.0`
+snippets below apply after the release.
+
+Gradle (Kotlin DSL):
+
+```kotlin
+implementation("org.aristonis:diwan-contracts:0.1.0")
+```
+
+Maven:
+
+```xml
+<dependency>
+  <groupId>org.aristonis</groupId>
+  <artifactId>diwan-contracts</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+## Contracts
+
+### Arrayable
+
+`Arrayable<K, V>` is an object that can turn itself into plain key and value data. Diwan libraries
+use it to convert any Diwan object into a `Map` without knowing its class.
+
+```java
+import java.util.Map;
+import org.aristonis.diwan.contracts.support.Arrayable;
+
+public final class Point implements Arrayable<String, Integer> {
+    private final int x;
+    private final int y;
+
+    public Point(int x, int y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    @Override
+    public Map<String, Integer> toMap() {
+        return Map.of("x", x, "y", y);
+    }
+}
+```
+
+Rules for `toMap()`:
+
+- It never returns `null`. An empty object returns an empty map.
+- Keys are never `null`. Values may be `null`.
+- Callers must not modify the returned map.
+- A value that is itself `Arrayable` may be returned as it is. The caller converts it.
+
+List-shaped types do not implement `Arrayable`. A `java.util.List` is already plain list data.
+
+## Requirements
+
+- Java 17 or later at run time. The JAR is plain Java 17 bytecode.
+- Desktop and server applications on Java 17 or later, including Spring applications.
+- Android 9 (API 28) or later.
+- Kotlin code can implement and call the contracts.
+
+## Build
+
+Run the build with the Gradle wrapper. Gradle 9.8.2 runs on JDK 21.
+
+```sh
+./gradlew testOn17
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
