@@ -1,10 +1,12 @@
 # Diwan Contracts
 
-Diwan Contracts is a set of shared Java interfaces. The Diwan libraries implement these
-interfaces and accept them as input, so one library can convert or read another library's objects
-without knowing their classes. It has no runtime dependency.
+Diwan Contracts is a set of shared Java interfaces and error types. The Diwan libraries implement
+these interfaces and accept them as input, so one library can convert or read another library's
+objects without knowing their classes. It has no runtime dependency.
 
-Version 0.1.0 has one contract: `Arrayable<K, V>`.
+Version 0.1.0 has one contract, `Arrayable<K, V>`. Version 0.2.0 adds the error package
+`org.aristonis.diwan.contracts.error` with four types: `DiwanException`, `ErrorCode`, `ErrorKind`
+and `DiwanCoreErrorCode`.
 
 ## Install
 
@@ -60,6 +62,23 @@ Rules for `toMap()`:
 
 List-shaped types do not implement `Arrayable`. A `java.util.List` is already plain list data.
 
+## Errors
+
+Every Diwan package error extends `DiwanException`. Catch that one type to catch every Diwan
+package error. The error package needs version 0.2.0 or later.
+
+```java
+import org.aristonis.diwan.contracts.error.DiwanException;
+import org.aristonis.diwan.contracts.error.ErrorKind;
+
+try {
+    // a call into a Diwan package
+} catch (DiwanException e) {
+    String code = e.errorCode().code();
+    ErrorKind kind = e.errorCode().kind();
+}
+```
+
 ## Requirements
 
 - Java 17 or later at run time. The JAR is plain Java 17 bytecode.
@@ -69,8 +88,9 @@ List-shaped types do not implement `Arrayable`. A `java.util.List` is already pl
 
 ## For coding agents
 
-The [`ai/`](ai/README.md) folder has an `AGENTS.md` rules file and skills for using `Arrayable` and
-reporting an issue. Copy them into your project so an agent writes correct Diwan Contracts code.
+The [`ai/`](ai/README.md) folder has an `AGENTS.md` rules file and skills for using `Arrayable`,
+catching and defining Diwan error codes, and reporting an issue. Copy them into your project so an
+agent writes correct Diwan Contracts code.
 
 ## Build
 

@@ -14,6 +14,7 @@ base {
 // tools reject one, so newer JDKs get the same bytecode and are only tested against it.
 val baseline = 17
 val testedOn = listOf(17, 21, 25)
+val minimumLineCoverage = "0.80".toBigDecimal()
 
 repositories {
     mavenCentral()
@@ -77,16 +78,30 @@ tasks.test {
 // Coverage is measured on the baseline JDK run; the other JDKs run the same bytecode.
 val coverageRun = perJdk.first()
 
-// This library holds interfaces only, which have no executable lines, so there is no coverage gate;
-// a contract that gets a default method brings the coverage verification back.
 tasks.jacocoTestReport {
     dependsOn(coverageRun)
     executionData.setFrom(coverageRun.map { it.extensions.getByType<JacocoTaskExtension>().destinationFile!! })
     reports { xml.required = true }
 }
 
+// Main code must keep at least 80% line coverage, measured on the baseline JDK run, so new logic
+// ships tested.
+tasks.jacocoTestCoverageVerification {
+    dependsOn(coverageRun)
+    executionData.setFrom(coverageRun.map { it.extensions.getByType<JacocoTaskExtension>().destinationFile!! })
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = minimumLineCoverage
+            }
+        }
+    }
+}
+
 tasks.check {
-    dependsOn(perJdk, tasks.javadoc)
+    dependsOn(perJdk, tasks.javadoc, tasks.jacocoTestCoverageVerification)
 }
 
 // Maven Central through the Central Portal. The upload stops at "validated"; a person publishes it

@@ -12,7 +12,7 @@ Skills:
 
 | Skill | Use it when |
 |---|---|
-| `diwan-contracts-usage` | Adding the package, implementing `Arrayable`, or reading one. |
+| `diwan-contracts-usage` | Adding the package, implementing `Arrayable`, reading one, catching `DiwanException`, or defining a package's error codes. |
 | `diwan-contracts-report-issue` | Filing a bug against Diwan Contracts. |
 
 The skill names start with `diwan-contracts-` so they sit beside the Diwan Database skills in one
