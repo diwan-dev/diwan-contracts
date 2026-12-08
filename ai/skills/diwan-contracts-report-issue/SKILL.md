@@ -31,7 +31,7 @@ gh issue create --repo diwan-dev/diwan-contracts \
 `issue.md`:
 
 ```markdown
-**Diwan Contracts version:** 0.1.0
+**Diwan Contracts version:** 0.2.0
 **Java / Android:** Java 17
 **Module path or class path:** class path
 

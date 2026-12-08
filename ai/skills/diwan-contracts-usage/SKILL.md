@@ -10,14 +10,13 @@ into plain data with one method, `Map<K, V> toMap()`.
 
 ## Steps
 
-1. Add the dependency `org.aristonis:diwan-contracts:0.1.0`. Gradle (Kotlin DSL):
+1. Add the dependency `org.aristonis:diwan-contracts:0.2.0`. Gradle (Kotlin DSL):
 
    ```kotlin
-   implementation("org.aristonis:diwan-contracts:0.1.0")
+   implementation("org.aristonis:diwan-contracts:0.2.0")
    ```
 
-   The error-code base in the `## Errors` section needs version 0.2.0 or later. Use that version
-   when your code catches or defines Diwan errors.
+   The error-code base in the `## Errors` section needs version 0.2.0 or later.
 
 2. On the module path, require the module in `module-info.java`. On the class path nothing else is
    needed.

@@ -13,7 +13,7 @@ and `DiwanCoreErrorCode`.
 Gradle (Kotlin DSL):
 
 ```kotlin
-implementation("org.aristonis:diwan-contracts:0.1.0")
+implementation("org.aristonis:diwan-contracts:0.2.0")
 ```
 
 Maven:
@@ -22,7 +22,7 @@ Maven:
 <dependency>
   <groupId>org.aristonis</groupId>
   <artifactId>diwan-contracts</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 

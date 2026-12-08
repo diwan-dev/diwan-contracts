@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-09
 
 ### Added
 - Package `org.aristonis.diwan.contracts.error`: the shared error-code base that every Diwan
@@ -18,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   checked context, and it offers `rootCause()` and `originalMessage()` for debugging.
 - `DiwanCoreErrorCode.UNKNOWN`: the code for a failure that a package has no code for. The cause
   is always kept.
+- A `codeSize` Gradle task that lists main Java files over 500 code lines.
 
 ## [0.1.0] - 2026-12-08
 
