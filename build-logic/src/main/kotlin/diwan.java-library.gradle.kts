@@ -103,7 +103,7 @@ mavenPublishing {
         name = base.archivesName.get()
         description = project.description
         inceptionYear = "2026"
-        url = "https://github.com/aristonis/diwan-contracts"
+        url = "https://github.com/diwan-dev/diwan-contracts"
         licenses {
             license {
                 name = "MIT License"
@@ -120,13 +120,13 @@ mavenPublishing {
             }
         }
         scm {
-            url = "https://github.com/aristonis/diwan-contracts"
-            connection = "scm:git:https://github.com/aristonis/diwan-contracts.git"
-            developerConnection = "scm:git:ssh://git@github.com/aristonis/diwan-contracts.git"
+            url = "https://github.com/diwan-dev/diwan-contracts"
+            connection = "scm:git:https://github.com/diwan-dev/diwan-contracts.git"
+            developerConnection = "scm:git:ssh://git@github.com/diwan-dev/diwan-contracts.git"
         }
         issueManagement {
             system = "GitHub"
-            url = "https://github.com/aristonis/diwan-contracts/issues"
+            url = "https://github.com/diwan-dev/diwan-contracts/issues"
         }
     }
 }
