@@ -71,6 +71,11 @@ List-shaped types do not implement `Arrayable`. A `java.util.List` is already pl
 - Android 9 (API 28) or later.
 - Kotlin code can implement and call the contracts.
 
+## For coding agents
+
+The [`ai/`](ai/README.md) folder has an `AGENTS.md` rules file and skills for using `Arrayable` and
+reporting an issue. Copy them into your project so an agent writes correct Diwan Contracts code.
+
 ## Build
 
 Run the build with the Gradle wrapper. Gradle 9.8.2 runs on JDK 21.
