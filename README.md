@@ -8,10 +8,6 @@ Version 0.1.0 has one contract: `Arrayable<K, V>`.
 
 ## Install
 
-Diwan Contracts is not published yet. Until it is, run `./gradlew publishToMavenLocal` in this
-repository, add `mavenLocal()` to your repositories, and depend on `0.1.0-SNAPSHOT`. The `0.1.0`
-snippets below apply after the release.
-
 Gradle (Kotlin DSL):
 
 ```kotlin
