@@ -31,7 +31,8 @@ Maven:
 ### Arrayable
 
 `Arrayable<K, V>` is an object that can turn itself into plain key and value data. Diwan libraries
-use it to convert any Diwan object into a `Map` without knowing its class.
+use it to convert any Diwan object into a `Map` without knowing its class. "Array" in the name
+means plain data, not a Java array: the contract has no `toArray()` or `toList()`, only `toMap()`.
 
 ```java
 import java.util.Map;

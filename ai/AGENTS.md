@@ -36,6 +36,8 @@ Never:
 - Modify a map you got from `toMap()`.
 - Return `null` from `toMap()`.
 - Implement `Arrayable` on a list-shaped type. A `java.util.List` is already plain list data.
+- Call or expect `toArray()` or `toList()` on an `Arrayable`. The contract has only `toMap()`;
+  "Array" in the name means plain data, not a Java array.
 - Put row values or user data in an error's context.
 - Change or reuse a shipped error code. Add a new code instead.
 - Return or log `originalMessage()`. It can hold row values or personal data, so use it for local

@@ -189,6 +189,8 @@ Never return it in an API response or write it to a shared log.
 - A nested `Arrayable` value is returned as it is. The caller converts it; the implementation does
   not.
 - Do not implement `Arrayable` on a list-shaped type. A `java.util.List` is already plain list data.
+- `Arrayable` has no `toArray()` or `toList()`. "Array" in the name means plain data, not a Java
+  array; `toMap()` is the only form.
 - `Map.of` and `Map.copyOf` reject `null` values. When a value can be `null`, build a
   `LinkedHashMap` and return it as is or through `Collections.unmodifiableMap`.
 - The package has no runtime dependency. Add it yourself only when your own code implements or
