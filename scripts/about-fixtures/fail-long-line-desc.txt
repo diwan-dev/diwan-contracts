@@ -1,0 +1,7 @@
+// --- about start ---
+// desc: This description is written on one single line that keeps going well past the limit of one hundred characters.
+// --- about end ---
+package org.example;
+
+public class Long {
+}

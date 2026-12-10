@@ -32,3 +32,35 @@ tasks.register("codeSize") {
         oversized.forEach { (count, path) -> println("$count $path") }
     }
 }
+
+// About-header check: every Java file, main, test and the checker itself, must carry its about header
+// (rule A18). The checker writes the marker only on success, so a clean tree is up to date on the next run.
+val aboutJava = System.getProperty("java.home") + "/bin/java"
+val aboutRoot = layout.projectDirectory.asFile
+val aboutDirs = listOf("src/main/java", "src/test/java", "scripts")
+val aboutMarker = layout.buildDirectory.file("about-headers/ok").get().asFile
+val aboutSelfTestMarker = layout.buildDirectory.file("about-headers/self-test-ok").get().asFile
+
+tasks.register<Exec>("aboutHeaders") {
+    group = "verification"
+    description = "Checks the about header of every Java file."
+    workingDir = aboutRoot
+    aboutDirs.forEach { dir -> inputs.files(fileTree(File(aboutRoot, dir)) { include("**/*.java") }) }
+    outputs.file(aboutMarker)
+    commandLine(listOf(aboutJava, "scripts/AboutHeaders.java", "--stamp", aboutMarker.absolutePath) + aboutDirs)
+}
+
+tasks.register<Exec>("aboutHeadersSelfTest") {
+    group = "verification"
+    description = "Runs the about-header checker against its fixtures."
+    workingDir = aboutRoot
+    inputs.file(File(aboutRoot, "scripts/AboutHeaders.java"))
+    inputs.dir(File(aboutRoot, "scripts/about-fixtures"))
+    outputs.file(aboutSelfTestMarker)
+    commandLine(aboutJava, "scripts/AboutHeaders.java", "--stamp", aboutSelfTestMarker.absolutePath,
+        "--expect", "scripts/about-fixtures")
+}
+
+tasks.check {
+    dependsOn("aboutHeaders", "aboutHeadersSelfTest")
+}

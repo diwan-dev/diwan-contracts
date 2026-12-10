@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the built module descriptor: name, exported packages and requires.
+// --- about end ---
 package org.aristonis.diwan.contracts.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,0 +1,7 @@
+// --- about start ---
+// dsec: Has a misspelled key.
+// --- about end ---
+package org.example;
+
+public class Typo {
+}

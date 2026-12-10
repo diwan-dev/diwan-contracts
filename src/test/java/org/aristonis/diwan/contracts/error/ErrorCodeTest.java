@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the ErrorCode contract: the joined code and the shape of the interface.
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

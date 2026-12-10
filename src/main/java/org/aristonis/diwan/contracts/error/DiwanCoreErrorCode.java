@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The diwan.core error codes shared by every Diwan package.
+// outline: UNKNOWN
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import java.util.Arrays;

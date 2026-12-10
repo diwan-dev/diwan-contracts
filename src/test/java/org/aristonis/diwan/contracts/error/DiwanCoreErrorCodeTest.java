@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the core codes and pins the shipped codes against the resource list.
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

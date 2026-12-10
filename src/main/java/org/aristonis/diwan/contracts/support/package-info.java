@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Package doc: what belongs in the support package.
+// --- about end ---
 /**
  * Support contracts: small interfaces for turning objects into plain data.
  *

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Package doc: what belongs in the error package.
+// --- about end ---
 /**
  * Error contracts: the error-code interface, the failure kinds, the shared base exception and the
  * shared codes.

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test fixture: a package error-code enum with and without context keys.
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import java.util.Arrays;

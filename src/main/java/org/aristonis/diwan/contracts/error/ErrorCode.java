@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Contract for a stable error code: namespace, name, kind and required context keys.
+// outline: namespace, caseName, kind, contextKeys, code
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import java.io.Serializable;

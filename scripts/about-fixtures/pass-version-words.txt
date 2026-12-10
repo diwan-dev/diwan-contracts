@@ -1,0 +1,12 @@
+// --- about start ---
+// desc: Encodes text as UTF-8 and checks it against SQL-92 identifier rules.
+// --- about end ---
+package org.example;
+
+import java.nio.charset.StandardCharsets;
+
+final class Encoder {
+    byte[] encode(String s) {
+        return s.getBytes(StandardCharsets.UTF_8);
+    }
+}

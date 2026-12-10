@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Module descriptor: exports the support and error packages and requires only the JDK.
+// --- about end ---
 /**
  * Diwan Contracts: the shared contracts of the Diwan libraries.
  *

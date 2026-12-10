@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Contract for an object that turns itself into a key/value map.
+// outline: toMap
+// --- about end ---
 package org.aristonis.diwan.contracts.support;
 
 import java.util.Map;

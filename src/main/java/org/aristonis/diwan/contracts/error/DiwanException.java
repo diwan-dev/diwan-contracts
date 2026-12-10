@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Base exception of every Diwan package: carries an error code and its checked context.
+// outline: errorCode, context, rootCause, originalMessage, readObject
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import java.io.IOException;

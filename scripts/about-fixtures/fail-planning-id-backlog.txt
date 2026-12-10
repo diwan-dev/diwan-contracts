@@ -1,0 +1,7 @@
+// --- about start ---
+// desc: Adds the cursor bound from BL-0.
+// --- about end ---
+package org.example;
+
+public class Cursor {
+}

@@ -1,0 +1,8 @@
+// --- about start ---
+// desc: A two-dimensional point value.
+// outline: Point, x, y
+// --- about end ---
+package org.example;
+
+public record Point(int x, int y) {
+}

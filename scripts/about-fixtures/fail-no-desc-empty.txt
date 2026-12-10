@@ -1,0 +1,7 @@
+// --- about start ---
+// desc:
+// --- about end ---
+package org.example;
+
+public class Empty {
+}

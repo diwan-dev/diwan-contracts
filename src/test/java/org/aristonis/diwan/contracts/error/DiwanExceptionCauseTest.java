@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests rootCause and originalMessage, including cause chains with cycles.
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

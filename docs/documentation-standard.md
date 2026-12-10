@@ -91,6 +91,22 @@ own shape as it grows. A general rule against writing that narrates a change is 
 documentation which should read as though the current state were always the state. A contract other
 people implement is not that: the rejected alternative is part of what a reader needs.
 
+A18. Every Java file, main and test, opens with a file header in `//` lines, above the Javadoc and
+the `package` (or `module`) line, so codeintel `about` can say what the file does without opening
+it:
+
+```java
+// --- about start ---
+// desc: Combines a list with another iterable.
+// outline: concat, zip
+// --- about end ---
+```
+
+`desc` is one sentence and is required; `outline` lists the main members and is optional. Lines
+stay under 100 columns; a longer value continues on the next `//` line with no key. A new file
+gets its header when it is created, and a change to a file's job updates its `desc`. No planning
+ids, dates or names, as in A9.
+
 ## Part B: project docs
 
 B1. Six kinds of document, six homes.
