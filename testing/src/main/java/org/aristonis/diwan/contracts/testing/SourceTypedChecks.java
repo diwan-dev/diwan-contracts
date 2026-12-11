@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: The typed-read checks of the source contract: numbers, booleans, enums and durations.
+// desc: The stable typed-read checks of the source contract: numbers, booleans, enums, durations.
 // outline: SourceTypedChecks, of, read, accepts, rejects, Speed, Clash, Level, Kilo, Body
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
@@ -27,6 +27,10 @@ import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
  * default typed read must keep the same strict rules. A converted result is compared with a value
  * of the same type, never an {@code Integer} with a {@code Long} or a {@code String}.
  *
+ * <p>This group holds the rejections that no later grammar could accept. The rejections a later
+ * release may plausibly accept, such as a sign, padding or another spelling, sit in
+ * {@code SourceGrammarChecks}, which reuses the read helpers of this class.
+ *
  * <p>One check, {@code source.typed.enumTurkishLocale}, changes the default locale of the whole
  * process to Turkish and restores it in a {@code finally} block. It is the only check that does so,
  * and no check that runs threads shares it, but a client must still not run it in parallel with
@@ -40,25 +44,25 @@ final class SourceTypedChecks {
     private static final DiwanContractsErrorCode INVALID =
             DiwanContractsErrorCode.CONFIG_VALUE_INVALID;
 
-    /** Texts that are no 32-bit or 64-bit integer; the first group is shared by both reads. */
+    /**
+     * Texts that no later grammar could accept, whatever it adds: garbage, non-ASCII digits, a lone
+     * space or a space inside a sign. The first group is shared by the int and long reads.
+     */
     private static final String[] BAD_INTEGERS = {
-        "", " ", " 1", "1 ", "+1", "- 1", "-", "--1", "1.0", "1e3", "1E3", "0x10", "30d", "1L",
-        "1_000", "NaN", "Infinity", "\u0663", "\u0661\u0662", "1\u0663", "abc", "30\n"
+        "", " ", "- 1", "-", "--1", "NaN", "Infinity", "\u0663", "\u0661\u0662", "1\u0663", "abc",
+        "30\n"
     };
 
     private static final String[] BAD_DOUBLES = {
-        "", " ", " 1", "1 ", "+1", "NaN", "Infinity", "-Infinity", "1e999", "-1e999", "1e-999",
-        "0x1p3", "0x10", "1d", "1f", "1.", ".5", "1e", "e5", "1,5", "30d", "\u0663", "\u0663.5",
-        "1.5\u0663", "1e\u0663"
+        "", " ", "NaN", "Infinity", "-Infinity", "1e999", "-1e999", "1e-999", "e5", "1e", "\u0663",
+        "\u0663.5", "1.5\u0663", "1e\u0663"
     };
 
-    private static final String[] BAD_BOOLEANS = {
-        "", " true", "true ", "yes", "no", "on", "off", "1", "0", "t", "f", "tru", "fal\u017Fe"
-    };
+    private static final String[] BAD_BOOLEANS = {"", "tru", "fal\u017Fe"};
 
     private static final String[] BAD_DURATIONS = {
-        "", "5s", "30", "pt5s", "PT5s", "-PT5S", "+PT5S", "PT-5S", "P", "PT", " PT5S", "PT5S ",
-        "PT\u0663S", "5 seconds", "PT1,5S", "30\n", "PT5S\n"
+        "", "P", "PT", "PT\u0663S", "30\n", "PT5S\n", "P1DT", "PT0.1234567891S",
+        "PT99999999999999999999S", "P999999999999999999D"
     };
 
     /** An enum with two constants, for matching and for a value that names no constant. */
@@ -158,12 +162,13 @@ final class SourceTypedChecks {
 
     private static void storedDecimalText(
             Function<Map<String, String>, ? extends ConfigSource> factory) {
-        // The text a double prints as is a decimal, so it is not an integer text.
-        String asDouble = Double.toString(3.0);
-        String bigAsDouble = Double.toString(1.0E10);
-        rejects(factory, int.class, asDouble);
-        rejects(factory, long.class, bigAsDouble);
-        accepts(factory, double.class, new Object[][] {{asDouble, 3.0}, {bigAsDouble, 1.0E10}});
+        // The accept half only: the same texts are refused as integers by the grammar group.
+        accepts(factory, double.class, new Object[][] {
+            {Double.toString(3.0), 3.0}, {Double.toString(1.0E10), 1.0E10},
+            {Double.toString(1.0E-5), 1.0E-5}, {Double.toString(-0.0), -0.0},
+            {Double.toString(Double.MAX_VALUE), Double.MAX_VALUE},
+            {Double.toString(Double.MIN_VALUE), Double.MIN_VALUE},
+            {Double.toString(0.1), 0.1}});
     }
 
     private static void booleanAsciiFold(
@@ -325,7 +330,7 @@ final class SourceTypedChecks {
     }
 
     // Goes through the named read when there is one, so an override of that read is exercised.
-    private static Optional<?> read(ConfigSource source, Class<?> type) {
+    static Optional<?> read(ConfigSource source, Class<?> type) {
         if (type == String.class) {
             return source.getString(KEY);
         }
@@ -347,7 +352,7 @@ final class SourceTypedChecks {
         return source.get(KEY, type);
     }
 
-    private static void accepts(
+    static void accepts(
             Function<Map<String, String>, ? extends ConfigSource> factory,
             Class<?> type,
             Object[][] table) {
@@ -360,7 +365,7 @@ final class SourceTypedChecks {
         }
     }
 
-    private static void rejects(
+    static void rejects(
             Function<Map<String, String>, ? extends ConfigSource> factory,
             Class<?> type,
             String... texts) {

@@ -1,0 +1,6 @@
+# A tag line that holds only a code matches the same code with its kind and keys.
+--- tag ---
+diwan.core.UNKNOWN
+--- working ---
+diwan.core.UNKNOWN INTERNAL causeType
+diwan.contracts.CONFIG_KEY_MISSING CONFIG key

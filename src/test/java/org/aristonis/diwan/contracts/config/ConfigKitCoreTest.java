@@ -4,11 +4,13 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -92,7 +94,23 @@ class ConfigKitCoreTest {
         assertTrue(failure.getMessage().startsWith("rule " + check.name() + ":"));
         assertTrue(failure.getMessage().contains(IllegalStateException.class.getName()));
         assertFalse(failure.getMessage().contains(SECRET_MESSAGE));
-        assertSame(BROKEN, rootOf(failure));
+        assertNotSame(BROKEN, rootOf(failure));
+        Throwable placeholder = failure.getCause();
+        assertNotNull(placeholder);
+        assertEquals("threw " + IllegalStateException.class.getName(), placeholder.getMessage());
+        assertArrayEquals(BROKEN.getStackTrace(), placeholder.getStackTrace());
+        assertNull(placeholder.getCause());
+        assertEquals(0, placeholder.getSuppressed().length);
+    }
+
+    @ParameterizedTest
+    @MethodSource("checksOfThrowingFactory")
+    void runnerFailureTraceHasNoImplementationMessage(ContractCheck check) {
+        // Act
+        AssertionError failure = assertThrows(AssertionError.class, check::run);
+
+        // Assert
+        KitFailureTrace.assertNoValue(failure, SECRET_MESSAGE);
     }
 
     @Test

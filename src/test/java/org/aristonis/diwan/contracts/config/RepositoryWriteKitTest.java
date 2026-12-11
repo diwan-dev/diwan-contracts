@@ -48,15 +48,7 @@ class RepositoryWriteKitTest {
     }
 
     private static Set<String> failedNames(Supplier<? extends ConfigRepository> factory) {
-        Set<String> failed = new TreeSet<>();
-        for (ContractCheck check : writeChecks(factory)) {
-            try {
-                check.run();
-            } catch (AssertionError expected) {
-                failed.add(check.name());
-            }
-        }
-        return failed;
+        return new TreeSet<>(KitCheckNames.failedNames(writeChecks(factory)));
     }
 
     private static boolean isConflict(ConfigException error) {
@@ -217,7 +209,7 @@ class RepositoryWriteKitTest {
         @Override
         public void set(String key, Object value) {
             super.set(key, value instanceof List<?> list
-                    ? ConfigValues.copyAndValidate(key, list, true) : value);
+                    ? ConfigValues.copyForSet(key, list) : value);
             unvalidated.remove(key);
             if (value instanceof List<?> list) {
                 unvalidated.put(key, new ArrayList<>(list));

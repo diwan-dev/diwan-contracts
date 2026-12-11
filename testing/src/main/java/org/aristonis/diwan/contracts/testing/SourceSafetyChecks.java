@@ -170,7 +170,8 @@ final class SourceSafetyChecks {
         } catch (UnsupportedOperationException expected) {
             return;
         } catch (RuntimeException error) {
-            Verify.fail("keys result " + operation + " threw " + error.getClass().getName(), error);
+            Verify.fail("keys result " + operation + " threw " + error.getClass().getName(),
+                    Verify.valueFree(error));
         }
         Verify.fail("the keys result accepts " + operation + " but must be unmodifiable");
     }
@@ -213,7 +214,6 @@ final class SourceSafetyChecks {
             for (int read = 0; read < READS_PER_THREAD; read++) {
                 Verify.isTrue(expected.equals(Snapshot.read(source)),
                         "a concurrent read differs from the single-threaded read");
-                ConcurrentRun.spinWait();
             }
             return Boolean.TRUE;
         };

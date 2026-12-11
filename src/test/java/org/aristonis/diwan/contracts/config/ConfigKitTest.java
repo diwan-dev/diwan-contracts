@@ -21,14 +21,17 @@ import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
 import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
 /** Tests the two kits as a client uses them: correct implementations pass, broken ones are named. */
+@ResourceLock(Resources.LOCALE)
 class ConfigKitTest {
 
     private static final String SOURCE_PREFIX = "source.";
     private static final String REPOSITORY_PREFIX = "repository.";
     private static final String MISSING_RULE = "source.read.missingIsEmpty";
-    private static final String DURATION_RULE = "source.typed.durationIso";
+    private static final String DURATION_RULE = "source.grammar.durationForms";
     private static final String STORED_NULL_RULE = "repository.write.storedNullIsNotText";
     private static final String LOCALE_RULE = "source.typed.enumTurkishLocale";
     private static final Duration FIVE_SECONDS = Duration.ofSeconds(5);

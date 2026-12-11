@@ -24,10 +24,13 @@ import java.util.stream.Stream;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@ResourceLock(Resources.LOCALE)
 class SourceTypedKitTest {
 
     private static final String PREFIX = "source.typed.";
@@ -75,10 +78,15 @@ class SourceTypedKitTest {
                 .collect(Collectors.toList());
     }
 
+    private static List<ContractCheck> allChecks(
+            Function<Map<String, String>, ? extends ConfigSource> factory) {
+        return new ConfigSourceContract(factory).checks();
+    }
+
     private static ContractCheck check(
             Function<Map<String, String>, ? extends ConfigSource> factory, String rule) {
-        return typedChecks(factory).stream()
-                .filter(check -> check.name().equals(PREFIX + rule))
+        return allChecks(factory).stream()
+                .filter(check -> check.name().equals(rule))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no check " + rule));
     }
@@ -89,58 +97,73 @@ class SourceTypedKitTest {
 
     static Stream<Arguments> brokenSources() {
         return Stream.of(
-                Arguments.of("durationIso", mutant((key, type, text) ->
+                Arguments.of("source.grammar.durationForms", mutant((key, type, text) ->
                         type == Duration.class && "5s".equals(text)
                                 ? Optional.of(Duration.ofSeconds(5)) : null)),
-                Arguments.of("intGrammar", mutant((key, type, text) ->
+                Arguments.of("source.grammar.intForms", mutant((key, type, text) ->
                         type == int.class && text != null && text.matches("\\+[0-9]+")
                                 ? Optional.of(Integer.parseInt(text)) : null)),
-                Arguments.of("intGrammar", mutant((key, type, text) ->
+                Arguments.of("source.grammar.intForms", mutant((key, type, text) ->
                         type == int.class && text != null && text.trim().matches("-?[0-9]+")
                                 ? Optional.of(Integer.parseInt(text.trim())) : null)),
-                Arguments.of("doubleGrammar", mutant((key, type, text) ->
+                Arguments.of("source.typed.doubleGrammar", mutant((key, type, text) ->
                         type == double.class && "NaN".equals(text)
                                 ? Optional.of(Double.NaN) : null)),
-                Arguments.of("booleanAsciiFold", mutant((key, type, text) ->
+                Arguments.of("source.grammar.booleanForms", mutant((key, type, text) ->
                         type == boolean.class && "yes".equals(text)
                                 ? Optional.of(Boolean.TRUE) : null)),
-                Arguments.of("enumTurkishLocale", mutant((key, type, text) ->
+                Arguments.of("source.typed.storedDecimalText", mutant((key, type, text) -> {
+                    if (type == double.class && text != null && text.indexOf('E') >= 0) {
+                        throw ConfigException.valueInvalid(key, type);
+                    }
+                    return null;
+                })),
+                Arguments.of("source.typed.durationIso", mutant((key, type, text) -> {
+                    if (type == Duration.class && "PT99999999999999999999S".equals(text)) {
+                        throw new ArithmeticException("long overflow");
+                    }
+                    return null;
+                })),
+                Arguments.of("source.typed.durationIso", mutant((key, type, text) ->
+                        type == Duration.class && "P999999999999999999D".equals(text)
+                                ? Optional.of(Duration.ofSeconds(Long.MAX_VALUE)) : null)),
+                Arguments.of("source.typed.enumTurkishLocale", mutant((key, type, text) ->
                         type.isEnum() && text != null ? enumByName(type, text, false) : null)),
-                Arguments.of("enumMatch", mutant((key, type, text) ->
+                Arguments.of("source.typed.enumMatch", mutant((key, type, text) ->
                         type.isEnum() && text != null ? enumByName(type, text, true) : null)),
-                Arguments.of("enumMatch", mutant((key, type, text) ->
+                Arguments.of("source.typed.enumMatch", mutant((key, type, text) ->
                         type.isEnum() && text != null && text.indexOf('\u212A') >= 0
                                 ? enumByName(type, text, true) : null)),
-                Arguments.of("enumTurkishLocale", mutant((key, type, text) ->
+                Arguments.of("source.typed.enumTurkishLocale", mutant((key, type, text) ->
                         type.isEnum() && text != null && text.indexOf('\u212A') >= 0
                                 ? enumByName(type, text, true) : null)),
-                Arguments.of("booleanAsciiFold", mutant((key, type, text) ->
+                Arguments.of("source.typed.booleanAsciiFold", mutant((key, type, text) ->
                         type == boolean.class && "fal\u017Fe".equals(text)
                                 ? Optional.of(Boolean.FALSE) : null)),
-                Arguments.of("storedNullIsEmpty", mutant((key, type, text) -> {
+                Arguments.of("source.typed.storedNullIsEmpty", mutant((key, type, text) -> {
                     if (text == null && type == Duration.class) {
                         throw ConfigException.keyMissing(key);
                     }
                     return null;
                 })),
-                Arguments.of("storedNullIsEmpty", mutant((key, type, text) ->
+                Arguments.of("source.typed.storedNullIsEmpty", mutant((key, type, text) ->
                         text == null && type == boolean.class
                                 ? Optional.of(Boolean.FALSE) : null)),
-                Arguments.of("longGrammar", mutant((key, type, text) ->
+                Arguments.of("source.typed.longGrammar", mutant((key, type, text) ->
                         type == long.class && "30\n".equals(text)
                                 ? Optional.of(30L) : null)),
-                Arguments.of("durationIso", mutant((key, type, text) ->
+                Arguments.of("source.grammar.durationForms", mutant((key, type, text) ->
                         type == Duration.class && "PT1,5S".equals(text)
                                 ? Optional.of(Duration.ofMillis(1500)) : null)),
-                Arguments.of("invalidIsValueFree", mutant((key, type, text) -> {
+                Arguments.of("source.typed.invalidIsValueFree", mutant((key, type, text) -> {
                     if (type == int.class && text != null && !text.matches("-?[0-9]+")) {
                         throw new IllegalArgumentException("bad value " + text);
                     }
                     return null;
                 })),
-                Arguments.of("unsupportedType", mutant((key, type, text) ->
+                Arguments.of("source.typed.unsupportedType", mutant((key, type, text) ->
                         text == null && type == List.class ? Optional.empty() : null)),
-                Arguments.of("missingIsEmpty", mutant((key, type, text) -> {
+                Arguments.of("source.typed.missingIsEmpty", mutant((key, type, text) -> {
                     if (text == null && type == int.class) {
                         throw ConfigException.keyMissing(key);
                     }
@@ -179,7 +202,7 @@ class SourceTypedKitTest {
         AssertionError failure = assertThrows(AssertionError.class, check::run);
 
         // Assert
-        assertTrue(failure.getMessage().startsWith("rule " + PREFIX + rule + ":"));
+        assertTrue(failure.getMessage().startsWith("rule " + rule + ":"));
     }
 
     @Test
@@ -190,7 +213,7 @@ class SourceTypedKitTest {
                 throw new IllegalArgumentException("bad value " + text);
             }
             return null;
-        }), "invalidIsValueFree");
+        }), PREFIX + "invalidIsValueFree");
 
         // Act
         AssertionError failure = assertThrows(AssertionError.class, check::run);
@@ -205,11 +228,11 @@ class SourceTypedKitTest {
         Locale saved = Locale.getDefault();
         try {
             Locale.setDefault(Locale.GERMANY);
-            ContractCheck passing = check(InMemoryConfigSource::new, "enumTurkishLocale");
+            ContractCheck passing = check(InMemoryConfigSource::new, PREFIX + "enumTurkishLocale");
             ContractCheck failing = check(
                     mutant((key, type, text) ->
                             type.isEnum() && text != null ? enumByName(type, text, false) : null),
-                    "enumTurkishLocale");
+                    PREFIX + "enumTurkishLocale");
 
             // Act
             passing.run();

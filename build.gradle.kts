@@ -85,6 +85,38 @@ tasks.register<Exec>("aboutHeadersSelfTest") {
         "--expect", "scripts/about-fixtures")
 }
 
+// Shipped-codes check: the pin file may only grow after the last release tag. The check run is tolerant of a
+// missing tag; shippedCodesRelease adds --require-tag. It reads git history, so it is never up to date.
+val shippedPin = "src/test/resources/org/aristonis/diwan/contracts/error/shipped-codes.txt"
+val shippedSelfTestMarker = layout.buildDirectory.file("shipped-codes/self-test-ok").get().asFile
+
+tasks.register<Exec>("shippedCodes") {
+    group = "verification"
+    description = "Checks the shipped-codes pin file against the last release tag."
+    workingDir = aboutRoot
+    outputs.upToDateWhen { false }
+    commandLine(aboutJava, "scripts/ShippedCodes.java", shippedPin)
+}
+
+tasks.register<Exec>("shippedCodesRelease") {
+    group = "verification"
+    description = "Release check: the shipped-codes pin file against the last release tag, which must exist."
+    workingDir = aboutRoot
+    outputs.upToDateWhen { false }
+    commandLine(aboutJava, "scripts/ShippedCodes.java", "--require-tag", shippedPin)
+}
+
+tasks.register<Exec>("shippedCodesSelfTest") {
+    group = "verification"
+    description = "Runs the shipped-codes checker against its fixtures."
+    workingDir = aboutRoot
+    inputs.file(File(aboutRoot, "scripts/ShippedCodes.java"))
+    inputs.dir(File(aboutRoot, "scripts/shipped-fixtures"))
+    outputs.file(shippedSelfTestMarker)
+    commandLine(aboutJava, "scripts/ShippedCodes.java", "--stamp", shippedSelfTestMarker.absolutePath,
+        "--expect", "scripts/shipped-fixtures")
+}
+
 tasks.check {
-    dependsOn("aboutHeaders", "aboutHeadersSelfTest", ":testing:check")
+    dependsOn("aboutHeaders", "aboutHeadersSelfTest", "shippedCodes", "shippedCodesSelfTest", ":testing:check")
 }

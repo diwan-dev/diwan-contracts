@@ -1,0 +1,7 @@
+# A shipped code changed its kind.
+--- tag ---
+diwan.core.UNKNOWN INTERNAL causeType
+diwan.contracts.CONFIG_KEY_MISSING CONFIG key
+--- working ---
+diwan.core.UNKNOWN INTERNAL causeType
+diwan.contracts.CONFIG_KEY_MISSING USAGE key

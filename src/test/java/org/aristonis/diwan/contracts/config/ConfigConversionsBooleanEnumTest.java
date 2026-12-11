@@ -15,9 +15,12 @@ import org.aristonis.diwan.contracts.config.ConfigConversions.Target;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@ResourceLock(Resources.LOCALE)
 class ConfigConversionsBooleanEnumTest {
 
     private static final String KEY = "app.flag";
@@ -191,6 +194,25 @@ class ConfigConversionsBooleanEnumTest {
         } finally {
             Locale.setDefault(saved);
         }
+    }
+
+    @Test
+    void toEnumWithNoConstantsGivesEnumUnavailableAndNamesNoText() {
+        // Arrange
+        String text = "secret-value";
+
+        // Act
+        ConfigException error =
+                assertThrows(
+                        ConfigException.class,
+                        () ->
+                                ConfigConversions.convert(
+                                        "job.speed", Speed.class, Target.ENUM, text, c -> null));
+
+        // Assert
+        assertSame(DiwanContractsErrorCode.CONFIG_ENUM_UNAVAILABLE, error.errorCode());
+        assertEquals(Speed.class.getName(), error.context().get("type"));
+        assertNoInputText(error, text);
     }
 
     private static void assertValueInvalidNamingKeyAndType(ConfigException error, String typeName) {

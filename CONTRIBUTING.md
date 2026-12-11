@@ -18,6 +18,8 @@ You need JDK 21 to run Gradle. The tests run on JDK 17.
 ./gradlew testOn17
 ```
 
+The `shippedCodes` task compares the shipped-codes file with the last release tag. New lines may be appended to that file, but a line that has shipped may not change.
+
 ## Pull requests
 
 - Write the failing test first, then the fix.
@@ -29,6 +31,14 @@ You need JDK 21 to run Gradle. The tests run on JDK 17.
   example `feat(contracts): add Arrayable`.
 - Add a line to [CHANGELOG_UNRELEASED.md](CHANGELOG_UNRELEASED.md) for anything a user can see.
   The entries move to [CHANGELOG.md](CHANGELOG.md) at the release.
+
+## Kit growth
+
+The testing kit gives clients a list of checks they can run against their own sources. Its growth follows these rules:
+
+- A check is added or tightened only in a minor release. The release notes name it in one line.
+- The name of a shipped check never changes, except under `source.grammar.`, whose names may change in a minor release.
+- A form that a later release may accept is checked only under the `source.grammar.` prefix. A client can filter checks by that prefix to leave those forms out.
 
 ## License
 

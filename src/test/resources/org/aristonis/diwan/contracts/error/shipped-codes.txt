@@ -10,3 +10,4 @@ diwan.contracts.CONFIG_UNSUPPORTED_VALUE USAGE key,type
 diwan.contracts.CONFIG_KEY_MALFORMED USAGE key
 diwan.contracts.CONFIG_KEYS_CLASH USAGE key,otherKey
 diwan.contracts.CONFIG_ENUM_AMBIGUOUS USAGE type
+diwan.contracts.CONFIG_ENUM_UNAVAILABLE CONFIG type

@@ -25,7 +25,7 @@ the error.
 `org.aristonis.diwan.contracts.config.ConfigSource` is a read-only source of values addressed by
 dot-separated keys such as `database.connections.main.host`. An implementer writes `get(String)`
 (the stored text, or empty) and `keys(String)` (the child names one level below a prefix, in
-natural string order); every other method is a default built on those two. Typed reads are
+natural string order); every other method is a default built on those two. A source built from flat keys keeps both a key's value and its child keys (`a` and `a.b`); a repository refuses that shape. Typed reads are
 `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum`, `getDuration` and
 `getStringList`, plus `require` for a text that must exist. `ConfigRepository` is a source that
 can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()`).
@@ -33,7 +33,9 @@ can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()
 (`key.0`, `key.1`, ...). To test your own source, add the artifact `org.aristonis:diwan-contracts-testing` (package
 `org.aristonis.diwan.contracts.testing`) as a test dependency and run
 `new ConfigSourceContract(MySource::new).verifyAll()`. For a repository run
-`new ConfigRepositoryContract(MyRepository::new).verifyAll()`.
+`new ConfigRepositoryContract(MyRepository::new).verifyAll()` (the repository kit takes a
+supplier of an empty repository). A repository calls `ConfigValues.copyForSet` or
+`ConfigValues.checkElement` before its lock, and `ConfigValues.nativeText` for the text view.
 
 ## Rules
 
@@ -50,7 +52,10 @@ Always:
   `ConfigSource`, so a bad key is one error everywhere.
 - Read config through the named getters. From Kotlin call `getInt`, never
   `get(key, Int::class.java)`.
-- Override `getStringList` in a source that can change, so one call reads one snapshot.
+- Override `getStringList` in a source that can change, also one that wraps a repository, so one
+  call reads one snapshot.
+- Keep the `values()` method of every enum you read with `getEnum` when R8 shrinks the app. Without
+  it `getEnum` fails with `CONFIG_ENUM_UNAVAILABLE`.
 - Classify a config failure by `errorCode()` and `kind()`, never by its message.
 - Read an exact decimal (money, rates) with `getString` and convert it yourself. `getDouble` is
   approximate.

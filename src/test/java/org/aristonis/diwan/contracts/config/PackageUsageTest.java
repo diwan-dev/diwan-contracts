@@ -101,7 +101,7 @@ class PackageUsageTest {
 
     private static InMemoryConfigRepository repository() {
         InMemoryConfigRepository repository = new InMemoryConfigRepository();
-        repository.set("db.host", "localhost");
+        repository.set("db.host", ConfigValues.copyForSet("db.host", "localhost"));
         repository.set("db.port", 5432);
         repository.set("db.timeout", Duration.ofSeconds(30));
         repository.set("db.replicas", List.of("a", "b"));

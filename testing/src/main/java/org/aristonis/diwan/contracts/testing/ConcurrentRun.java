@@ -120,7 +120,7 @@ final class ConcurrentRun {
                 Throwable cause = failed.getCause();
                 Verify.fail("a " + thread + " failed with " + cause.getClass().getName()
                         + (cause instanceof AssertionError ? ": " + cause.getMessage() : ""),
-                        cause);
+                        Verify.valueFree(cause));
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 Verify.fail("the check was interrupted while joining the " + threads, interrupted);
@@ -129,7 +129,9 @@ final class ConcurrentRun {
     }
 
     /**
-     * Yields the processor while a reader loop is busy-waiting, so a single-core host can run the writer.
+     * Yields the processor while a reader loop waits for a writer; used only in loops that wait for
+     * another thread. The pause has no fixed length, so the readers keep overlapping the writer on
+     * every operating system.
      */
     static void spinWait() {
         Thread.yield();

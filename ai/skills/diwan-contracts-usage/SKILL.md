@@ -109,8 +109,8 @@ fun toPlain(value: Any?): Any? {
 ## Read config
 
 `ConfigSource` (package `org.aristonis.diwan.contracts.config`) is a read-only source of values
-addressed by dot-separated keys such as `database.connections.main.host`. Every read returns an
-`Optional`; a missing key is an empty result, never `null`. `require(key)` throws
+addressed by dot-separated keys such as `database.connections.main.host`. Every typed read except
+`getStringList` returns an `Optional`; a missing key is an empty result, never `null`. `require(key)` throws
 `ConfigException` when the key is missing.
 
 Java:
@@ -148,6 +148,8 @@ The typed reads are `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`,
 Write only `get(String)` and `keys(String)`. Call `ConfigKeys.requireKey(key)` in `get` and
 `ConfigKeys.requirePrefix(prefix)` in `keys` first, so a malformed key is one error everywhere. Never
 return `null`: a missing value is `Optional.empty()` and no children is an empty set.
+
+A source built from flat keys keeps both a key's value and its child keys (`a` and `a.b`); a repository refuses that shape.
 
 Java:
 
@@ -200,8 +202,8 @@ import java.util.TreeSet
 import org.aristonis.diwan.contracts.config.ConfigKeys
 import org.aristonis.diwan.contracts.config.ConfigSource
 
-class MapSource(values: Map<String, String>) : ConfigSource {
-    private val values: Map<String, String> = LinkedHashMap(values)
+class MapSource(values: Map<String, String?>) : ConfigSource {
+    private val values: Map<String, String?> = LinkedHashMap(values)
 
     override fun get(key: String): Optional<String> {
         ConfigKeys.requireKey(key)
@@ -228,6 +230,24 @@ class MapSource(values: Map<String, String>) : ConfigSource {
 change while other threads read it. Beyond `get` and `keys`, write `getStringList`, `has`, `set`,
 `setAll`, `prepend`, `push` and `toMap`. The writes have no default. Reads and writes are safe across
 threads, each write takes effect as a whole, and a failed write changes nothing.
+
+Before taking your lock, copy each incoming value with `ConfigValues.copyForSet(key, value)` (a
+list element with `checkElement`), so a bad value fails before anything changes. For the text view
+of a scalar, call `ConfigValues.nativeText(key, scalar)`.
+
+Java:
+
+```java
+Object stored = ConfigValues.copyForSet(key, value);
+String text = ConfigValues.nativeText(key, scalar);
+```
+
+Kotlin:
+
+```kotlin
+val stored: Any? = ConfigValues.copyForSet(key, value)
+val text: String = ConfigValues.nativeText(key, scalar)
+```
 
 Java:
 
@@ -265,8 +285,11 @@ val present: Boolean = repository.has("db.host")
 
 The test kit classes `ConfigSourceContract` and `ConfigRepositoryContract` (package
 `org.aristonis.diwan.contracts.testing`) check that a source or a repository follows every rule.
-Give one a factory that builds your implementation from a flat `Map<String, String>`, then call
-`verifyAll()`. It runs every check and reports all failures in one `AssertionError`.
+A source kit takes a factory: a function from a flat `Map<String, String>` (a `null` value is a
+stored null) to a new source. A repository kit takes a `Supplier` with no arguments that returns a
+fresh empty repository; the kit fills it with `setAll` using flat dot keys and text values, so the
+repository must accept that. Call `verifyAll()`. It runs every check and reports all failures in
+one `AssertionError`.
 
 The kit is the separate artifact `org.aristonis:diwan-contracts-testing`. Gradle (Kotlin DSL):
 
@@ -315,21 +338,26 @@ class MapSourceTest {
 }
 ```
 
-To check a repository, use `ConfigRepositoryContract` the same way.
+To check a repository, use `ConfigRepositoryContract` with the supplier.
 
 Java:
 
 ```java
-new ConfigRepositoryContract(MyRepository::new).verifyAll();
+new ConfigRepositoryContract(MyRepository::new).verifyAll(); // MyRepository() takes no arguments
 ```
 
 Kotlin:
 
 ```kotlin
-ConfigRepositoryContract { values -> MyRepository(values) }.verifyAll()
+ConfigRepositoryContract { MyRepository() }.verifyAll()
 ```
 
 Use `checks()` to get the list of `ContractCheck` values when each rule should be its own test case.
+The `checks()` of the repository kit also holds the source checks, except `source.shape.*`, which only the source kit holds. Both kits include
+`source.typed.enumTurkishLocale`, which sets the JVM default locale for the whole process;
+`verifyAll()` skips it, so run it on its own, never in parallel with tests that depend on the
+default locale. The checks named `source.grammar.` hold rejections a later release may accept; filter
+that prefix out to keep only the stable rules. Check names outside that prefix never change; names under it may change in a minor release.
 
 ## Config rules
 
@@ -344,6 +372,8 @@ Use `checks()` to get the list of `ContractCheck` values when each rule should b
 - Errors never carry a configuration value: a `ConfigException` holds keys and type names only.
 - Check keys with `ConfigKeys`, never by hand. A key is never a flat literal with dots; it is walked
   one segment at a time, and an empty segment is rejected.
+- Under R8 or ProGuard, keep `values()` of every enum read with `getEnum`, or the read fails with
+  `CONFIG_ENUM_UNAVAILABLE`.
 - `set` and `setAll` copy the caller's list. `setAll` is all or nothing.
 - A source that can change must override `getStringList` to read one snapshot.
 

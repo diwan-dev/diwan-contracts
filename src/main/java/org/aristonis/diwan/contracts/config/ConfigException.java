@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: The coded error of the config area, built only through one static factory per code.
 // outline: keyMissing, valueInvalid, notAList, setConflict, unsupportedType, unsupportedValue,
-// keyMalformed, keysClash, enumAmbiguous
+// keyMalformed, keysClash, enumAmbiguous, enumUnavailable
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -181,6 +181,22 @@ public final class ConfigException extends DiwanContractsException {
         return new ConfigException(
                 DiwanContractsErrorCode.CONFIG_ENUM_AMBIGUOUS,
                 "Configuration enum type is ambiguous by letter case: " + typeName,
+                context(TYPE, typeName));
+    }
+
+    /**
+     * Creates the error for an enum type whose constants cannot be listed.
+     *
+     * @param type the enum type
+     * @return the error with code {@code CONFIG_ENUM_UNAVAILABLE}
+     * @throws NullPointerException if {@code type} is {@code null}
+     */
+    public static ConfigException enumUnavailable(Class<?> type) {
+        Objects.requireNonNull(type, TYPE);
+        String typeName = type.getName();
+        return new ConfigException(
+                DiwanContractsErrorCode.CONFIG_ENUM_UNAVAILABLE,
+                "Configuration enum constants are not available: " + typeName,
                 context(TYPE, typeName));
     }
 

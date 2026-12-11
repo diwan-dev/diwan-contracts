@@ -26,7 +26,8 @@ class DiwanContractsErrorCodeTest {
             "CONFIG_UNSUPPORTED_VALUE",
             "CONFIG_KEY_MALFORMED",
             "CONFIG_KEYS_CLASH",
-            "CONFIG_ENUM_AMBIGUOUS");
+            "CONFIG_ENUM_AMBIGUOUS",
+            "CONFIG_ENUM_UNAVAILABLE");
 
     private static ErrorKind expectedKind(DiwanContractsErrorCode code) {
         switch (code) {
@@ -34,6 +35,7 @@ class DiwanContractsErrorCodeTest {
             case CONFIG_VALUE_INVALID:
             case CONFIG_NOT_A_LIST:
             case CONFIG_SET_CONFLICT:
+            case CONFIG_ENUM_UNAVAILABLE:
                 return ErrorKind.CONFIG;
             default:
                 return ErrorKind.USAGE;
@@ -47,6 +49,7 @@ class DiwanContractsErrorCodeTest {
                 return List.of("key", "type");
             case CONFIG_UNSUPPORTED_TYPE:
             case CONFIG_ENUM_AMBIGUOUS:
+            case CONFIG_ENUM_UNAVAILABLE:
                 return List.of("type");
             case CONFIG_KEYS_CLASH:
                 return List.of("key", "otherKey");

@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -27,6 +28,10 @@ import org.aristonis.diwan.contracts.config.ConfigRepository;
  * them within a fixed bound and fails with an {@link AssertionError} when a thread breaks a rule,
  * throws, or does not finish in time. The threads are daemon threads, so a repository that blocks
  * forever cannot keep the test process alive.
+ *
+ * <p>Sensitivity limit: a reading check guarantees at least the minimum number of reads per reader,
+ * not reads that overlap every write. A fast writer can finish before a reader sees a mid-write
+ * state, which weakens detection but never causes a false failure.
  */
 final class RepositoryConcurrencyChecks {
 
@@ -37,6 +42,10 @@ final class RepositoryConcurrencyChecks {
     private static final int PUSHES_PER_WRITER = 1000;
     private static final int ALTERNATING_ROUNDS = 300;
     private static final int PAIR_WRITES = 500;
+    private static final int MIN_READS_PER_READER = 50;
+
+    /** The name prefix of every check thread; the kit's own tests find the threads by it. */
+    static final String CHECK_THREAD_PREFIX = "config-repository-concurrency";
     private static final String THREAD = "thread";
     private static final String THREADS = "threads";
     private static final String LIST_KEY = "items";
@@ -180,7 +189,7 @@ final class RepositoryConcurrencyChecks {
         try {
             round = Integer.parseInt(String.valueOf(scalar));
         } catch (NumberFormatException broken) {
-            Verify.fail("toMap shows a scalar that no write stored", broken);
+            Verify.fail("toMap shows a scalar that no write stored", Verify.valueFree(broken));
             return;
         }
         // Round r writes the scalar and then the push, so a whole state holds r or r + 1 elements.
@@ -232,24 +241,41 @@ final class RepositoryConcurrencyChecks {
 
     /**
      * Runs the readers in a loop while any writer runs, all started together, and waits for every
-     * thread within the join bound. Each reader runs once more after the last writer ends.
+     * thread within the join bound. Each reader completes one read before any writer writes, reads
+     * at least a fixed number of times, and runs once more after the last writer ends.
      */
     private static void runTogether(List<Runnable> readers, List<Runnable> writers) {
+        runTogether(readers, writers, TimeUnit.SECONDS.toMillis(ConcurrentRun.START_WAIT_SECONDS));
+    }
+
+    /**
+     * Runs the readers and writers as above, with a given bound for the writers' wait until every
+     * reader has completed its first read.
+     *
+     * @param readers the readers; each runs in its own thread
+     * @param writers the writers; each runs in its own thread
+     * @param startWaitMillis the longest wait, in milliseconds, of a writer for the readers' first
+     *     reads
+     */
+    static void runTogether(List<Runnable> readers, List<Runnable> writers,
+            long startWaitMillis) {
         int total = readers.size() + writers.size();
         AtomicBoolean isWriting = new AtomicBoolean(true);
         AtomicInteger writersLeft = new AtomicInteger(writers.size());
         if (writers.isEmpty()) {
             isWriting.set(false);
         }
-        ExecutorService pool = ConcurrentRun.daemonPool(total, "config-repository-concurrency");
+        CountDownLatch looping = new CountDownLatch(readers.size());
+        ExecutorService pool = ConcurrentRun.daemonPool(total, CHECK_THREAD_PREFIX);
         try {
             CountDownLatch ready = new CountDownLatch(total);
             CountDownLatch start = new CountDownLatch(1);
             List<Future<Boolean>> futures = new ArrayList<>();
             for (Runnable writer : writers) {
                 futures.add(pool.submit(() -> {
-                    ConcurrentRun.awaitStart(ready, start, THREAD);
                     try {
+                        ConcurrentRun.awaitStart(ready, start, THREAD);
+                        awaitReaders(looping, startWaitMillis);
                         writer.run();
                     } finally {
                         if (writersLeft.decrementAndGet() == 0) {
@@ -261,9 +287,17 @@ final class RepositoryConcurrencyChecks {
             }
             for (Runnable reader : readers) {
                 futures.add(pool.submit(() -> {
-                    ConcurrentRun.awaitStart(ready, start, THREAD);
-                    while (isWriting.get()) {
+                    try {
+                        ConcurrentRun.awaitStart(ready, start, THREAD);
                         reader.run();
+                    } finally {
+                        looping.countDown();
+                    }
+                    int reads = 0;
+                    while ((isWriting.get() || reads < MIN_READS_PER_READER)
+                            && !Thread.currentThread().isInterrupted()) {
+                        reader.run();
+                        reads++;
                         ConcurrentRun.spinWait();
                     }
                     reader.run();
@@ -275,6 +309,13 @@ final class RepositoryConcurrencyChecks {
             ConcurrentRun.joinAll(futures, THREAD, THREADS);
         } finally {
             pool.shutdownNow();
+        }
+    }
+
+    private static void awaitReaders(CountDownLatch looping, long millis)
+            throws InterruptedException {
+        if (!looping.await(millis, TimeUnit.MILLISECONDS)) {
+            Verify.fail("the readers did not start reading in time");
         }
     }
 }

@@ -1,0 +1,7 @@
+# The working file and its enum were edited together after the tag.
+--- tag ---
+diwan.core.UNKNOWN INTERNAL causeType
+diwan.contracts.CONFIG_KEY_MISSING CONFIG key
+--- working ---
+diwan.core.UNKNOWN INTERNAL causeType
+diwan.contracts.CONFIG_KEY_ABSENT CONFIG key

@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 class RepositoryListKitTest {
 
     private static final String LIST_PREFIX = "repository.list.";
+    private static final String UNSUPPORTED_ELEMENT = "repository.list.unsupportedElement";
 
     private static List<ContractCheck> listChecks(Supplier<? extends ConfigRepository> factory) {
         return new ConfigRepositoryContract(factory).checks().stream()
@@ -33,15 +35,7 @@ class RepositoryListKitTest {
     }
 
     private static Set<String> failedNames(Supplier<? extends ConfigRepository> factory) {
-        Set<String> failed = new TreeSet<>();
-        for (ContractCheck check : listChecks(factory)) {
-            try {
-                check.run();
-            } catch (AssertionError expected) {
-                failed.add(check.name());
-            }
-        }
-        return failed;
+        return new TreeSet<>(KitCheckNames.failedNames(listChecks(factory)));
     }
 
     /** Appends on {@code prepend}. */
@@ -124,6 +118,35 @@ class RepositoryListKitTest {
         }
     }
 
+    /** Stores a negative Duration as text on {@code push} and {@code prepend}. */
+    private static final class AcceptsNegativeDurationOnPushRepository
+            extends InMemoryConfigRepository {
+        @Override
+        public void push(String key, Object value) {
+            super.push(key, withoutNegativeDuration(value));
+        }
+
+        @Override
+        public void prepend(String key, Object value) {
+            super.prepend(key, withoutNegativeDuration(value));
+        }
+
+        private static Object withoutNegativeDuration(Object value) {
+            if (value instanceof Duration && ((Duration) value).isNegative()) {
+                return "negative";
+            }
+            return value;
+        }
+    }
+
+    private static ContractCheck unsupportedElementCheck(
+            Supplier<? extends ConfigRepository> factory) {
+        return listChecks(factory).stream()
+                .filter(check -> check.name().equals(UNSUPPORTED_ELEMENT))
+                .findFirst()
+                .orElseThrow();
+    }
+
     @Test
     void correctRepositoryPassesEveryListCheck() {
         // Arrange
@@ -204,6 +227,32 @@ class RepositoryListKitTest {
         // Assert
         assertTrue(failed.contains("repository.list.readsAreNumericAndUnmodifiable"),
                 failed.toString());
+    }
+
+    @Test
+    void pushOfANegativeDurationIsCaught() {
+        // Arrange
+        ContractCheck check = unsupportedElementCheck(AcceptsNegativeDurationOnPushRepository::new);
+
+        // Act
+        AssertionError error = assertThrows(AssertionError.class, check::run);
+
+        // Assert
+        assertTrue(error.getMessage().contains("push") || error.getMessage().contains("prepend"),
+                error.getMessage());
+    }
+
+    @Test
+    void prependOfANegativeDurationIsCaught() {
+        // Arrange
+        ContractCheck check = unsupportedElementCheck(AcceptsNegativeDurationOnPushRepository::new);
+
+        // Act
+        AssertionError error = assertThrows(AssertionError.class, check::run);
+
+        // Assert
+        assertTrue(error.getMessage().contains("prepend") || error.getMessage().contains("push"),
+                error.getMessage());
     }
 
     @Test

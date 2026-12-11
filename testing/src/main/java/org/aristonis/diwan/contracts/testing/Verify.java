@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Generic assertion helpers shared by the check groups of the kit; a failure is an
 // AssertionError.
-// outline: fail, isTrue, same, expectNpe, entries
+// outline: fail, isTrue, same, expectNpe, valueFree, entries
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
 
@@ -14,8 +14,8 @@ import java.util.Map;
  *
  * <p>Every check group uses these helpers and none repeats one. A helper message names the thing
  * checked and never repeats the message of an unexpected exception, because that message can quote
- * a configuration value. The exception itself stays attached as the cause of the failure, for
- * debugging. {@code ConfigVerify} adds the helpers for the config types.
+ * a configuration value. An unexpected exception is replaced by a placeholder with its class name
+ * and its stack trace. {@code ConfigVerify} adds the helpers for the config types.
  */
 final class Verify {
 
@@ -94,9 +94,40 @@ final class Verify {
             return;
         } catch (RuntimeException error) {
             throw new AssertionError(
-                    "expected a NullPointerException but got " + error.getClass().getName(), error);
+                    "expected a NullPointerException but got " + error.getClass().getName(),
+                    valueFree(error));
         }
         throw new AssertionError("expected a NullPointerException but nothing was thrown");
+    }
+
+    /**
+     * Replaces an unexpected exception by a placeholder that carries no value.
+     *
+     * <p>The placeholder has the class name of the original as its message and the same stack
+     * trace, and it has no cause and no suppressed exceptions. The loss of the message and the
+     * cause is on purpose, so that no configuration value reaches a kit failure. An
+     * {@link AssertionError} is returned as it is.
+     *
+     * @param original the unexpected exception; not null
+     * @return the original when it is an {@code AssertionError}, otherwise a new placeholder;
+     *     never null
+     */
+    static Throwable valueFree(Throwable original) {
+        if (original instanceof AssertionError) {
+            return original;
+        }
+        return new ImplementationFailure(original);
+    }
+
+    /** The placeholder for an unexpected exception: its class name and its stack trace only. */
+    private static final class ImplementationFailure extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        ImplementationFailure(Throwable original) {
+            super("threw " + original.getClass().getName(), null, false, true);
+            setStackTrace(original.getStackTrace());
+        }
     }
 
     /**

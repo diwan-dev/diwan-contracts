@@ -61,11 +61,10 @@ public final class ContractCheck {
      * Runs the rule once against a fresh instance of the implementation under test.
      *
      * <p>Every failure has the message {@code rule <name>: <detail>} and keeps the original failure
-     * as its cause, so the stack trace of the implementation is there for debugging. When the
-     * implementation throws an unexpected {@link RuntimeException}, the message names the class of
-     * the exception and never repeats its text, because that text can quote a configuration value.
-     * The cause is kept as it is, so a test runner that prints causes prints that text; treat the
-     * output of a failed run as sensitive when the configuration holds secrets.
+     * as its cause. When the implementation throws an unexpected {@link RuntimeException}, the
+     * message names the class of the exception and never repeats its text, because that text can
+     * quote a configuration value; the cause is a placeholder with the class name and the stack
+     * trace.
      *
      * @throws AssertionError if the implementation breaks the rule or throws unexpectedly
      */
@@ -76,7 +75,8 @@ public final class ContractCheck {
             throw new AssertionError(PREFIX + name + ": " + failure.getMessage(), failure);
         } catch (RuntimeException failure) {
             throw new AssertionError(
-                    PREFIX + name + ": threw " + failure.getClass().getName(), failure);
+                    PREFIX + name + ": threw " + failure.getClass().getName(),
+                    Verify.valueFree(failure));
         }
     }
 

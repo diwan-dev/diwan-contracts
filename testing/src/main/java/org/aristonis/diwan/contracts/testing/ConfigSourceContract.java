@@ -5,10 +5,13 @@
 package org.aristonis.diwan.contracts.testing;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import org.aristonis.diwan.contracts.config.ConfigSource;
 
@@ -53,8 +56,9 @@ import org.aristonis.diwan.contracts.config.ConfigSource;
  */
 public final class ConfigSourceContract {
 
-    /** The name of the one check that sets the JVM default locale; {@code verifyAll} skips it. */
-    static final String LOCALE_CHECK = "source.typed.enumTurkishLocale";
+    /** The names of the checks that set the JVM default locale; {@code verifyAll} skips them. */
+    static final Set<String> LOCALE_CHECKS = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList("source.typed.enumTurkishLocale")));
 
     private final Function<Map<String, String>, ? extends ConfigSource> factory;
 
@@ -73,9 +77,12 @@ public final class ConfigSourceContract {
     /**
      * Returns one check per rule, so a test framework can report each rule on its own.
      *
-     * <p>The names have the shape {@code source.<group>.<rule>} and never change once shipped. The
-     * list includes {@code source.typed.enumTurkishLocale}, which sets the JVM default locale.
-     * Every call builds the list again; the checks hold no state of their own.
+     * <p>The names have the shape {@code source.<group>.<rule>}. A name outside the
+     * {@code source.grammar.} group never changes or disappears once shipped. The checks of the
+     * {@code source.grammar.} group hold the rejections a later release may accept, so their names
+     * may change in a minor release, and a client that wants only the stable rules can filter them
+     * out by that prefix. The list includes {@code source.typed.enumTurkishLocale}, which sets the
+     * JVM default locale. Every call builds the list again; the checks hold no state of their own.
      *
      * @return the checks in a fixed order; never null, and unmodifiable
      */
@@ -83,8 +90,10 @@ public final class ConfigSourceContract {
         List<ContractCheck> all = new ArrayList<>();
         all.addAll(SourceReadChecks.of(factory));
         all.addAll(SourceTypedChecks.of(factory));
+        all.addAll(SourceGrammarChecks.of(factory));
         all.addAll(SourceListChecks.of(factory));
         all.addAll(SourceSafetyChecks.of(factory));
+        all.addAll(SourceShapeChecks.of(factory));
         return Collections.unmodifiableList(all);
     }
 
@@ -102,19 +111,19 @@ public final class ConfigSourceContract {
      * @throws AssertionError if at least one rule is broken
      */
     public void verifyAll() {
-        ContractCheck.verifyAll(withoutLocaleCheck(checks()), "source");
+        ContractCheck.verifyAll(withoutLocaleChecks(checks()), "source");
     }
 
     /**
-     * Drops the check that sets the JVM default locale from a list of checks.
+     * Drops the checks that set the JVM default locale from a list of checks.
      *
      * @param checks the checks to filter; not null
-     * @return a new list in the same order without the locale check; never null
+     * @return a new list in the same order without the locale checks; never null
      */
-    static List<ContractCheck> withoutLocaleCheck(List<ContractCheck> checks) {
+    static List<ContractCheck> withoutLocaleChecks(List<ContractCheck> checks) {
         List<ContractCheck> kept = new ArrayList<>();
         for (ContractCheck check : checks) {
-            if (!LOCALE_CHECK.equals(check.name())) {
+            if (!LOCALE_CHECKS.contains(check.name())) {
                 kept.add(check);
             }
         }

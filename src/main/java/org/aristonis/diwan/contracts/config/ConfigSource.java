@@ -44,6 +44,9 @@ import java.util.Set;
  *           #get(String)}.
  *       <li>The accepted value forms may grow in a later release. A form rejected today may be
  *           accepted later, never the other way round.
+ *       <li>A source that wraps a store that can change delegates {@link #getStringList(String)} to
+ *           that store or reads one snapshot of it, because the default reads the source several
+ *           times.
  *     </ol>
  */
 public interface ConfigSource {
@@ -73,9 +76,10 @@ public interface ConfigSource {
      * before {@code "2"}. A list key shows {@code "0"} to {@code "n-1"} in that string order. A
      * prefix with nothing under it gives an empty set.
      *
-     * <p>A read-only source may hold both a key and keys below it, such as {@code a} and {@code
-     * a.b}: {@code get("a")} returns its value and {@code keys("a")} lists {@code b}. Only a
-     * repository refuses that shape.
+     * <p>A source built from flat keys keeps both the value of a key and the keys below it: with
+     * {@code a} = {@code x} and {@code a.b} = {@code y}, {@code get("a")} returns {@code x} and
+     * {@code keys("a")} lists {@code b}. A repository refuses that shape: {@code setAll} reports
+     * {@code CONFIG_KEYS_CLASH}.
      *
      * @implSpec An implementation returns {@code Collections.unmodifiableSet(new TreeSet<>(names))}
      *     or an equivalent set.
@@ -94,8 +98,9 @@ public interface ConfigSource {
      *
      * <p>A missing key and a stored {@code null} both fail. An empty string is a value, so it is
      * returned without error. The message and the context of the error name the key and never a
-     * value. A key that has only children and no value fails
-     * with {@code CONFIG_KEY_MISSING} too.
+     * value. A key that has only children, or a list, has no text and fails with {@code
+     * CONFIG_KEY_MISSING} too, although {@code ConfigRepository.has(String)} is {@code true} for
+     * it.
      *
      * @param key the full dot-separated key; never {@code null}
      * @return the text exactly as stored, never {@code null}
@@ -290,7 +295,8 @@ public interface ConfigSource {
      *     {@link #keys(String)} and one to {@link #get(String)} per element, that is n + 1 reads
      *     for n elements. It is correct only for a source that does not change between those
      *     calls. A source that can change overrides it and reads one snapshot; {@code
-     *     ConfigRepository} does so.
+     *     ConfigRepository} does so. A source that wraps a changing store delegates this method to
+     *     that store or reads one snapshot of it.
      *
      * @param key the full dot-separated key of the list; never {@code null}
      * @return the element texts exactly as stored, in numeric index order, in an unmodifiable

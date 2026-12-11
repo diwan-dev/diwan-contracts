@@ -40,6 +40,11 @@ class ConfigConversionsTargetTest {
         abstract int weight();
     }
 
+    private enum SeamOnly {
+        ONE,
+        TWO
+    }
+
     private enum CaseOnly {
         A,
         a
@@ -158,5 +163,62 @@ class ConfigConversionsTargetTest {
 
         // Act and Assert
         assertThrows(NullPointerException.class, () -> ConfigConversions.targetOf(type));
+    }
+
+    @Test
+    void enumWithNoConstantsGivesEnumUnavailable() {
+        // Arrange
+        Class<?> type = Plain.class;
+
+        // Act
+        ConfigException error =
+                assertThrows(
+                        ConfigException.class, () -> ConfigConversions.targetOf(type, c -> null));
+
+        // Assert
+        assertSame(DiwanContractsErrorCode.CONFIG_ENUM_UNAVAILABLE, error.errorCode());
+        assertSame(ErrorKind.CONFIG, error.errorCode().kind());
+        assertEquals(Plain.class.getName(), error.context().get("type"));
+    }
+
+    @Test
+    void nonEnumClassKeepsUnsupportedTypeWithTheSeam() {
+        // Arrange
+        Class<?> type = UUID.class;
+
+        // Act
+        ConfigException error =
+                assertThrows(
+                        ConfigException.class, () -> ConfigConversions.targetOf(type, c -> null));
+
+        // Assert
+        assertSame(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_TYPE, error.errorCode());
+    }
+
+    @Test
+    void enumWithConstantsGivesEnumWithTheSeam() {
+        // Arrange
+        Class<?> type = Plain.class;
+
+        // Act
+        Target target = ConfigConversions.targetOf(type, Class::getEnumConstants);
+
+        // Assert
+        assertSame(Target.ENUM, target);
+    }
+
+    @Test
+    void seamResultDoesNotChangeALaterDefaultTargetOf() {
+        // Arrange
+        Class<?> type = SeamOnly.class;
+        assertThrows(
+                ConfigException.class,
+                () -> ConfigConversions.targetOf(type, c -> CaseOnly.class.getEnumConstants()));
+
+        // Act
+        Target target = ConfigConversions.targetOf(type);
+
+        // Assert
+        assertSame(Target.ENUM, target);
     }
 }

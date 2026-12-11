@@ -19,7 +19,8 @@ import org.aristonis.diwan.contracts.error.ErrorCode;
  *
  * <p>The generic helpers live in {@link Verify}. A helper message names the thing checked and never
  * repeats the message of an unexpected exception, because that message can quote a configuration
- * value. The exception itself stays attached as the cause of the failure, for debugging.
+ * value. An unexpected exception is replaced by a placeholder with its class name and its stack
+ * trace.
  */
 final class ConfigVerify {
 
@@ -48,7 +49,7 @@ final class ConfigVerify {
         } catch (RuntimeException error) {
             throw new AssertionError(
                     "expected a ConfigException with " + code.caseName() + " but got "
-                            + error.getClass().getName(), error);
+                            + error.getClass().getName(), Verify.valueFree(error));
         }
         throw new AssertionError("expected a ConfigException with " + code.caseName()
                 + " but nothing was thrown");

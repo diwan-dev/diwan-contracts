@@ -33,7 +33,9 @@ import org.aristonis.diwan.contracts.support.Arrayable;
  * is stored. The text of a stored duration has no sign, so a negative one could not be read back.
  * The accepted forms may grow in a later release. A form
  * rejected today may be accepted later, never the other way round. A nested map is written through
- * {@code setAll} with dot-separated keys; there is no write that takes a map as a value.
+ * {@code setAll} with dot-separated keys; there is no write that takes a map as a value. The
+ * repository sets no cap on the length of a list or on the number of keys. {@link ConfigValues}
+ * holds the shared copy and text helpers that an implementation uses for these values.
  *
  * <p>A value stored as a scalar reads, through the text view and every typed read, as its native
  * text: an {@link Integer} or a {@link Long} as its decimal digits, a {@link Double} as {@link
@@ -66,11 +68,13 @@ import org.aristonis.diwan.contracts.support.Arrayable;
  *           a mix of the two, never an error and never {@code null}.
  *       <li>Each write takes effect as a whole, and writes from several threads are applied one
  *           after the other, none lost: {@code push} from four threads keeps every element.
- *       <li>{@code set} and {@code setAll} copy the caller's value or map once and validate the
- *           copy, so a concurrent change by the caller cannot slip past the check. Only then do
- *           they take the write lock, check the conflicts against the stored state and swap in the
- *           result. Stored nodes are fresh unmodifiable maps and lists, never the caller's
- *           objects.
+ *       <li>{@code set} and {@code setAll} copy the caller's value or map once, with {@link
+ *           ConfigValues#copyForSet(String, Object)}, and {@code push} and {@code prepend} check
+ *           the element once, with {@link ConfigValues#checkElement(String, Object)}. Each call
+ *           validates the copy before the lock, so a concurrent change by the caller cannot slip
+ *           past the check. Only then do they take the write lock, check the conflicts against the
+ *           stored state and swap in the result. Stored nodes are fresh unmodifiable maps and
+ *           lists, never the caller's objects.
  *       <li>A write that fails changes nothing.
  *       <li>The text view and the typed views agree, as described above.
  *       <li>Both of the methods that read more than one element, {@link #getStringList(String)}
@@ -111,6 +115,10 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * scalars. A list is copied: changing the caller's list afterwards changes nothing in the
      * repository. The write order is fixed: the value is copied once, the copy is validated, then
      * the lock is taken and a fresh unmodifiable tree is swapped in.
+     *
+     * <p>To store a whole list, call {@code set(key, List)}, or call {@link #setAll(Map)} with the
+     * keys {@code key.0} to {@code key.n-1}: that is one call and costs O(n), where a loop of
+     * {@code set} calls costs O(n²).
      *
      * <p>Two cases are a conflict and change nothing: setting a key below a key that holds a single
      * value (after {@code a} is {@code 1}, the key {@code a.b}), below a stored {@code null} or
@@ -161,7 +169,10 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * #toMap()} does not change. The value is one scalar of the accepted forms; {@code null} and a
      * list are not accepted here.
      *
-     * <p>The list is copied, so the call costs time in proportion to the list length (O(n)).
+     * <p>The list is copied, so the call costs time in proportion to the list length (O(n)). To
+     * store a whole list, call {@link #set(String, Object)} with a list, or {@link #setAll(Map)}
+     * with the keys {@code key.0} to {@code key.n-1}: one call, O(n), where a loop of
+     * {@code prepend} calls is O(n²).
      *
      * @param key the full dot-separated key of the list; never {@code null}
      * @param value the scalar to put first; never {@code null}
@@ -183,7 +194,9 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * list. Concurrent pushes to one key are applied one after the other and none is lost.
      *
      * <p>Like {@code prepend}, it copies the list, so it costs time in proportion to the list
-     * length (O(n)); building a long list by repeated {@code push} is O(n²).
+     * length (O(n)); building a long list by repeated {@code push} is O(n²). To store a whole list,
+     * call {@link #set(String, Object)} with a list, or {@link #setAll(Map)} with the keys
+     * {@code key.0} to {@code key.n-1}: one call, O(n).
      *
      * @param key the full dot-separated key of the list; never {@code null}
      * @param value the scalar to put last; never {@code null}

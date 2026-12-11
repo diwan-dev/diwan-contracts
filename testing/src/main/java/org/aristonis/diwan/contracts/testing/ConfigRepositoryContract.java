@@ -64,17 +64,22 @@ public final class ConfigRepositoryContract {
      *
      * <p>The source rules come first and keep their {@code source.<group>.<rule>} names; each
      * runs against a repository that the kit fills with {@code setAll}. The repository rules
-     * follow, named {@code repository.<group>.<rule>}. The names never change once shipped, and
-     * every call builds the list again; the checks hold no state of their own. The list includes
-     * {@code source.typed.enumTurkishLocale}, which sets the JVM default locale.
+     * follow, named {@code repository.<group>.<rule>}. A name outside the {@code source.grammar.}
+     * group never changes or disappears once shipped. The checks of the {@code source.grammar.}
+     * group hold the rejections a later release may accept, so their names may change in a minor
+     * release, and a client that wants only the stable rules can filter them out by that prefix.
+     * The list includes {@code source.typed.enumTurkishLocale}, which sets the JVM default locale.
+     * Every call builds the list again; the checks hold no state of their own.
      *
      * @return the checks in a fixed order; never null, and unmodifiable
      */
     public List<ContractCheck> checks() {
-        Function<Map<String, String>, ConfigRepository> filled = entries -> filledRepository(entries);
+        Function<Map<String, String>, ConfigRepository> filled =
+                entries -> filledRepository(entries);
         List<ContractCheck> all = new ArrayList<>();
         all.addAll(SourceReadChecks.of(filled));
         all.addAll(SourceTypedChecks.of(filled));
+        all.addAll(SourceGrammarChecks.of(filled));
         all.addAll(SourceListChecks.of(filled));
         all.addAll(SourceSafetyChecks.of(filled));
         all.addAll(RepositoryWriteChecks.of(factory));
@@ -98,7 +103,7 @@ public final class ConfigRepositoryContract {
      * @throws AssertionError if at least one rule is broken
      */
     public void verifyAll() {
-        ContractCheck.verifyAll(ConfigSourceContract.withoutLocaleCheck(checks()), "repository");
+        ContractCheck.verifyAll(ConfigSourceContract.withoutLocaleChecks(checks()), "repository");
     }
 
     private ConfigRepository filledRepository(Map<String, String> entries) {

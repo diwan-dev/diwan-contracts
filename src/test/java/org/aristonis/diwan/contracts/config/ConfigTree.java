@@ -99,7 +99,7 @@ final class ConfigTree {
         if (found == ABSENT || found == null || found instanceof Map || found instanceof List) {
             return Optional.empty();
         }
-        return Optional.of(ConfigValues.textOf(found));
+        return Optional.of(ConfigValues.nativeText(String.join(".", segments), found));
     }
 
     /**

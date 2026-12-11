@@ -2,7 +2,7 @@
 // desc: The diwan.contracts error codes for configuration and contract misuse.
 // outline: CONFIG_KEY_MISSING, CONFIG_VALUE_INVALID, CONFIG_NOT_A_LIST, CONFIG_SET_CONFLICT,
 // CONFIG_UNSUPPORTED_TYPE, CONFIG_UNSUPPORTED_VALUE, CONFIG_KEY_MALFORMED, CONFIG_KEYS_CLASH,
-// CONFIG_ENUM_AMBIGUOUS
+// CONFIG_ENUM_AMBIGUOUS, CONFIG_ENUM_UNAVAILABLE
 // --- about end ---
 package org.aristonis.diwan.contracts.error;
 
@@ -90,7 +90,13 @@ public enum DiwanContractsErrorCode implements ErrorCode {
      *
      * <p>The context key {@code type} holds the class name of the enum type.
      */
-    CONFIG_ENUM_AMBIGUOUS(ErrorKind.USAGE, "type");
+    CONFIG_ENUM_AMBIGUOUS(ErrorKind.USAGE, "type"),
+
+    /**
+     * The constants of an enum type cannot be listed, because a shrinker removed the values method;
+     * the context key {@code type} holds the class name of the enum type.
+     */
+    CONFIG_ENUM_UNAVAILABLE(ErrorKind.CONFIG, "type");
 
     private static final String NAMESPACE = "diwan.contracts";
 

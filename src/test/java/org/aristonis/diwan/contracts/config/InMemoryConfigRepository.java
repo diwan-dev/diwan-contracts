@@ -80,7 +80,7 @@ class InMemoryConfigRepository implements ConfigRepository {
     public void set(String key, Object value) {
         Objects.requireNonNull(key, "key");
         List<String> segments = ConfigKeys.segments(key);
-        Object copy = ConfigValues.copyAndValidate(key, value, true);
+        Object copy = ConfigValues.copyForSet(key, value);
         synchronized (writeLock) {
             root = root.with(segments, copy);
         }
@@ -97,7 +97,7 @@ class InMemoryConfigRepository implements ConfigRepository {
         for (Map.Entry<String, Object> entry : copy.entrySet()) {
             String key = entry.getKey();
             paths.put(key, ConfigKeys.segments(key));
-            stored.put(key, ConfigValues.copyAndValidate(key, entry.getValue(), true));
+            stored.put(key, ConfigValues.copyForSet(key, entry.getValue()));
         }
         requireNoClash(paths);
         synchronized (writeLock) {
@@ -132,7 +132,7 @@ class InMemoryConfigRepository implements ConfigRepository {
     private void change(String key, Object value, boolean isFirst) {
         Objects.requireNonNull(key, "key");
         List<String> segments = ConfigKeys.segments(key);
-        Object element = ConfigValues.copyAndValidate(key, value, false);
+        Object element = ConfigValues.checkElement(key, value);
         synchronized (writeLock) {
             ConfigTree current = root;
             List<Object> elements = new ArrayList<>();

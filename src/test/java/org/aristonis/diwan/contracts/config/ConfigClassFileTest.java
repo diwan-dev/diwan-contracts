@@ -30,6 +30,7 @@ class ConfigClassFileTest {
             CONFIG_DIR + "ConfigConversions",
             CONFIG_DIR + "ConfigConversions$Target",
             CONFIG_DIR + "ConfigException",
+            CONFIG_DIR + "ConfigValues",
             ERROR_DIR + "DiwanContractsException",
             ERROR_DIR + "DiwanContractsErrorCode");
     private static final List<String> FORBIDDEN_PARTS = List.of(

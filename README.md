@@ -78,7 +78,8 @@ names the key and the type, never the value.
 
 The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, in the package
 `org.aristonis.diwan.contracts.testing`. It holds `ConfigSourceContract`,
-`ConfigRepositoryContract` and `ContractCheck`, and it is not part of the main JAR. Add it to the
+`ConfigRepositoryContract` (the repository kit takes a supplier of an empty repository) and
+`ContractCheck`, and it is not part of the main JAR. Add it to the
 test classpath in Gradle with:
 
 ```kotlin

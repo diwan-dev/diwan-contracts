@@ -112,6 +112,9 @@ class ConfigExceptionTest {
                         ctx("key", KEY, "otherKey", OTHER_KEY), OTHER_KEY),
                 new Case("enumAmbiguous", () -> ConfigException.enumAmbiguous(Sample.class),
                         DiwanContractsErrorCode.CONFIG_ENUM_AMBIGUOUS, ErrorKind.USAGE,
+                        ctx("type", sampleName), sampleName),
+                new Case("enumUnavailable", () -> ConfigException.enumUnavailable(Sample.class),
+                        DiwanContractsErrorCode.CONFIG_ENUM_UNAVAILABLE, ErrorKind.CONFIG,
                         ctx("type", sampleName), sampleName));
     }
 
@@ -129,6 +132,7 @@ class ConfigExceptionTest {
         calls.add(() -> ConfigException.keysClash(null, OTHER_KEY));
         calls.add(() -> ConfigException.keysClash(KEY, null));
         calls.add(() -> ConfigException.enumAmbiguous(null));
+        calls.add(() -> ConfigException.enumUnavailable(null));
         return calls.stream();
     }
 

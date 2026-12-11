@@ -15,14 +15,38 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - `ConfigRepository`: a mutable configuration store with `has`, `set`, `setAll`, `prepend`, `push`
   and `toMap`.
 - `ConfigKeys`: the shared key rules every configuration implementation calls. It checks key and prefix syntax (dot-separated, no empty segment), splits a key into segments, and finds the size of an indexed list.
+- `ConfigValues`: the public value helper every repository calls. It offers `copyForSet`,
+  `checkElement` and `nativeText`.
 - `ConfigException`: the error for a configuration that cannot be read or used as asked.
 - Package `org.aristonis.diwan.contracts.error`: `DiwanContractsErrorCode`, the error-code enum of
-  the module with nine codes in the namespace `diwan.contracts`, and `DiwanContractsException`,
+  the module with ten codes in the namespace `diwan.contracts`, and `DiwanContractsException`,
   the root of the errors the module throws on purpose.
+- Error code `CONFIG_ENUM_UNAVAILABLE`, for an enum whose constants are not available, for example
+  when R8 removes them.
 - The separate artifact `org.aristonis:diwan-contracts-testing` (package
   `org.aristonis.diwan.contracts.testing`) with `ConfigSourceContract`, `ConfigRepositoryContract` and
   `ContractCheck`. It adds no third-party dependency (it depends only on diwan-contracts) and does not use JUnit,
   so a test suite can run the contract checks with any test framework.
+- Contract check `source.shape.valueAndChildren`: a source built from flat keys keeps both `a` and `a.b`.
+- A pinned list of the stable contract check names.
+- Gradle task `shippedCodes`, part of `check`, which compares the shipped-codes pin with the last
+  release tag. Gradle task `shippedCodesRelease` is the strict form, for the release step.
+
+### Changed
+- The typed grammar rules of the contract checks are split. Rejections that a later release may
+  accept are the `source.grammar.*` checks (`intForms`, `longForms`, `doubleForms`, `booleanForms`,
+  `durationForms`, `storedDecimalIsNotInteger`), which can be filtered by the `source.grammar.`
+  prefix. Check names outside `source.grammar.` never change once shipped.
+- A contract check failure keeps only the class name and stack trace of an implementation
+  exception, not its message, cause or suppressed exceptions.
+- The repository concurrency check waits until every reader is reading, and each reader reads at
+  least 50 times.
+
+### Fixed
+- The contract checks reject a negative `Duration` on push and prepend.
+- The contract checks cover more stored double forms and `Duration` overflow.
+- An enum with no available constants no longer reports the caller's type as unsupported.
+- The client skill samples: Kotlin `MapSource` null values and the repository kit factory.
 
 ### Notes
 - A stored `null` reads as empty.

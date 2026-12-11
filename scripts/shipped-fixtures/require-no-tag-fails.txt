@@ -1,0 +1,4 @@
+# With --require-tag a missing release tag is an error.
+--- no tag ---
+--- working ---
+diwan.core.UNKNOWN INTERNAL causeType

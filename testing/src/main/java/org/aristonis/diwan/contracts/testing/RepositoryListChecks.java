@@ -229,21 +229,26 @@ final class RepositoryListChecks {
 
     private static void unsupportedElement(Supplier<? extends ConfigRepository> factory) {
         Object[] bad = {
-            Arrays.asList("a", "b"), Collections.singletonMap("k", "v"), new Object(), Float.valueOf(1.5f),
-            Short.valueOf((short) 1), Double.valueOf(Double.NaN),
-            Double.valueOf(Double.POSITIVE_INFINITY)
+            Arrays.asList("a", "b"), Collections.singletonMap("k", "v"), new Object(),
+            Float.valueOf(1.5f), Short.valueOf((short) 1), Double.valueOf(Double.NaN),
+            Double.valueOf(Double.POSITIVE_INFINITY), Duration.ofSeconds(-5)
         };
         for (Write write : Write.values()) {
             for (Object value : bad) {
                 ConfigRepository repository = factory.get();
                 repository.set(LIST, Arrays.asList("b"));
                 Map<String, Object> before = repository.toMap();
+                String what = write.label + " of " + value.getClass().getName();
 
-                ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
-                        () -> write.apply(repository, LIST, value));
+                try {
+                    ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+                            () -> write.apply(repository, LIST, value));
+                } catch (AssertionError failure) {
+                    throw new AssertionError(what + ": " + failure.getMessage(),
+                            failure);
+                }
 
-                requireUnchanged(repository, before,
-                        write.label + " of " + value.getClass().getName());
+                requireUnchanged(repository, before, what);
             }
         }
     }

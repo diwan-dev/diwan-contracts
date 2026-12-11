@@ -42,15 +42,7 @@ class SourceListKitTest {
 
     private static Set<String> failedNames(
             Function<Map<String, String>, ? extends ConfigSource> factory) {
-        Set<String> failed = new TreeSet<>();
-        for (ContractCheck check : listChecks(factory)) {
-            try {
-                check.run();
-            } catch (AssertionError expected) {
-                failed.add(check.name());
-            }
-        }
-        return failed;
+        return new TreeSet<>(KitCheckNames.failedNames(listChecks(factory)));
     }
 
     private static List<String> readChildren(ConfigSource source, String key, List<String> names) {

@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
@@ -76,10 +77,35 @@ final class ConfigConversions {
      * @throws NullPointerException if {@code type} is {@code null}
      * @throws ConfigException with code {@code CONFIG_UNSUPPORTED_TYPE} if {@code type} is outside
      *     the supported set, or with code {@code CONFIG_ENUM_AMBIGUOUS} if an enum type has two
-     *     constants whose names differ only by ASCII letter case
+     *     constants whose names differ only by ASCII letter case, or with code
+     *     {@code CONFIG_ENUM_UNAVAILABLE} if an enum type's constants cannot be listed
      */
     static Target targetOf(Class<?> type) {
+        return select(type, Class::getEnumConstants, true);
+    }
+
+    /**
+     * Selects the conversion like {@link #targetOf(Class)}, listing enum constants through a
+     * function so a test can stand in for a shrunk enum. The name-clash cache is neither read nor
+     * filled, so a stand-in never changes the answer of {@link #targetOf(Class)}.
+     *
+     * @param type the asked class
+     * @param constantsOf lists the constants of an enum class, or returns {@code null} if it cannot
+     * @return the conversion for {@code type}
+     * @throws NullPointerException if {@code type} or {@code constantsOf} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_UNSUPPORTED_TYPE} if {@code type} is outside
+     *     the supported set, with code {@code CONFIG_ENUM_UNAVAILABLE} if an enum type's constants
+     *     are {@code null}, or with code {@code CONFIG_ENUM_AMBIGUOUS} if two constants have names
+     *     that differ only by ASCII letter case
+     */
+    static Target targetOf(Class<?> type, Function<Class<?>, Object[]> constantsOf) {
+        return select(type, constantsOf, false);
+    }
+
+    private static Target select(
+            Class<?> type, Function<Class<?>, Object[]> constantsOf, boolean isCached) {
         Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(constantsOf, "constantsOf");
         if (type == String.class) {
             return Target.TEXT;
         }
@@ -98,12 +124,19 @@ final class ConfigConversions {
         if (type == Duration.class) {
             return Target.DURATION;
         }
-        Object[] constants = enumConstantsOf(type);
-        if (constants == null) {
+        Class<?> declaring = declaringEnumOf(type);
+        if (declaring == null) {
             throw ConfigException.unsupportedType(type);
         }
-        Class<?> declaring = declaringEnumOf(type);
-        if (HAS_NAME_CLASH.computeIfAbsent(declaring, c -> hasNameClash(c.getEnumConstants()))) {
+        Object[] constants = constantsOf.apply(declaring);
+        if (constants == null) {
+            throw ConfigException.enumUnavailable(declaring);
+        }
+        boolean hasClash =
+                isCached
+                        ? HAS_NAME_CLASH.computeIfAbsent(declaring, c -> hasNameClash(constants))
+                        : hasNameClash(constants);
+        if (hasClash) {
             throw ConfigException.enumAmbiguous(declaring);
         }
         return Target.ENUM;
@@ -124,7 +157,33 @@ final class ConfigConversions {
      *     converted
      */
     static <T> T convert(String key, Class<T> type, Target target, String text) {
+        return convert(key, type, target, text, Class::getEnumConstants);
+    }
+
+    /**
+     * Converts a stored text like {@link #convert(String, Class, Target, String)}, listing enum
+     * constants through a function so a test can stand in for a shrunk enum.
+     *
+     * @param <T> the asked type
+     * @param key the key that was read, named in an error
+     * @param type the asked class, named in an error
+     * @param target the conversion {@link #targetOf(Class)} returned for {@code type}
+     * @param text the stored text
+     * @param constantsOf lists the constants of an enum class, or returns {@code null} if it cannot
+     * @return the converted value, never {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if {@code text} cannot be
+     *     converted, or with code {@code CONFIG_ENUM_UNAVAILABLE} if the enum constants are
+     *     {@code null}
+     */
+    static <T> T convert(
+            String key,
+            Class<T> type,
+            Target target,
+            String text,
+            Function<Class<?>, Object[]> constantsOf) {
         Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(constantsOf, "constantsOf");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(text, "text");
@@ -132,7 +191,7 @@ final class ConfigConversions {
                 switch (target) {
                     case TEXT -> text;
                     case BOOLEAN -> toBoolean(key, type, text);
-                    case ENUM -> toEnum(key, type, text);
+                    case ENUM -> toEnum(key, type, text, constantsOf);
                     case INT -> toInt(key, type, text);
                     case LONG -> toLong(key, type, text);
                     case DOUBLE -> toDouble(key, type, text);
@@ -221,22 +280,19 @@ final class ConfigConversions {
         throw ConfigException.valueInvalid(key, type);
     }
 
-    private static Object toEnum(String key, Class<?> type, String text) {
-        Object[] constants = enumConstantsOf(type);
-        if (constants != null) {
-            for (Object constant : constants) {
-                if (equalsAsciiIgnoreCase(((Enum<?>) constant).name(), text)) {
-                    return constant;
-                }
+    private static Object toEnum(
+            String key, Class<?> type, String text, Function<Class<?>, Object[]> constantsOf) {
+        Class<?> declaring = declaringEnumOf(type);
+        Object[] constants = declaring == null ? new Object[0] : constantsOf.apply(declaring);
+        if (constants == null) {
+            throw ConfigException.enumUnavailable(declaring);
+        }
+        for (Object constant : constants) {
+            if (equalsAsciiIgnoreCase(((Enum<?>) constant).name(), text)) {
+                return constant;
             }
         }
         throw ConfigException.valueInvalid(key, type);
-    }
-
-    /** Returns the constants of the declaring enum of {@code type}, or null if none. */
-    private static Object[] enumConstantsOf(Class<?> type) {
-        Class<?> declaring = declaringEnumOf(type);
-        return declaring == null ? null : declaring.getEnumConstants();
     }
 
     /** Returns the enum class itself, also for the class of a constant with a body, else null. */

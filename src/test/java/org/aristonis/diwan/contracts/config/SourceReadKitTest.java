@@ -81,6 +81,22 @@ class SourceReadKitTest {
         assertDoesNotThrow(check::run);
     }
 
+    @Test
+    void nullArgumentCheckTraceHasNoImplementationMessage() {
+        // Arrange
+        String secret = "secret-value-42";
+        ContractCheck check = readChecks(ThrowsOnNullKey::new).stream()
+                .filter(candidate -> candidate.name().equals("source.read.nullKey"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no check named source.read.nullKey"));
+
+        // Act
+        AssertionError failure = assertThrows(AssertionError.class, check::run);
+
+        // Assert
+        KitFailureTrace.assertNoValue(failure, secret);
+    }
+
     @ParameterizedTest
     @MethodSource("brokenSources")
     void brokenSourceFailsTheMatchingCheck(
@@ -217,6 +233,20 @@ class SourceReadKitTest {
         @Override
         public Optional<String> get(String key) {
             return key == null ? Optional.empty() : super.get(key);
+        }
+    }
+
+    private static class ThrowsOnNullKey extends InMemoryConfigSource {
+        ThrowsOnNullKey(Map<String, String> entries) {
+            super(entries);
+        }
+
+        @Override
+        public Optional<String> get(String key) {
+            if (key == null) {
+                throw new IllegalStateException("secret-value-42");
+            }
+            return super.get(key);
         }
     }
 }

@@ -6,10 +6,13 @@ package org.aristonis.diwan.contracts.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +26,7 @@ import org.junit.jupiter.api.Test;
 class SourceSafetyKitTest {
 
     private static final String GROUP = "source.safety.";
+    private static final String SECRET = "secret-value-42";
 
     /** A source that prints its whole map, so a configuration value leaks through toString. */
     private static final class PrintingSource extends InMemoryConfigSource {
@@ -112,6 +116,64 @@ class SourceSafetyKitTest {
             return prefix == null || prefix.startsWith(".") || prefix.endsWith(".")
                     || prefix.contains("..") ? new TreeSet<>() : super.keys(prefix);
         }
+    }
+
+    /** A source whose key set refuses nothing and whose mutators throw a message with a value. */
+    private static final class LeakyKeysSource extends InMemoryConfigSource {
+        LeakyKeysSource(Map<String, String> entries) {
+            super(entries);
+        }
+
+        @Override
+        public Set<String> keys(String prefix) {
+            Set<String> names = super.keys(prefix);
+            return new AbstractSet<String>() {
+                @Override
+                public Iterator<String> iterator() {
+                    return names.iterator();
+                }
+
+                @Override
+                public int size() {
+                    return names.size();
+                }
+
+                @Override
+                public boolean add(String name) {
+                    throw new IllegalStateException(SECRET);
+                }
+
+                @Override
+                public void clear() {
+                    throw new IllegalStateException(SECRET);
+                }
+
+                @Override
+                public boolean remove(Object name) {
+                    throw new IllegalStateException(SECRET);
+                }
+            };
+        }
+    }
+
+    /** A source whose read of a key throws a message with a value. */
+    private static final class ThrowingGetSource extends InMemoryConfigSource {
+        ThrowingGetSource(Map<String, String> entries) {
+            super(entries);
+        }
+
+        @Override
+        public Optional<String> get(String key) {
+            throw new IllegalStateException(SECRET);
+        }
+    }
+
+    private static ContractCheck named(
+            Function<Map<String, String>, ? extends ConfigSource> factory, String name) {
+        return safetyChecks(factory).stream()
+                .filter(check -> check.name().equals(name))
+                .findFirst()
+                .orElseThrow(AssertionError::new);
     }
 
     private static List<ContractCheck> safetyChecks(
@@ -247,5 +309,30 @@ class SourceSafetyKitTest {
             assertTrue(failure.getMessage().startsWith("rule " + check.name() + ":"));
             assertFalse(failure.getMessage().contains("secret-value-42"));
         }
+    }
+
+    @Test
+    void configErrorCheckTraceHasNoImplementationMessage() {
+        // Arrange
+        ContractCheck check = named(ThrowingGetSource::new, GROUP + "malformedKeyRefused");
+
+        // Act
+        AssertionError failure = assertThrows(AssertionError.class, check::run);
+
+        // Assert
+        KitFailureTrace.assertNoValue(failure, SECRET);
+    }
+
+    @Test
+    void unmodifiableKeysCheckTraceHasNoImplementationMessage() {
+        // Arrange
+        ContractCheck check = named(LeakyKeysSource::new, GROUP + "keysUnmodifiable");
+
+        // Act
+        AssertionError failure = assertThrows(AssertionError.class, check::run);
+
+        // Assert
+        assertTrue(failure.getMessage().contains(IllegalStateException.class.getName()));
+        KitFailureTrace.assertNoValue(failure, SECRET);
     }
 }
