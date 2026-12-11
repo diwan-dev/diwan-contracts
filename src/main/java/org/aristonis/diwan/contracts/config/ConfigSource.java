@@ -1,0 +1,324 @@
+// --- about start ---
+// desc: A read-only source of configuration values addressed by dot-separated keys.
+// outline: get, keys, require, get(Class), getString, getInt, getLong, getDouble, getBoolean,
+// getEnum, getDuration, getStringList
+// --- about end ---
+package org.aristonis.diwan.contracts.config;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+
+/**
+ * A read-only source of configuration values addressed by dot-separated keys.
+ *
+ * <p>Keys look like {@code database.connections.main.host}. The dot is the only separator and a
+ * segment never contains one. A key with dots is always walked as segments, one lookup per
+ * segment, and is never taken as a flat literal key; an empty segment is rejected. This is a
+ * deliberate rule of this contract, and {@link ConfigKeys} holds the checks.
+ *
+ * <p>Each call reads one snapshot of the source. Two calls in a row may see different states only
+ * when the implementation can change, which a built source never does.
+ *
+ * @implSpec An implementation writes the two abstract methods, {@link #get(String)} and
+ *     {@link #keys(String)}, and nothing else. It follows these rules:
+ *     <ol>
+ *       <li>No method returns {@code null}: a missing value is an empty result and no children is
+ *           an empty set. A {@code null} key or prefix is refused at once with a {@link
+ *           NullPointerException}.
+ *       <li>Both abstract methods call {@link ConfigKeys#requireKey(String)} or {@link
+ *           ConfigKeys#requirePrefix(String)} first, so a malformed key is one error everywhere.
+ *       <li>The instance is safe for concurrent reads without locking by the caller, and a built
+ *           source never changes under a reader.
+ *       <li>{@code toString} never contains a configuration value: the type name and at most key
+ *           names or counts.
+ *       <li>The dot is the only separator, a segment never contains a dot, and a key with dots is
+ *           always walked as segments and never taken as a flat literal.
+ *       <li>A stored {@code null} reads as empty everywhere.
+ *       <li>Typed views derive from the text view: every typed read is built on {@link
+ *           #get(String)}.
+ *       <li>The accepted value forms may grow in a later release. A form rejected today may be
+ *           accepted later, never the other way round.
+ *     </ol>
+ */
+public interface ConfigSource {
+
+    /**
+     * Returns the text stored under a key.
+     *
+     * <p>A key with no value, and a key whose stored value is {@code null}, gives an empty result,
+     * never {@code null} and never an error. An empty string is a value, so it is returned as
+     * {@code Optional.of("")}. The text of a key that has children is empty.
+     *
+     * @param key the full dot-separated key; never {@code null}
+     * @return the text exactly as stored, or empty when the key has no value
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
+     *     an empty segment
+     */
+    Optional<String> get(String key);
+
+    /**
+     * Lists the names one level below a prefix.
+     *
+     * <p>Each name is one segment, without the prefix. For the keys {@code a.b.x}, {@code a.b.y.z}
+     * and {@code a.c}, the prefix {@code a} gives {@code b} and {@code c}, the prefix {@code a.b}
+     * gives {@code x} and {@code y}, and the empty prefix gives {@code a}. The iteration order is
+     * the natural {@link String} order, which compares UTF-16 code units, so {@code "10"} comes
+     * before {@code "2"}. A list key shows {@code "0"} to {@code "n-1"} in that string order. A
+     * prefix with nothing under it gives an empty set.
+     *
+     * <p>A read-only source may hold both a key and keys below it, such as {@code a} and {@code
+     * a.b}: {@code get("a")} returns its value and {@code keys("a")} lists {@code b}. Only a
+     * repository refuses that shape.
+     *
+     * @implSpec An implementation returns {@code Collections.unmodifiableSet(new TreeSet<>(names))}
+     *     or an equivalent set.
+     *
+     * @param prefix the dot-separated prefix; the empty prefix names the top level; never {@code
+     *     null}
+     * @return the child names in natural string order, in an unmodifiable set
+     * @throws NullPointerException if {@code prefix} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code prefix} is not empty
+     *     and has an empty segment
+     */
+    Set<String> keys(String prefix);
+
+    /**
+     * Returns the text stored under a key and fails when there is none.
+     *
+     * <p>A missing key and a stored {@code null} both fail. An empty string is a value, so it is
+     * returned without error. The message and the context of the error name the key and never a
+     * value. A key that has only children and no value fails
+     * with {@code CONFIG_KEY_MISSING} too.
+     *
+     * @param key the full dot-separated key; never {@code null}
+     * @return the text exactly as stored, never {@code null}
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_KEY_MISSING} if the key has no value, or with
+     *     code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty segment
+     */
+    default String require(String key) {
+        return get(key).orElseThrow(() -> ConfigException.keyMissing(key));
+    }
+
+    /**
+     * Returns the value stored under a key, converted to a supported class.
+     *
+     * <p>The supported classes are {@link String}, {@code int}, {@code long}, {@code double},
+     * {@code boolean} (each also as its boxed class), {@link Duration} and any enum type. A class
+     * outside that set, such as {@link java.util.List}, is refused before the key is read. A key
+     * with no value and a stored {@code null} give an empty result. A text that cannot be converted
+     * fails with an error that names the key and the type and never the text.
+     *
+     * @apiNote Prefer the named reads such as {@link #getInt(String)}. From Kotlin, call {@code
+     *     getInt} rather than passing {@code Int::class.java}.
+     * @implSpec This is the only place a text becomes a typed value: every named read calls it. An
+     *     override keeps every rule of the named reads, and the shared test kit checks the final
+     *     behaviour. An implementation that stores native values needs no override.
+     * @param <T> the asked type
+     * @param key the full dot-separated key; never {@code null}
+     * @param type the class to convert to; never {@code null}
+     * @return the converted value, or empty when the key has no value
+     * @throws NullPointerException if {@code key} or {@code type} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_UNSUPPORTED_TYPE} if {@code type} is not
+     *     supported, with code {@code CONFIG_ENUM_AMBIGUOUS} if an enum type has two constants
+     *     whose names differ only by ASCII letter case, with code {@code
+     *     CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty segment, or with code
+     *     {@code CONFIG_VALUE_INVALID} if the stored text cannot be converted
+     */
+    default <T> Optional<T> get(String key, Class<T> type) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(type, "type");
+        ConfigConversions.Target target = ConfigConversions.targetOf(type);
+        ConfigKeys.requireKey(key);
+        Optional<String> text = get(key);
+        if (!text.isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(ConfigConversions.convert(key, type, target, text.get()));
+    }
+
+    /**
+     * Returns the text stored under a key.
+     *
+     * <p>This is {@link #get(String)} under a name that matches the other named reads. Any text is
+     * accepted, including the empty string.
+     *
+     * @param key the full dot-separated key; never {@code null}
+     * @return the text exactly as stored, or empty when the key has no value
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
+     *     an empty segment
+     */
+    default Optional<String> getString(String key) {
+        return get(key, String.class);
+    }
+
+    /**
+     * Returns the value stored under a key as an {@code int}.
+     *
+     * <p>The text must match an optional minus sign and ASCII digits only, so {@code 007} reads
+     * {@code 7}. A plus sign, spaces, other scripts' digits, a hex form, a type suffix, a decimal
+     * point and a text outside the {@code int} range are rejected. The accepted forms may grow in a
+     * later release; a form rejected today may be accepted later, never the other way round.
+     *
+     * @param key the full dot-separated key; never {@code null}
+     * @return the value, or empty when the key has no value
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text is not an {@code
+     *     int}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty
+     *     segment
+     */
+    default Optional<Integer> getInt(String key) {
+        return get(key, int.class);
+    }
+
+    /**
+     * Returns the value stored under a key as a {@code long}.
+     *
+     * <p>The text follows the same ASCII grammar as {@link #getInt(String)}, with the {@code long}
+     * range, so {@code 007} reads {@code 7}. The accepted forms may grow in a later release.
+     *
+     * @param key the full dot-separated key; never {@code null}
+     * @return the value, or empty when the key has no value
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text is not a {@code
+     *     long}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty
+     *     segment
+     */
+    default Optional<Long> getLong(String key) {
+        return get(key, long.class);
+    }
+
+    /**
+     * Returns the value stored under a key as a {@code double}.
+     *
+     * <p>The text must match an optional minus sign, ASCII digits, an optional fraction after a dot
+     * and an optional exponent. A plus sign, spaces, a hex form, a type suffix, {@code NaN},
+     * {@code Infinity}, a text that overflows to infinity and a text whose non-zero value
+     * underflows to zero are rejected. The accepted forms may grow in a later release.
+     *
+     * @param key the full dot-separated key; never {@code null}
+     * @return the value, or empty when the key has no value
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text is not a finite
+     *     {@code double}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
+     *     an empty segment
+     */
+    default Optional<Double> getDouble(String key) {
+        return get(key, double.class);
+    }
+
+    /**
+     * Returns the value stored under a key as a {@code boolean}.
+     *
+     * <p>The text must be {@code true} or {@code false}, in any ASCII letter case. Other words such
+     * as {@code yes}, {@code 1} and {@code on} are rejected. The accepted forms may grow in a later
+     * release.
+     *
+     * @param key the full dot-separated key; never {@code null}
+     * @return the value, or empty when the key has no value
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text is not a boolean,
+     *     or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty segment
+     */
+    default Optional<Boolean> getBoolean(String key) {
+        return get(key, boolean.class);
+    }
+
+    /**
+     * Returns the value stored under a key as a constant of an enum type.
+     *
+     * <p>The text must equal a constant name, compared without regard to ASCII letter case. An enum
+     * type with two constants whose names differ only by ASCII letter case is refused.
+     *
+     * @param <E> the enum type
+     * @param key the full dot-separated key; never {@code null}
+     * @param type the enum class; never {@code null}
+     * @return the constant, or empty when the key has no value
+     * @throws NullPointerException if {@code key} or {@code type} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text names no constant,
+     *     with code {@code CONFIG_ENUM_AMBIGUOUS} if {@code type} has two constants whose names
+     *     differ only by ASCII letter case, or with code {@code CONFIG_KEY_MALFORMED} if {@code
+     *     key} is empty or has an empty segment
+     */
+    default <E extends Enum<E>> Optional<E> getEnum(String key, Class<E> type) {
+        return get(key, type);
+    }
+
+    /**
+     * Returns the value stored under a key as a {@link Duration}.
+     *
+     * <p>The text must be an ISO-8601 duration in capital letters without a sign, such as {@code
+     * PT5S} or {@code P1DT2H}, with a dot for a decimal fraction. A short form such as {@code
+     * 5s}, a comma list, a lower-case form and a negative duration are rejected. The accepted forms
+     * may grow in a later release.
+     *
+     * @param key the full dot-separated key; never {@code null}
+     * @return the value, or empty when the key has no value
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text is not an accepted
+     *     duration, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an
+     *     empty segment
+     */
+    default Optional<Duration> getDuration(String key) {
+        return get(key, Duration.class);
+    }
+
+    /**
+     * Returns the values of the indexed children of a key, in index order.
+     *
+     * <p>A list is stored as the children {@code key.0}, {@code key.1} up to {@code key.n-1}, with
+     * no gap, each index written in canonical form. The values come in numeric index order, so the
+     * child {@code key.10} comes after {@code key.2}. The text of each child is one element: it is
+     * never split on commas, so {@code a,b} is one element. A key with neither a value nor
+     * children gives an empty list, and so does a key whose stored value is {@code null}. The
+     * result is never {@code null}, and it is unmodifiable.
+     *
+     * <p>A key that holds a single value is not a list and is never read as an empty list or split
+     * into parts. A gap, an index with a leading zero such as {@code 01}, a negative index, a
+     * name that is not an index beside the indexed children, and a child that has no text (a
+     * branch or a stored {@code null}) all fail the same way.
+     *
+     * @implSpec This default makes one call to {@link #get(String)} for the key, one to
+     *     {@link #keys(String)} and one to {@link #get(String)} per element, that is n + 1 reads
+     *     for n elements. It is correct only for a source that does not change between those
+     *     calls. A source that can change overrides it and reads one snapshot; {@code
+     *     ConfigRepository} does so.
+     *
+     * @param key the full dot-separated key of the list; never {@code null}
+     * @return the element texts exactly as stored, in numeric index order, in an unmodifiable
+     *     list; empty when the key has no value and no children
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws ConfigException with code {@code CONFIG_NOT_A_LIST} if the key holds a single value
+     *     or its children are not exactly the indexes {@code 0} to {@code n-1} with a text each,
+     *     or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty
+     *     segment
+     */
+    default List<String> getStringList(String key) {
+        ConfigKeys.requireKey(key);
+        if (get(key).isPresent()) {
+            throw ConfigException.notAList(key);
+        }
+        Set<String> names = keys(key);
+        if (names.isEmpty()) {
+            return Collections.emptyList();
+        }
+        OptionalInt size = ConfigKeys.listSize(names);
+        if (!size.isPresent()) {
+            throw ConfigException.notAList(key);
+        }
+        List<String> elements = new ArrayList<>(size.getAsInt());
+        for (int index = 0; index < size.getAsInt(); index++) {
+            // A child without text is a branch or a stored null: both leave a hole in the list.
+            elements.add(get(key + "." + index).orElseThrow(() -> ConfigException.notAList(key)));
+        }
+        return Collections.unmodifiableList(elements);
+    }
+}

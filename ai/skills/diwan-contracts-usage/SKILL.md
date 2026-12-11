@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, catch DiwanException, read an error code or kind, or define a Diwan package's error codes. Use when code mentions Arrayable or toMap(), or when a Diwan library asks for an Arrayable, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes.
 ---
 
 # Use Diwan Contracts
@@ -106,6 +106,247 @@ fun toPlain(value: Any?): Any? {
 }
 ```
 
+## Read config
+
+`ConfigSource` (package `org.aristonis.diwan.contracts.config`) is a read-only source of values
+addressed by dot-separated keys such as `database.connections.main.host`. Every read returns an
+`Optional`; a missing key is an empty result, never `null`. `require(key)` throws
+`ConfigException` when the key is missing.
+
+Java:
+
+```java
+import java.time.Duration;
+import java.util.List;
+import org.aristonis.diwan.contracts.config.ConfigSource;
+
+int port = source.getInt("db.port").orElse(5432);
+String host = source.require("db.host");
+Duration timeout = source.getDuration("db.timeout").orElse(Duration.ofSeconds(30));
+LogLevel level = source.getEnum("app.log", LogLevel.class).orElse(LogLevel.INFO);
+List<String> servers = source.getStringList("app.servers");
+```
+
+Kotlin:
+
+```kotlin
+import java.time.Duration
+import org.aristonis.diwan.contracts.config.ConfigSource
+
+val port: Int = source.getInt("db.port").orElse(5432)
+val host: String = source.require("db.host")
+val timeout: Duration = source.getDuration("db.timeout").orElse(Duration.ofSeconds(30))
+val level: LogLevel = source.getEnum("app.log", LogLevel::class.java).orElse(LogLevel.INFO)
+val servers: List<String> = source.getStringList("app.servers")
+```
+
+The typed reads are `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum`,
+`getDuration` and `get(key, Class)`. `getStringList` returns an empty list for a missing key.
+
+## Implement a source
+
+Write only `get(String)` and `keys(String)`. Call `ConfigKeys.requireKey(key)` in `get` and
+`ConfigKeys.requirePrefix(prefix)` in `keys` first, so a malformed key is one error everywhere. Never
+return `null`: a missing value is `Optional.empty()` and no children is an empty set.
+
+Java:
+
+```java
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import org.aristonis.diwan.contracts.config.ConfigKeys;
+import org.aristonis.diwan.contracts.config.ConfigSource;
+
+public final class MapSource implements ConfigSource {
+    private final Map<String, String> values;
+
+    public MapSource(Map<String, String> values) {
+        this.values = new LinkedHashMap<>(values);
+    }
+
+    @Override
+    public Optional<String> get(String key) {
+        ConfigKeys.requireKey(key);
+        return Optional.ofNullable(values.get(key));
+    }
+
+    @Override
+    public Set<String> keys(String prefix) {
+        ConfigKeys.requirePrefix(prefix);
+        String start = prefix.isEmpty() ? "" : prefix + ".";
+        Set<String> names = new TreeSet<>();
+        for (String full : values.keySet()) {
+            if (full.startsWith(start)) {
+                String rest = full.substring(start.length());
+                int dot = rest.indexOf('.');
+                names.add(dot < 0 ? rest : rest.substring(0, dot));
+            }
+        }
+        return Collections.unmodifiableSet(names);
+    }
+}
+```
+
+Kotlin:
+
+```kotlin
+import java.util.Collections
+import java.util.Optional
+import java.util.TreeSet
+import org.aristonis.diwan.contracts.config.ConfigKeys
+import org.aristonis.diwan.contracts.config.ConfigSource
+
+class MapSource(values: Map<String, String>) : ConfigSource {
+    private val values: Map<String, String> = LinkedHashMap(values)
+
+    override fun get(key: String): Optional<String> {
+        ConfigKeys.requireKey(key)
+        return Optional.ofNullable(values[key])
+    }
+
+    override fun keys(prefix: String): Set<String> {
+        ConfigKeys.requirePrefix(prefix)
+        val start = if (prefix.isEmpty()) "" else "$prefix."
+        val names = TreeSet<String>()
+        for (full in values.keys) {
+            if (full.startsWith(start)) {
+                names.add(full.substring(start.length).substringBefore('.'))
+            }
+        }
+        return Collections.unmodifiableSet(names)
+    }
+}
+```
+
+## Implement a repository
+
+`ConfigRepository` extends `ConfigSource` and `Arrayable<String, Object>`. It is a source that can
+change while other threads read it. Beyond `get` and `keys`, write `getStringList`, `has`, `set`,
+`setAll`, `prepend`, `push` and `toMap`. The writes have no default. Reads and writes are safe across
+threads, each write takes effect as a whole, and a failed write changes nothing.
+
+Java:
+
+```java
+import java.util.List;
+import java.util.Map;
+import org.aristonis.diwan.contracts.config.ConfigRepository;
+
+public final class AppConfig implements ConfigRepository {
+    // get, keys, getStringList, has, set, setAll, prepend, push, toMap
+}
+
+ConfigRepository repository = new AppConfig();
+repository.set("app.name", "Billing");
+repository.set("app.servers", List.of("a", "b"));
+repository.push("app.servers", "c");
+repository.setAll(Map.of("db.host", "localhost", "db.port", 5432));
+boolean present = repository.has("db.host");
+```
+
+Kotlin:
+
+```kotlin
+import org.aristonis.diwan.contracts.config.ConfigRepository
+
+val repository: ConfigRepository = AppConfig()
+repository.set("app.name", "Billing")
+repository.set("app.servers", listOf("a", "b"))
+repository.push("app.servers", "c")
+repository.setAll(mapOf("db.host" to "localhost", "db.port" to 5432))
+val present: Boolean = repository.has("db.host")
+```
+
+## Run the kit
+
+The test kit classes `ConfigSourceContract` and `ConfigRepositoryContract` (package
+`org.aristonis.diwan.contracts.testing`) check that a source or a repository follows every rule.
+Give one a factory that builds your implementation from a flat `Map<String, String>`, then call
+`verifyAll()`. It runs every check and reports all failures in one `AssertionError`.
+
+The kit is the separate artifact `org.aristonis:diwan-contracts-testing`. Gradle (Kotlin DSL):
+
+```kotlin
+testImplementation("org.aristonis:diwan-contracts-testing:VERSION")
+```
+
+Maven:
+
+```xml
+<dependency>
+    <groupId>org.aristonis</groupId>
+    <artifactId>diwan-contracts-testing</artifactId>
+    <version>VERSION</version>
+    <scope>test</scope>
+</dependency>
+```
+
+It adds no third-party dependency.
+
+Java:
+
+```java
+import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+import org.junit.jupiter.api.Test;
+
+class MapSourceTest {
+    @Test
+    void followsTheSourceContract() {
+        new ConfigSourceContract(MapSource::new).verifyAll();
+    }
+}
+```
+
+Kotlin:
+
+```kotlin
+import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+import org.junit.jupiter.api.Test
+
+class MapSourceTest {
+    @Test
+    fun followsTheSourceContract() {
+        ConfigSourceContract { values -> MapSource(values) }.verifyAll()
+    }
+}
+```
+
+To check a repository, use `ConfigRepositoryContract` the same way.
+
+Java:
+
+```java
+new ConfigRepositoryContract(MyRepository::new).verifyAll();
+```
+
+Kotlin:
+
+```kotlin
+ConfigRepositoryContract { values -> MyRepository(values) }.verifyAll()
+```
+
+Use `checks()` to get the list of `ContractCheck` values when each rule should be its own test case.
+
+## Config rules
+
+- The accepted value forms are strict and may grow. A form rejected today may be accepted later,
+  never the other way round. Do not rely on a rejection.
+- A stored `null` reads as empty in every read, never as the text `null` and never as an error.
+  `has(key)` is still `true` for it.
+- A list is its indexed children: `servers.0`, `servers.1`. It is never one comma-separated text.
+  The list key's own text is empty.
+- `Duration` is ISO-8601 text only, in capitals, such as `PT30S`. `30s` and `30` are rejected.
+- `getDouble` is approximate. For an exact decimal, read the `String` and convert it yourself.
+- Errors never carry a configuration value: a `ConfigException` holds keys and type names only.
+- Check keys with `ConfigKeys`, never by hand. A key is never a flat literal with dots; it is walked
+  one segment at a time, and an empty segment is rejected.
+- `set` and `setAll` copy the caller's list. `setAll` is all or nothing.
+- A source that can change must override `getStringList` to read one snapshot.
+
 ## Errors
 
 Every Diwan package error extends `DiwanException`, in package `org.aristonis.diwan.contracts.error`.
@@ -167,6 +408,9 @@ Never return it in an API response or write it to a shared log.
 
 ### For package authors
 
+- The contracts package has its own root, `DiwanContractsException`, and its own codes in
+  `DiwanContractsErrorCode` (the config errors). Catch `DiwanException` to catch them with every
+  other package.
 - Define one enum `Diwan<Package>ErrorCode` that implements `ErrorCode`. Its `namespace()` returns
   `diwan.<package>`.
 - Add one root exception `Diwan<Package>Exception` that extends `DiwanException`. Give any class

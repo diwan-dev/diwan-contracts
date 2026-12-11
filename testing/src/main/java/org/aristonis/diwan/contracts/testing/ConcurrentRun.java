@@ -1,0 +1,137 @@
+// --- about start ---
+// desc: The shared scaffolding of the concurrency checks: daemon pool, start latch, bounded join.
+// outline: ConcurrentRun, daemonPool, awaitStart, awaitLatch, joinAll, spinWait
+// --- about end ---
+package org.aristonis.diwan.contracts.testing;
+
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/**
+ * The shared scaffolding of the kit's concurrency checks: a daemon thread pool, a latch that starts
+ * all threads together, and a bounded join that maps every thread failure to an
+ * {@link AssertionError}.
+ *
+ * <p>The pool threads are daemon threads, so an implementation that blocks forever cannot keep the
+ * test process alive. The waits are fixed bounds that never change once shipped.
+ */
+final class ConcurrentRun {
+
+    /** The longest wait, in seconds, for all threads to start and be released. */
+    static final long START_WAIT_SECONDS = 30;
+
+    /** The longest wait, in seconds, for a probe thread that must finish while the caller waits. */
+    static final long PROBE_WAIT_SECONDS = 5;
+
+    /** The longest wait, in seconds, for all threads to finish once released. */
+    static final long JOIN_WAIT_SECONDS = 120;
+
+    private ConcurrentRun() {}
+
+    /**
+     * Builds a fixed pool whose threads are daemon threads.
+     *
+     * @param size the number of threads
+     * @param threadName the name given to every thread
+     * @return the pool; never null; the caller shuts it down
+     */
+    static ExecutorService daemonPool(int size, String threadName) {
+        return Executors.newFixedThreadPool(size, task -> {
+            Thread thread = new Thread(task, threadName);
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    /**
+     * Signals that the calling thread is ready, then waits until the start latch is released.
+     *
+     * @param ready the latch each thread counts down once it runs
+     * @param start the latch the controlling thread releases to start all threads together
+     * @param thread the thread's description for the failure message, such as {@code "reader thread"}
+     * @throws InterruptedException when the calling thread is interrupted while waiting
+     */
+    static void awaitStart(CountDownLatch ready, CountDownLatch start, String thread)
+            throws InterruptedException {
+        ready.countDown();
+        if (!start.await(START_WAIT_SECONDS, TimeUnit.SECONDS)) {
+            Verify.fail("a " + thread + " was not released in time");
+        }
+    }
+
+    /**
+     * Waits for a latch within the start bound and fails the check when it does not open.
+     *
+     * @param latch the latch to wait for
+     * @param timeoutMessage the failure message when the bound passes
+     * @param threads the threads' plural description for the interrupt message, such as
+     *     {@code "readers"}
+     */
+    static void awaitLatch(CountDownLatch latch, String timeoutMessage, String threads) {
+        awaitLatch(latch, START_WAIT_SECONDS, timeoutMessage, threads);
+    }
+
+    /**
+     * Waits for a latch within a given bound and fails the check when it does not open.
+     *
+     * @param latch the latch to wait for
+     * @param seconds the longest wait, in seconds
+     * @param timeoutMessage the failure message when the bound passes
+     * @param threads the threads' plural description for the interrupt message, such as
+     *     {@code "readers"}
+     */
+    static void awaitLatch(CountDownLatch latch, long seconds, String timeoutMessage,
+            String threads) {
+        try {
+            if (!latch.await(seconds, TimeUnit.SECONDS)) {
+                Verify.fail(timeoutMessage);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            Verify.fail("the check was interrupted while waiting for the " + threads, interrupted);
+        }
+    }
+
+    /**
+     * Waits for every future within one shared bound and fails the check on the first timeout,
+     * thread failure or interrupt.
+     *
+     * @param futures the futures of the started threads
+     * @param thread the thread's description for failure messages, such as {@code "reader thread"}
+     * @param threads the threads' plural description for the interrupt message, such as
+     *     {@code "readers"}
+     */
+    static void joinAll(List<Future<Boolean>> futures, String thread, String threads) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(JOIN_WAIT_SECONDS);
+        for (Future<Boolean> future : futures) {
+            long left = Math.max(0, deadline - System.nanoTime());
+            try {
+                future.get(left, TimeUnit.NANOSECONDS);
+            } catch (TimeoutException late) {
+                Verify.fail("a " + thread + " did not finish within " + JOIN_WAIT_SECONDS
+                        + " seconds");
+            } catch (ExecutionException failed) {
+                Throwable cause = failed.getCause();
+                Verify.fail("a " + thread + " failed with " + cause.getClass().getName()
+                        + (cause instanceof AssertionError ? ": " + cause.getMessage() : ""),
+                        cause);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                Verify.fail("the check was interrupted while joining the " + threads, interrupted);
+            }
+        }
+    }
+
+    /**
+     * Yields the processor while a reader loop is busy-waiting, so a single-core host can run the writer.
+     */
+    static void spinWait() {
+        Thread.yield();
+    }
+}

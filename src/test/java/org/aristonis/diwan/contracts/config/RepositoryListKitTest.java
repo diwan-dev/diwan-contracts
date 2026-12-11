@@ -1,0 +1,223 @@
+// --- about start ---
+// desc: Tests the list-write checks of the repository kit against a correct repository and broken
+// ones.
+// outline: RepositoryListKitTest
+// --- about end ---
+package org.aristonis.diwan.contracts.config;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import org.aristonis.diwan.contracts.testing.ContractCheck;
+import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
+import org.junit.jupiter.api.Test;
+
+class RepositoryListKitTest {
+
+    private static final String LIST_PREFIX = "repository.list.";
+
+    private static List<ContractCheck> listChecks(Supplier<? extends ConfigRepository> factory) {
+        return new ConfigRepositoryContract(factory).checks().stream()
+                .filter(check -> check.name().startsWith(LIST_PREFIX))
+                .collect(Collectors.toList());
+    }
+
+    private static Set<String> failedNames(Supplier<? extends ConfigRepository> factory) {
+        Set<String> failed = new TreeSet<>();
+        for (ContractCheck check : listChecks(factory)) {
+            try {
+                check.run();
+            } catch (AssertionError expected) {
+                failed.add(check.name());
+            }
+        }
+        return failed;
+    }
+
+    /** Appends on {@code prepend}. */
+    private static final class PrependAppendsRepository extends InMemoryConfigRepository {
+        @Override
+        public void prepend(String key, Object value) {
+            super.push(key, value);
+        }
+    }
+
+    /** Creates a list on {@code push} when the key holds a stored null. */
+    private static final class PushOnNullCreatesListRepository extends InMemoryConfigRepository {
+        @Override
+        public void push(String key, Object value) {
+            if (has(key) && toMap().containsKey(key) && toMap().get(key) == null) {
+                set(key, List.of(value));
+                return;
+            }
+            super.push(key, value);
+        }
+    }
+
+    /** Turns a single value into a list of its text and the new element on {@code push}. */
+    private static final class PushStringifiesSingleRepository extends InMemoryConfigRepository {
+        @Override
+        public void push(String key, Object value) {
+            java.util.Optional<String> text = get(key);
+            if (text.isPresent()) {
+                set(key, List.of(text.get(), value));
+                return;
+            }
+            super.push(key, value);
+        }
+    }
+
+    /** Lets {@code push} succeed on a map key by writing the value below it as a new index. */
+    private static final class PushOnMapSucceedsRepository extends InMemoryConfigRepository {
+        @Override
+        public void push(String key, Object value) {
+            if (has(key) && get(key).isEmpty() && keys(key).contains("x")) {
+                set(key + ".0", value);
+                return;
+            }
+            super.push(key, value);
+        }
+    }
+
+    /** Keeps a live list per key, so {@code push} changes a list that {@code toMap} returned. */
+    private static final class PushEditsInPlaceRepository extends InMemoryConfigRepository {
+        private final Map<String, List<Object>> live = new java.util.HashMap<>();
+
+        @Override
+        public void push(String key, Object value) {
+            Map<String, Object> before = toMap();
+            super.push(key, value);
+            if (before.get(key) instanceof List) {
+                live.get(key).add(value);
+            }
+        }
+
+        @Override
+        public Map<String, Object> toMap() {
+            Map<String, Object> view = new java.util.TreeMap<>(super.toMap());
+            for (Map.Entry<String, Object> entry : view.entrySet()) {
+                if (entry.getValue() instanceof List<?> stored) {
+                    List<Object> held = live.computeIfAbsent(
+                            entry.getKey(), key -> new ArrayList<Object>(stored));
+                    entry.setValue(Collections.unmodifiableList(held));
+                }
+            }
+            return Collections.unmodifiableMap(view);
+        }
+    }
+
+    /** Returns a modifiable list from {@code getStringList}. */
+    private static final class ModifiableListRepository extends InMemoryConfigRepository {
+        @Override
+        public List<String> getStringList(String key) {
+            return new ArrayList<>(super.getStringList(key));
+        }
+    }
+
+    @Test
+    void correctRepositoryPassesEveryListCheck() {
+        // Arrange
+        List<ContractCheck> checks = listChecks(InMemoryConfigRepository::new);
+
+        // Act and Assert
+        assertFalse(checks.isEmpty());
+        for (ContractCheck check : checks) {
+            assertDoesNotThrow(check::run, check.name());
+        }
+    }
+
+    @Test
+    void checkNamesAreStableAndAllInTheGroup() {
+        // Arrange
+        List<ContractCheck> checks = listChecks(InMemoryConfigRepository::new);
+
+        // Act
+        Set<String> names = checks.stream().map(ContractCheck::name).collect(Collectors.toSet());
+
+        // Assert
+        assertTrue(names.contains("repository.list.existingList"));
+        assertTrue(names.contains("repository.list.storedNullNotAList"));
+        assertTrue(names.contains("repository.list.blockedPathConflicts"));
+        assertTrue(names.size() == checks.size());
+    }
+
+    @Test
+    void prependThatAppendsIsCaught() {
+        // Act
+        Set<String> failed = failedNames(PrependAppendsRepository::new);
+
+        // Assert
+        assertTrue(failed.contains("repository.list.existingList"), failed.toString());
+    }
+
+    @Test
+    void pushOnAStoredNullThatCreatesAListIsCaught() {
+        // Act
+        Set<String> failed = failedNames(PushOnNullCreatesListRepository::new);
+
+        // Assert
+        assertTrue(failed.contains("repository.list.storedNullNotAList"), failed.toString());
+    }
+
+    @Test
+    void pushOnASingleValueThatMakesAListIsCaught() {
+        // Act
+        Set<String> failed = failedNames(PushStringifiesSingleRepository::new);
+
+        // Assert
+        assertTrue(failed.contains("repository.list.singleValueNotAList"), failed.toString());
+    }
+
+    @Test
+    void pushOnAMapKeyThatSucceedsIsCaught() {
+        // Act
+        Set<String> failed = failedNames(PushOnMapSucceedsRepository::new);
+
+        // Assert
+        assertTrue(failed.contains("repository.list.mapKeyNotAList"), failed.toString());
+    }
+
+    @Test
+    void pushThatEditsAnEarlierListInPlaceIsCaught() {
+        // Act
+        Set<String> failed = failedNames(PushEditsInPlaceRepository::new);
+
+        // Assert
+        assertTrue(failed.contains("repository.list.replacesNotEdits"), failed.toString());
+    }
+
+    @Test
+    void modifiableListReadIsCaught() {
+        // Act
+        Set<String> failed = failedNames(ModifiableListRepository::new);
+
+        // Assert
+        assertTrue(failed.contains("repository.list.readsAreNumericAndUnmodifiable"),
+                failed.toString());
+    }
+
+    @Test
+    void failureMessageNamesTheRule() {
+        // Arrange
+        ContractCheck check = listChecks(PrependAppendsRepository::new).stream()
+                .filter(c -> c.name().equals("repository.list.existingList"))
+                .findFirst()
+                .orElseThrow();
+
+        // Act
+        AssertionError error = assertThrows(AssertionError.class, check::run);
+
+        // Assert
+        assertTrue(error.getMessage().startsWith("rule repository.list.existingList: "));
+    }
+}

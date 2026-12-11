@@ -1,3 +1,12 @@
 # Every code shipped in a release. A shipped code never changes or goes away.
 # Add new codes at the end.
-diwan.core.UNKNOWN
+diwan.core.UNKNOWN INTERNAL causeType
+diwan.contracts.CONFIG_KEY_MISSING CONFIG key
+diwan.contracts.CONFIG_VALUE_INVALID CONFIG key,type
+diwan.contracts.CONFIG_NOT_A_LIST CONFIG key
+diwan.contracts.CONFIG_SET_CONFLICT CONFIG key
+diwan.contracts.CONFIG_UNSUPPORTED_TYPE USAGE type
+diwan.contracts.CONFIG_UNSUPPORTED_VALUE USAGE key,type
+diwan.contracts.CONFIG_KEY_MALFORMED USAGE key
+diwan.contracts.CONFIG_KEYS_CLASH USAGE key,otherKey
+diwan.contracts.CONFIG_ENUM_AMBIGUOUS USAGE type

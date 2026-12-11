@@ -6,8 +6,9 @@ plugins {
     id("com.vanniktech.maven.publish")
 }
 
+// The root project is diwan-contracts; every subproject is diwan-contracts-<name>, e.g. diwan-contracts-testing.
 base {
-    archivesName = "diwan-contracts"
+    archivesName = if (project == rootProject) "diwan-contracts" else "diwan-contracts-${project.name}"
 }
 
 // One plain Java 17 JAR. Android never loads a multi-release overlay and older Android build
@@ -44,8 +45,9 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
 }
 
-tasks.javadoc {
-    (options as StandardJavadocDocletOptions).addPathOption("sourcepath").value = sourceSets.main.get().java.srcDirs.toList()
+// Every project's Javadoc task runs under the same strict options.
+fun Javadoc.applyStrictOptions(sourceDirs: Set<File>) {
+    (options as StandardJavadocDocletOptions).addPathOption("sourcepath").value = sourceDirs.toList()
     (options as StandardJavadocDocletOptions).apply {
         encoding = "UTF-8"
         addStringOption("-release", baseline.toString())
@@ -54,6 +56,10 @@ tasks.javadoc {
         // The JDK's own contract tags; the documentation standard relies on all three.
         tags("apiNote:a:API Note:", "implSpec:a:Implementation Requirements:", "implNote:a:Implementation Note:")
     }
+}
+
+tasks.javadoc {
+    applyStrictOptions(sourceSets.main.get().java.srcDirs)
 }
 
 // One test task per supported JDK; `check` runs them all. Tests run against the JAR so

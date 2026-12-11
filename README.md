@@ -8,6 +8,10 @@ Version 0.1.0 has one contract, `Arrayable<K, V>`. Version 0.2.0 adds the error 
 `org.aristonis.diwan.contracts.error` with four types: `DiwanException`, `ErrorCode`, `ErrorKind`
 and `DiwanCoreErrorCode`.
 
+The unreleased config package `org.aristonis.diwan.contracts.config` gives a read-only view of
+configuration values by dot-separated keys, with typed reads, and a repository that can change at
+run time. It is not part of 0.1.0 or 0.2.0.
+
 ## Install
 
 Gradle (Kotlin DSL):
@@ -63,6 +67,55 @@ Rules for `toMap()`:
 
 List-shaped types do not implement `Arrayable`. A `java.util.List` is already plain list data.
 
+### Config (unreleased)
+
+The config package holds four types. `ConfigSource` reads values by key: `get`, `require`, the
+typed reads such as `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum` and `getDuration`,
+and `getStringList` for indexed lists. `ConfigRepository` adds `set`, `setAll`, `prepend`, `push`
+and `has`, and it is an `Arrayable<String, Object>`. `ConfigKeys` checks key syntax, and
+`ConfigException` is the error type. Each error carries a code such as `CONFIG_KEY_MISSING` and
+names the key and the type, never the value.
+
+The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, in the package
+`org.aristonis.diwan.contracts.testing`. It holds `ConfigSourceContract`,
+`ConfigRepositoryContract` and `ContractCheck`, and it is not part of the main JAR. Add it to the
+test classpath in Gradle with:
+
+```kotlin
+testImplementation("org.aristonis:diwan-contracts-testing:VERSION")
+```
+
+or in Maven with:
+
+```xml
+<dependency>
+    <groupId>org.aristonis</groupId>
+    <artifactId>diwan-contracts-testing</artifactId>
+    <version>VERSION</version>
+    <scope>test</scope>
+</dependency>
+```
+
+Run `new ConfigSourceContract(MySource::new).verifyAll()` against a source and
+`new ConfigRepositoryContract(MyRepository::new).verifyAll()` against a repository.
+
+A library reads a typed value from any `ConfigSource`:
+
+```java
+import java.time.Duration;
+import org.aristonis.diwan.contracts.config.ConfigSource;
+
+public final class Server {
+    public static int port(ConfigSource config) {
+        return config.getInt("server.port").orElse(8080);
+    }
+
+    public static Duration timeout(ConfigSource config) {
+        return config.getDuration("http.timeout").orElse(Duration.ofSeconds(30));
+    }
+}
+```
+
 ## Errors
 
 Every Diwan package error extends `DiwanException`. Catch that one type to catch every Diwan
@@ -90,8 +143,8 @@ try {
 ## For coding agents
 
 The [`ai/`](ai/README.md) folder has an `AGENTS.md` rules file and skills for using `Arrayable`,
-catching and defining Diwan error codes, and reporting an issue. Copy them into your project so an
-agent writes correct Diwan Contracts code.
+catching and defining Diwan error codes, reading configuration through the config contracts, and
+reporting an issue. Copy them into your project so an agent writes correct Diwan Contracts code.
 
 ## Build
 

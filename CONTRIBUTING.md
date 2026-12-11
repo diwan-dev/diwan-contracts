@@ -27,7 +27,8 @@ You need JDK 21 to run Gradle. The tests run on JDK 17.
   with `-Xdoclint:all` and warnings as errors.
 - Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject`, for
   example `feat(contracts): add Arrayable`.
-- Add a line to [CHANGELOG.md](CHANGELOG.md) for anything a user can see.
+- Add a line to [CHANGELOG_UNRELEASED.md](CHANGELOG_UNRELEASED.md) for anything a user can see.
+  The entries move to [CHANGELOG.md](CHANGELOG.md) at the release.
 
 ## License
 
