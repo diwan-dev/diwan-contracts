@@ -1,0 +1,6 @@
+// --- about start ---
+// desc: The end marker is missing.
+package org.example;
+
+public class Open {
+}

@@ -1,0 +1,3 @@
+# With --require-tag a file missing at the tag is an error.
+--- working ---
+diwan.core.UNKNOWN INTERNAL causeType

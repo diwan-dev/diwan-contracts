@@ -1,0 +1,17 @@
+// --- about start ---
+// desc: Holds a named counter that can be incremented and reset.
+// outline: Counter, increment, reset
+// --- about end ---
+package org.example;
+
+public class Counter {
+    private int value;
+
+    public int increment() {
+        return ++value;
+    }
+
+    public void reset() {
+        value = 0;
+    }
+}

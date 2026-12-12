@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Arrayable contract on map-backed and list-shaped implementations.
+// --- about end ---
 package org.aristonis.diwan.contracts.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

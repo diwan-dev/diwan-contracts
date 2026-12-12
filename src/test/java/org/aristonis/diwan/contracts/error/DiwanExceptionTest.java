@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests DiwanException construction, context checks, message and type shape.
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

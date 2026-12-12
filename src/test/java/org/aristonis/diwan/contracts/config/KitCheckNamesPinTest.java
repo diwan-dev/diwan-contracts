@@ -1,0 +1,189 @@
+// --- about start ---
+// desc: Tests that every shipped stable kit check name is still listed by the kits, and that no
+// stable name is missing from the pin file.
+// outline: KitCheckNamesPinTest
+// --- about end ---
+package org.aristonis.diwan.contracts.config;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import org.aristonis.diwan.contracts.error.DiwanCoreErrorCode;
+import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
+import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+import org.aristonis.diwan.contracts.testing.ContractCheck;
+import org.aristonis.diwan.contracts.testing.ErrorCodePin;
+import org.junit.jupiter.api.Test;
+
+class KitCheckNamesPinTest {
+
+    private static final String RESOURCE =
+            "/org/aristonis/diwan/contracts/config/kit-check-names.txt";
+    private static final String COMMENT_PREFIX = "#";
+    private static final String GRAMMAR_PREFIX = "source.grammar.";
+
+    @Test
+    void sourceKitStillHoldsEveryPinnedSourceName() throws IOException {
+        // Arrange
+        Set<String> names =
+                stableNames(new ConfigSourceContract(InMemoryConfigSource::new).checks());
+
+        // Act
+        Set<String> missing = pinnedWithPrefix("source.");
+        missing.removeAll(names);
+
+        // Assert
+        assertTrue(missing.isEmpty(),
+                "a shipped source kit check name is gone or renamed: " + missing);
+    }
+
+    @Test
+    void repositoryKitStillHoldsEveryPinnedName() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(
+                new ConfigRepositoryContract(InMemoryConfigRepository::new).checks());
+
+        // Act
+        Set<String> missing = pinnedWithPrefix("repository.");
+        missing.removeAll(names);
+
+        // Assert
+        assertTrue(missing.isEmpty(), "a shipped repository kit check name is gone: " + missing);
+    }
+
+    @Test
+    void everyStableSourceNameIsPinned() throws IOException {
+        // Arrange
+        Set<String> names =
+                stableNames(new ConfigSourceContract(InMemoryConfigSource::new).checks());
+
+        // Act
+        names.removeAll(readPinned());
+
+        // Assert
+        assertTrue(names.isEmpty(),
+                "append these new stable names to kit-check-names.txt: " + names);
+    }
+
+    @Test
+    void everyStableRepositoryNameIsPinned() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(
+                new ConfigRepositoryContract(InMemoryConfigRepository::new).checks());
+
+        // Act
+        names.removeAll(readPinned());
+
+        // Assert
+        assertTrue(names.isEmpty(),
+                "append these new stable names to kit-check-names.txt: " + names);
+    }
+
+    @Test
+    void pinFileIsNotEmpty() throws IOException {
+        // Arrange & Act
+        Set<String> pinned = readPinned();
+
+        // Assert
+        assertFalse(pinned.isEmpty(), "the pin file holds no names");
+    }
+
+    @Test
+    void pinKitStillHoldsEveryPinnedPinName() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(pinKit().withColumn("extra", code -> "x").checks());
+
+        // Act
+        Set<String> missing = pinnedWithPrefix("pin.");
+        missing.removeAll(names);
+
+        // Assert
+        assertEquals(9, pinnedWithPrefix("pin.").size());
+        assertTrue(missing.isEmpty(),
+                "a shipped pin kit check name is gone or renamed: " + missing);
+    }
+
+    @Test
+    void everyStablePinNameIsPinned() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(pinKit().withColumn("extra", code -> "x").checks());
+        names.addAll(stableNames(pinKit().checks()));
+
+        // Act
+        names.removeAll(readPinned());
+
+        // Assert
+        assertTrue(names.isEmpty(),
+                "append these new stable names to kit-check-names.txt: " + names);
+    }
+
+    @Test
+    void pinKitWithoutAColumnHasEightNamesAndNoOrderCheck() {
+        // Arrange
+        List<String> expected = Arrays.asList(
+                "pin.file.present", "pin.file.notEmpty", "pin.file.wellFormed",
+                "pin.file.noDuplicateCodes", "pin.enum.noUnpinnedCode",
+                "pin.enum.noRemovedCode", "pin.enum.kind", "pin.enum.contextKeys");
+
+        // Act
+        List<String> actual = new ArrayList<>(stableNames(pinKit().checks()));
+
+        // Assert
+        assertEquals(expected, actual);
+        assertFalse(actual.contains("pin.enum.order"));
+    }
+
+    private static ErrorCodePin pinKit() {
+        return new ErrorCodePin(() -> null, "pin.txt", DiwanCoreErrorCode.class);
+    }
+
+    private static Set<String> stableNames(List<ContractCheck> checks) {
+        Set<String> names = new LinkedHashSet<>();
+        for (ContractCheck check : checks) {
+            if (!check.name().startsWith(GRAMMAR_PREFIX)) {
+                names.add(check.name());
+            }
+        }
+        return names;
+    }
+
+    private static Set<String> pinnedWithPrefix(String prefix) throws IOException {
+        Set<String> names = new LinkedHashSet<>();
+        for (String name : readPinned()) {
+            if (name.startsWith(prefix)) {
+                names.add(name);
+            }
+        }
+        return names;
+    }
+
+    private static Set<String> readPinned() throws IOException {
+        Set<String> names = new LinkedHashSet<>();
+        try (InputStream in = KitCheckNamesPinTest.class.getResourceAsStream(RESOURCE)) {
+            assertNotNull(in, "missing resource " + RESOURCE);
+            try (BufferedReader reader =
+                    new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String trimmed = line.trim();
+                    if (!trimmed.isEmpty() && !trimmed.startsWith(COMMENT_PREFIX)) {
+                        names.add(trimmed);
+                    }
+                }
+            }
+        }
+        return names;
+    }
+}

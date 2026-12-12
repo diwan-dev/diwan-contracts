@@ -1,0 +1,7 @@
+// --- about start ---
+// outline: Only
+// --- about end ---
+package org.example;
+
+public class Only {
+}

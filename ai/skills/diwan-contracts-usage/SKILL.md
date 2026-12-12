@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, catch DiwanException, read an error code or kind, or define a Diwan package's error codes. Use when code mentions Arrayable or toMap(), or when a Diwan library asks for an Arrayable, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file.
 ---
 
 # Use Diwan Contracts
@@ -10,13 +10,14 @@ into plain data with one method, `Map<K, V> toMap()`.
 
 ## Steps
 
-1. Add the dependency `org.aristonis:diwan-contracts:0.2.0`. Gradle (Kotlin DSL):
+1. Add the dependency `org.aristonis:diwan-contracts:0.3.0`. Gradle (Kotlin DSL):
 
    ```kotlin
-   implementation("org.aristonis:diwan-contracts:0.2.0")
+   implementation("org.aristonis:diwan-contracts:0.3.0")
    ```
 
-   The error-code base in the `## Errors` section needs version 0.2.0 or later.
+   The error-code base in the `## Errors` section needs version 0.2.0 or later; the config package
+   and the test kit need 0.3.0 or later.
 
 2. On the module path, require the module in `module-info.java`. On the class path nothing else is
    needed.
@@ -106,6 +107,351 @@ fun toPlain(value: Any?): Any? {
 }
 ```
 
+## Read config
+
+`ConfigSource` (package `org.aristonis.diwan.contracts.config`) is a read-only source of values
+addressed by dot-separated keys such as `database.connections.main.host`. Every typed read except
+`getStringList` returns an `Optional`; a missing key is an empty result, never `null`. `require(key)` throws
+`ConfigException` when the key is missing.
+
+Java:
+
+```java
+import java.time.Duration;
+import java.util.List;
+import org.aristonis.diwan.contracts.config.ConfigSource;
+
+int port = source.getInt("db.port").orElse(5432);
+String host = source.require("db.host");
+Duration timeout = source.getDuration("db.timeout").orElse(Duration.ofSeconds(30));
+LogLevel level = source.getEnum("app.log", LogLevel.class).orElse(LogLevel.INFO);
+List<String> servers = source.getStringList("app.servers");
+```
+
+Kotlin:
+
+```kotlin
+import java.time.Duration
+import org.aristonis.diwan.contracts.config.ConfigSource
+
+val port: Int = source.getInt("db.port").orElse(5432)
+val host: String = source.require("db.host")
+val timeout: Duration = source.getDuration("db.timeout").orElse(Duration.ofSeconds(30))
+val level: LogLevel = source.getEnum("app.log", LogLevel::class.java).orElse(LogLevel.INFO)
+val servers: List<String> = source.getStringList("app.servers")
+```
+
+The typed reads are `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum`,
+`getDuration` and `get(key, Class)`. `getStringList` returns an empty list for a missing key.
+
+## Implement a source
+
+Write only `get(String)` and `keys(String)`. Call `ConfigKeys.requireKey(key)` in `get` and
+`ConfigKeys.requirePrefix(prefix)` in `keys` first, so a malformed key is one error everywhere. Never
+return `null`: a missing value is `Optional.empty()` and no children is an empty set.
+
+A source built from flat keys keeps both a key's value and its child keys (`a` and `a.b`); a repository refuses that shape.
+
+Java:
+
+```java
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import org.aristonis.diwan.contracts.config.ConfigKeys;
+import org.aristonis.diwan.contracts.config.ConfigSource;
+
+public final class MapSource implements ConfigSource {
+    private final Map<String, String> values;
+
+    public MapSource(Map<String, String> values) {
+        this.values = new LinkedHashMap<>(values);
+    }
+
+    @Override
+    public Optional<String> get(String key) {
+        ConfigKeys.requireKey(key);
+        return Optional.ofNullable(values.get(key));
+    }
+
+    @Override
+    public Set<String> keys(String prefix) {
+        ConfigKeys.requirePrefix(prefix);
+        String start = prefix.isEmpty() ? "" : prefix + ".";
+        Set<String> names = new TreeSet<>();
+        for (String full : values.keySet()) {
+            if (full.startsWith(start)) {
+                String rest = full.substring(start.length());
+                int dot = rest.indexOf('.');
+                names.add(dot < 0 ? rest : rest.substring(0, dot));
+            }
+        }
+        return Collections.unmodifiableSet(names);
+    }
+}
+```
+
+Kotlin:
+
+```kotlin
+import java.util.Collections
+import java.util.Optional
+import java.util.TreeSet
+import org.aristonis.diwan.contracts.config.ConfigKeys
+import org.aristonis.diwan.contracts.config.ConfigSource
+
+class MapSource(values: Map<String, String?>) : ConfigSource {
+    private val values: Map<String, String?> = LinkedHashMap(values)
+
+    override fun get(key: String): Optional<String> {
+        ConfigKeys.requireKey(key)
+        return Optional.ofNullable(values[key])
+    }
+
+    override fun keys(prefix: String): Set<String> {
+        ConfigKeys.requirePrefix(prefix)
+        val start = if (prefix.isEmpty()) "" else "$prefix."
+        val names = TreeSet<String>()
+        for (full in values.keys) {
+            if (full.startsWith(start)) {
+                names.add(full.substring(start.length).substringBefore('.'))
+            }
+        }
+        return Collections.unmodifiableSet(names)
+    }
+}
+```
+
+## Implement a repository
+
+`ConfigRepository` extends `ConfigSource` and `Arrayable<String, Object>`. It is a source that can
+change while other threads read it. Beyond `get` and `keys`, write `getStringList`, `has`, `set`,
+`setAll`, `prepend`, `push` and `toMap`. The writes have no default. Reads and writes are safe across
+threads, each write takes effect as a whole, and a failed write changes nothing.
+
+Before taking your lock, copy each incoming value with `ConfigValues.copyForSet(key, value)` (a
+list element with `checkElement`), so a bad value fails before anything changes. For the text view
+of a scalar, call `ConfigValues.nativeText(key, scalar)`.
+
+Java:
+
+```java
+Object stored = ConfigValues.copyForSet(key, value);
+String text = ConfigValues.nativeText(key, scalar);
+```
+
+Kotlin:
+
+```kotlin
+val stored: Any? = ConfigValues.copyForSet(key, value)
+val text: String = ConfigValues.nativeText(key, scalar)
+```
+
+Java:
+
+```java
+import java.util.List;
+import java.util.Map;
+import org.aristonis.diwan.contracts.config.ConfigRepository;
+
+public final class AppConfig implements ConfigRepository {
+    // get, keys, getStringList, has, set, setAll, prepend, push, toMap
+}
+
+ConfigRepository repository = new AppConfig();
+repository.set("app.name", "Billing");
+repository.set("app.servers", List.of("a", "b"));
+repository.push("app.servers", "c");
+repository.setAll(Map.of("db.host", "localhost", "db.port", 5432));
+boolean present = repository.has("db.host");
+```
+
+Kotlin:
+
+```kotlin
+import org.aristonis.diwan.contracts.config.ConfigRepository
+
+val repository: ConfigRepository = AppConfig()
+repository.set("app.name", "Billing")
+repository.set("app.servers", listOf("a", "b"))
+repository.push("app.servers", "c")
+repository.setAll(mapOf("db.host" to "localhost", "db.port" to 5432))
+val present: Boolean = repository.has("db.host")
+```
+
+## Run the kit
+
+The test kit classes `ConfigSourceContract` and `ConfigRepositoryContract` (package
+`org.aristonis.diwan.contracts.testing`) check that a source or a repository follows every rule.
+A source kit takes a factory: a function from a flat `Map<String, String>` (a `null` value is a
+stored null) to a new source. A repository kit takes a `Supplier` with no arguments that returns a
+fresh empty repository; the kit fills it with `setAll` using flat dot keys and text values, so the
+repository must accept that. Call `verifyAll()`. It runs every check and reports all failures in
+one `AssertionError`.
+
+The kit is the separate artifact `org.aristonis:diwan-contracts-testing`. Gradle (Kotlin DSL):
+
+```kotlin
+testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
+```
+
+Maven:
+
+```xml
+<dependency>
+    <groupId>org.aristonis</groupId>
+    <artifactId>diwan-contracts-testing</artifactId>
+    <version>0.3.0</version>
+    <scope>test</scope>
+</dependency>
+```
+
+It adds no third-party dependency.
+
+Java:
+
+```java
+import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+import org.junit.jupiter.api.Test;
+
+class MapSourceTest {
+    @Test
+    void followsTheSourceContract() {
+        new ConfigSourceContract(MapSource::new).verifyAll();
+    }
+}
+```
+
+Kotlin:
+
+```kotlin
+import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+import org.junit.jupiter.api.Test
+
+class MapSourceTest {
+    @Test
+    fun followsTheSourceContract() {
+        ConfigSourceContract { values -> MapSource(values) }.verifyAll()
+    }
+}
+```
+
+To check a repository, use `ConfigRepositoryContract` with the supplier.
+
+Java:
+
+```java
+new ConfigRepositoryContract(MyRepository::new).verifyAll(); // MyRepository() takes no arguments
+```
+
+Kotlin:
+
+```kotlin
+ConfigRepositoryContract { MyRepository() }.verifyAll()
+```
+
+Use `checks()` to get the list of `ContractCheck` values when each rule should be its own test case.
+The `checks()` of the repository kit also holds the source checks, except `source.shape.*`, which only the source kit holds. Both kits include
+`source.typed.enumTurkishLocale`, which sets the JVM default locale for the whole process;
+`verifyAll()` skips it, so run it on its own, never in parallel with tests that depend on the
+default locale. The checks named `source.grammar.` hold rejections a later release may accept; filter
+that prefix out to keep only the stable rules. Check names outside that prefix never change; names under it may change in a minor release.
+
+## Pin the shipped error codes
+
+`ErrorCodePin` (package `org.aristonis.diwan.contracts.testing`, in the same testing artifact) checks
+the error-code enums of one package against that package's pin file. The pin file lists every code the
+package has shipped, one line each: `<code> <KIND> <keys>`. Fields are separated by one space, and `-`
+stands for a code with no context keys. The file is UTF-8 with LF or CRLF line ends, printable ASCII only. An empty line and a
+line that starts with `#` are skipped, and nothing is trimmed.
+
+```text
+diwan.example.NOT_FOUND DATA table,id
+diwan.example.CLOSED USAGE -
+```
+
+The kit has eight checks, in this order: `pin.file.present`, `pin.file.notEmpty`,
+`pin.file.wellFormed`, `pin.file.noDuplicateCodes`, `pin.enum.noUnpinnedCode`,
+`pin.enum.noRemovedCode`, `pin.enum.kind` and `pin.enum.contextKeys`. A kit made with `withColumn`
+adds a ninth, `pin.enum.extraColumns`, after them. The kit does not check where a code stands in the
+file, so a new code goes at the end of the pin file by convention.
+
+The caller's supplier opens the pin file, so pass a resource of your own class, not of the kit. The kit calls the supplier in each check, so it must return a new stream on every call.
+
+`pin.file.noDuplicateCodes` also fails when two enum constants return one code. `pin.enum.noUnpinnedCode` also fails for a constant whose code cannot be written on a pin line.
+
+Java:
+
+```java
+import org.aristonis.diwan.contracts.testing.ErrorCodePin;
+import org.junit.jupiter.api.Test;
+
+class MyCodesPinTest {
+    @Test
+    void pinsTheShippedCodes() {
+        new ErrorCodePin(
+                () -> MyCodesPinTest.class.getResourceAsStream("shipped-codes.txt"),
+                "shipped-codes.txt",
+                DiwanMyErrorCode.class)
+            .verifyAll();
+    }
+}
+```
+
+Kotlin:
+
+```kotlin
+import org.aristonis.diwan.contracts.testing.ErrorCodePin
+
+fun verifyShippedCodes() {
+    ErrorCodePin(
+        { DiwanExampleErrorCode::class.java.getResourceAsStream("shipped-codes.txt") },
+        "shipped-codes.txt",
+        DiwanExampleErrorCode::class.java,
+    ).verifyAll()
+}
+```
+
+To pin one more value per code, add a column. The function returns a non-empty text with no space,
+tab or non-ASCII character, and the pin line carries that text after the keys:
+
+```java
+new ErrorCodePin(supplier, "shipped-codes.txt", DiwanMyErrorCode.class)
+    .withColumn("since", code -> "0.1")
+    .verifyAll();
+```
+
+Use `checks()` to get one `ContractCheck` per rule when each rule should be its own test case.
+`verifyAll()` runs every check and reports all failed rules in one `AssertionError`.
+
+The kit compares the context keys of a constant with its pin line by position and never sorts them.
+So `contextKeys()` must iterate in declaration order: back it with a `LinkedHashSet` or a list, never
+`Set.of`.
+
+A planned change to a shipped code edits the enum and its pin line in the same commit, with a
+BREAKING entry in the change log. The kit stops silent drift, not a planned change.
+
+## Config rules
+
+- The accepted value forms are strict and may grow. A form rejected today may be accepted later,
+  never the other way round. Do not rely on a rejection.
+- A stored `null` reads as empty in every read, never as the text `null` and never as an error.
+  `has(key)` is still `true` for it.
+- A list is its indexed children: `servers.0`, `servers.1`. It is never one comma-separated text.
+  The list key's own text is empty.
+- `Duration` is ISO-8601 text only, in capitals, such as `PT30S`. `30s` and `30` are rejected.
+- `getDouble` is approximate. For an exact decimal, read the `String` and convert it yourself.
+- Errors never carry a configuration value: a `ConfigException` holds keys and type names only.
+- Check keys with `ConfigKeys`, never by hand. A key is never a flat literal with dots; it is walked
+  one segment at a time, and an empty segment is rejected.
+- Under R8 or ProGuard, keep `values()` of every enum read with `getEnum`, or the read fails with
+  `CONFIG_ENUM_UNAVAILABLE`.
+- `set` and `setAll` copy the caller's list. `setAll` is all or nothing.
+- A source that can change must override `getStringList` to read one snapshot.
+
 ## Errors
 
 Every Diwan package error extends `DiwanException`, in package `org.aristonis.diwan.contracts.error`.
@@ -167,6 +513,9 @@ Never return it in an API response or write it to a shared log.
 
 ### For package authors
 
+- The contracts package has its own root, `DiwanContractsException`, and its own codes in
+  `DiwanContractsErrorCode` (the config errors). Catch `DiwanException` to catch them with every
+  other package.
 - Define one enum `Diwan<Package>ErrorCode` that implements `ErrorCode`. Its `namespace()` returns
   `diwan.<package>`.
 - Add one root exception `Diwan<Package>Exception` that extends `DiwanException`. Give any class
@@ -177,8 +526,11 @@ Never return it in an API response or write it to a shared log.
   or pass a `null` key or value. The constructor rejects any mismatch.
 - Put only ids, names or counts in context, and values that can be serialized. Never put row
   values or user data in context.
-- Never change a shipped code. Its name, kind and context keys stay the same. Pin each shipped code,
-  its kind and its keys in a test.
+- A shipped code (its name, kind and context keys) changes or is removed only on purpose, as a
+  BREAKING change: a minor version bump while the version is 0.x, a major bump from 1.0. A removed
+  code is never reused with another meaning.
+- Pin each shipped code with `ErrorCodePin` (see `## Pin the shipped error codes`). A new code goes
+  at the end of the pin file.
 - Throw `UNKNOWN` only for an outside failure the package has no code for. Always pass the cause.
 
 ## Pitfalls
@@ -189,6 +541,8 @@ Never return it in an API response or write it to a shared log.
 - A nested `Arrayable` value is returned as it is. The caller converts it; the implementation does
   not.
 - Do not implement `Arrayable` on a list-shaped type. A `java.util.List` is already plain list data.
+- `Arrayable` has no `toArray()` or `toList()`. "Array" in the name means plain data, not a Java
+  array; `toMap()` is the only form.
 - `Map.of` and `Map.copyOf` reject `null` values. When a value can be `null`, build a
   `LinkedHashMap` and return it as is or through `Collections.unmodifiableMap`.
 - The package has no runtime dependency. Add it yourself only when your own code implements or

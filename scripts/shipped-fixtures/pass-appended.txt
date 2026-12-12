@@ -1,0 +1,9 @@
+# Appended lines after the shipped ones pass.
+--- tag ---
+diwan.core.UNKNOWN INTERNAL causeType
+diwan.contracts.CONFIG_KEY_MISSING CONFIG key
+--- working ---
+# Every code shipped in a release.
+diwan.core.UNKNOWN INTERNAL causeType
+diwan.contracts.CONFIG_KEY_MISSING CONFIG key
+diwan.contracts.CONFIG_NEW CONFIG key

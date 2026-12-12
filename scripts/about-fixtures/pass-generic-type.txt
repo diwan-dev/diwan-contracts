@@ -1,0 +1,19 @@
+// --- about start ---
+// desc: A small generic holder with a mapping step.
+// outline: Box<T>, map()
+// --- about end ---
+package org.example;
+
+import java.util.function.Function;
+
+public final class Box<T> {
+    private final T value;
+
+    public Box(T value) {
+        this.value = value;
+    }
+
+    public <R> Box<R> map(Function<T, R> fn) {
+        return new Box<>(fn.apply(value));
+    }
+}

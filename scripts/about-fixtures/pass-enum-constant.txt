@@ -1,0 +1,10 @@
+// --- about start ---
+// desc: Lists the isolation levels a transaction can use.
+// outline: Level, SERIALIZABLE
+// --- about end ---
+package org.example;
+
+public enum Level {
+    READ_COMMITTED,
+    SERIALIZABLE
+}

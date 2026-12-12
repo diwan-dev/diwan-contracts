@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the ErrorKind constants keep their fixed order.
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

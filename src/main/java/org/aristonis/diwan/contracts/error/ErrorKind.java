@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The six fixed kinds every failure falls into.
+// outline: USAGE, CONFIG, DATA, TRANSIENT, ENVIRONMENT, INTERNAL
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 /**

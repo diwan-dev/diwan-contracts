@@ -1,0 +1,14 @@
+// --- about start ---
+// desc: Tests that the counter increments by one per call.
+// --- about end ---
+package org.example;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class CounterTest {
+    @Test
+    void incrementAddsOne() {
+        assertEquals(1, new Counter().increment());
+    }
+}

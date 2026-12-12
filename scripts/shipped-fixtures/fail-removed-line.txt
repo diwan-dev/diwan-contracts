@@ -1,0 +1,6 @@
+# A shipped code is gone from the working file.
+--- tag ---
+diwan.core.UNKNOWN INTERNAL causeType
+diwan.contracts.CONFIG_KEY_MISSING CONFIG key
+--- working ---
+diwan.core.UNKNOWN INTERNAL causeType

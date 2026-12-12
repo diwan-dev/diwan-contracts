@@ -1,0 +1,11 @@
+// --- about start ---
+// desc: A valid header at the top.
+// --- about end ---
+package org.example;
+
+public class Twice {
+}
+
+// --- about start ---
+// desc: A stray second header.
+// --- about end ---

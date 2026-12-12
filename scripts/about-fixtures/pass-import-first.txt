@@ -1,0 +1,11 @@
+// --- about start ---
+// desc: Prints a short list of names for a quick manual check.
+// --- about end ---
+import java.util.List;
+
+class Names {
+    public static void main(String[] args) {
+        List<String> names = List.of("a", "b");
+        System.out.println(names);
+    }
+}

@@ -1,0 +1,15 @@
+// --- about start ---
+// desc: Builds a nested settings object.
+// outline: Outer.Inner, build
+// --- about end ---
+package org.example;
+
+public class Outer {
+    static class Inner {
+        int size = 1;
+    }
+
+    Inner build() {
+        return new Inner();
+    }
+}

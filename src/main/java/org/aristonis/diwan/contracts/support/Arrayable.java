@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Contract for an object that turns itself into a key/value map.
+// outline: toMap
+// --- about end ---
 package org.aristonis.diwan.contracts.support;
 
 import java.util.Map;
@@ -7,6 +11,9 @@ import java.util.Map;
  *
  * <p>Diwan libraries use it to convert any object without knowing its class. List-shaped
  * types do not implement it, because a {@link java.util.List} is already plain list data.
+ *
+ * <p>"Array" in the name means plain data, not a Java array. The contract has no {@code toArray()}
+ * or {@code toList()} method; {@link #toMap()} is the only form it gives.
  *
  * @param <K> the key type
  * @param <V> the value type

@@ -1,0 +1,7 @@
+// --- about start ---
+// desc: Marks the package that holds the connection helpers.
+// --- about end ---
+/**
+ * Connection helpers.
+ */
+package org.example;

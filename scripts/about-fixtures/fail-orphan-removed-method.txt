@@ -1,0 +1,10 @@
+// --- about start ---
+// desc: Wraps a resource.
+// outline: Handle, close
+// --- about end ---
+package org.example;
+
+public class Handle {
+    void open() {
+    }
+}

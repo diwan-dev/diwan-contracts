@@ -1,0 +1,7 @@
+package org.example;
+
+// --- about start ---
+// desc: Sits after the package line.
+// --- about end ---
+public class Late {
+}

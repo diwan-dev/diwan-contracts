@@ -3,3 +3,5 @@ pluginManagement {
 }
 
 rootProject.name = "diwan-contracts"
+
+include("testing")

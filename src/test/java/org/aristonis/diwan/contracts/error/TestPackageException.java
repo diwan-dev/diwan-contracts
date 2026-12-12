@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Test fixture: a package exception that extends DiwanException.
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import java.util.Map;

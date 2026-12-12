@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Tests that serialization keeps the code and context and rejects a broken
+//   context on read.
+// --- about end ---
 package org.aristonis.diwan.contracts.error;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
