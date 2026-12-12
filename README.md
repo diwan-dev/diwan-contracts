@@ -8,16 +8,16 @@ Version 0.1.0 has one contract, `Arrayable<K, V>`. Version 0.2.0 adds the error 
 `org.aristonis.diwan.contracts.error` with four types: `DiwanException`, `ErrorCode`, `ErrorKind`
 and `DiwanCoreErrorCode`.
 
-The unreleased config package `org.aristonis.diwan.contracts.config` gives a read-only view of
+Version 0.3.0 adds the config package `org.aristonis.diwan.contracts.config`: a read-only view of
 configuration values by dot-separated keys, with typed reads, and a repository that can change at
-run time. It is not part of 0.1.0 or 0.2.0.
+run time. It also adds the test kit artifact `org.aristonis:diwan-contracts-testing`.
 
 ## Install
 
 Gradle (Kotlin DSL):
 
 ```kotlin
-implementation("org.aristonis:diwan-contracts:0.2.0")
+implementation("org.aristonis:diwan-contracts:0.3.0")
 ```
 
 Maven:
@@ -26,7 +26,7 @@ Maven:
 <dependency>
   <groupId>org.aristonis</groupId>
   <artifactId>diwan-contracts</artifactId>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
 </dependency>
 ```
 
@@ -67,13 +67,14 @@ Rules for `toMap()`:
 
 List-shaped types do not implement `Arrayable`. A `java.util.List` is already plain list data.
 
-### Config (unreleased)
+### Config
 
-The config package holds four types. `ConfigSource` reads values by key: `get`, `require`, the
+The config package holds five types. `ConfigSource` reads values by key: `get`, `require`, the
 typed reads such as `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum` and `getDuration`,
 and `getStringList` for indexed lists. `ConfigRepository` adds `set`, `setAll`, `prepend`, `push`
-and `has`, and it is an `Arrayable<String, Object>`. `ConfigKeys` checks key syntax, and
-`ConfigException` is the error type. Each error carries a code such as `CONFIG_KEY_MISSING` and
+and `has`, and it is an `Arrayable<String, Object>`. `ConfigKeys` checks key syntax,
+`ConfigValues` checks and renders the values a repository stores, and `ConfigException` is the
+error type. The config package needs version 0.3.0 or later. Each error carries a code such as `CONFIG_KEY_MISSING` and
 names the key and the type, never the value.
 
 The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, in the package
@@ -83,7 +84,7 @@ The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, i
 test classpath in Gradle with:
 
 ```kotlin
-testImplementation("org.aristonis:diwan-contracts-testing:VERSION")
+testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
 ```
 
 or in Maven with:
@@ -92,7 +93,7 @@ or in Maven with:
 <dependency>
     <groupId>org.aristonis</groupId>
     <artifactId>diwan-contracts-testing</artifactId>
-    <version>VERSION</version>
+    <version>0.3.0</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -133,6 +134,9 @@ try {
     ErrorKind kind = e.errorCode().kind();
 }
 ```
+
+A package pins its shipped error codes in a `shipped-codes.txt` file and checks its enums against
+it in a test with `ErrorCodePin` from `diwan-contracts-testing` (version 0.3.0 or later).
 
 ## Requirements
 

@@ -10,13 +10,14 @@ into plain data with one method, `Map<K, V> toMap()`.
 
 ## Steps
 
-1. Add the dependency `org.aristonis:diwan-contracts:0.2.0`. Gradle (Kotlin DSL):
+1. Add the dependency `org.aristonis:diwan-contracts:0.3.0`. Gradle (Kotlin DSL):
 
    ```kotlin
-   implementation("org.aristonis:diwan-contracts:0.2.0")
+   implementation("org.aristonis:diwan-contracts:0.3.0")
    ```
 
-   The error-code base in the `## Errors` section needs version 0.2.0 or later.
+   The error-code base in the `## Errors` section needs version 0.2.0 or later; the config package
+   and the test kit need 0.3.0 or later.
 
 2. On the module path, require the module in `module-info.java`. On the class path nothing else is
    needed.
@@ -294,7 +295,7 @@ one `AssertionError`.
 The kit is the separate artifact `org.aristonis:diwan-contracts-testing`. Gradle (Kotlin DSL):
 
 ```kotlin
-testImplementation("org.aristonis:diwan-contracts-testing:VERSION")
+testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
 ```
 
 Maven:
@@ -303,7 +304,7 @@ Maven:
 <dependency>
     <groupId>org.aristonis</groupId>
     <artifactId>diwan-contracts-testing</artifactId>
-    <version>VERSION</version>
+    <version>0.3.0</version>
     <scope>test</scope>
 </dependency>
 ```
