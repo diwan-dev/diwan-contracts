@@ -6,7 +6,7 @@
  *
  * <p>This package holds the configuration source, the configuration repository, the key helper, the
  * value helper and the configuration exception. It does not hold default sources, an interpolator
- * or any implementation that needs a dependency: each package or client supplies its own. It
+ * or any implementation that needs a dependency: diwan-config or the client supplies them. It
  * depends on the JDK only.
  */
 package org.aristonis.diwan.contracts.config;
