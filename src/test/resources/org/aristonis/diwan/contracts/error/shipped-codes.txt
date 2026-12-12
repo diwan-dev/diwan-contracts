@@ -1,4 +1,6 @@
-# Every code shipped in a release. A shipped code never changes or goes away.
+# Every code shipped in a release, one line each: code, kind, context keys.
+# A shipped code (name, kind, context keys) changes or is removed only on purpose, as a BREAKING
+# change listed in CHANGELOG_UNRELEASED.md; a removed code is never reused.
 # Add new codes at the end.
 diwan.core.UNKNOWN INTERNAL causeType
 diwan.contracts.CONFIG_KEY_MISSING CONFIG key

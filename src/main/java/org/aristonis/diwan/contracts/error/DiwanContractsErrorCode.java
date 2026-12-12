@@ -15,8 +15,9 @@ import java.util.Set;
  * The error codes of the contracts package, in the {@code diwan.contracts} namespace.
  *
  * <p>The area word is part of each constant name, here {@code CONFIG_}, because later areas append
- * their own codes to this enum. A shipped code never changes, and new constants go last. Context
- * keys name what a context entry holds; they never carry a value.
+ * their own codes to this enum. A shipped code changes or is removed only on purpose, as a
+ * BREAKING change, and a removed code is never reused; new constants go last. Context keys name
+ * what a context entry holds; they never carry a value.
  */
 public enum DiwanContractsErrorCode implements ErrorCode {
 

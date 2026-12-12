@@ -31,6 +31,11 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - A pinned list of the stable contract check names.
 - Gradle task `shippedCodes`, part of `check`, which compares the shipped-codes pin with the last
   release tag. Gradle task `shippedCodesRelease` is the strict form, for the release step.
+- `ErrorCodePin` in `diwan-contracts-testing` checks a package's error-code enums against its pin
+  file with the named checks `pin.file.present`, `pin.file.notEmpty`, `pin.file.wellFormed`,
+  `pin.file.noDuplicateCodes`, `pin.enum.noUnpinnedCode`, `pin.enum.noRemovedCode`, `pin.enum.kind`,
+  `pin.enum.contextKeys` and, after `withColumn`, `pin.enum.extraColumns`. Check names never change
+  once shipped.
 
 ### Changed
 - The typed grammar rules of the contract checks are split. Rejections that a later release may
@@ -41,6 +46,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   exception, not its message, cause or suppressed exceptions.
 - The repository concurrency check waits until every reader is reading, and each reader reads at
   least 50 times.
+- The rule for a shipped error code is reworded: it changes or is removed only on purpose, as a
+  BREAKING change, and a removed code is never reused.
 
 ### Fixed
 - The contract checks reject a negative `Duration` on push and prepend.

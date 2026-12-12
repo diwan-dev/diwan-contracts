@@ -1,0 +1,4 @@
+# Every code of the second fixture enum, in order.
+# Format: code, kind, context keys or - for none.
+pin.second.one DATA table
+pin.second.two TRANSIENT -

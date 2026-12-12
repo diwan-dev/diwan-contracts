@@ -12,7 +12,7 @@ Skills:
 
 | Skill | Use it when |
 |---|---|
-| `diwan-contracts-usage` | Adding the package, implementing `Arrayable`, reading one, catching `DiwanException`, defining a package's error codes, implementing a `ConfigSource`, typed config reads, list reads, config errors, or testing a source with the kit. |
+| `diwan-contracts-usage` | Adding the package, implementing `Arrayable`, reading one, catching `DiwanException`, defining a package's error codes, pinning shipped error codes with the pin kit, implementing a `ConfigSource`, typed config reads, list reads, config errors, or testing a source with the kit. |
 | `diwan-contracts-report-issue` | Filing a bug against Diwan Contracts. |
 
 The skill names start with `diwan-contracts-` so they sit beside the Diwan Database skills in one

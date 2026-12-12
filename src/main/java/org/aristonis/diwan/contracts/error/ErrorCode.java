@@ -12,9 +12,11 @@ import java.util.Set;
  *
  * <p>A code is the pair of a package namespace and a constant name, joined as
  * {@code namespace.NAME}. It also carries the {@link ErrorKind} of the failure and the names of the
- * context values every exception with this code must hold. A code that has shipped never changes:
- * its namespace, name, kind and context keys are part of the public contract, because callers
- * branch on them and log pipelines index them.
+ * context values every exception with this code must hold. A code that has shipped changes or is
+ * removed only on purpose, as a BREAKING change (a minor version bump while the library is 0.x, a
+ * major bump from 1.0), because its namespace, name, kind and context keys are part of the public
+ * contract: callers branch on them and log pipelines index them. A removed code is never reused
+ * with another meaning.
  *
  * <p>Each package defines its own codes, normally as an enum that implements this interface.
  * {@code ErrorCode} extends {@link Serializable} because exceptions store the code they were

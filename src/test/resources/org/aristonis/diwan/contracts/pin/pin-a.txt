@@ -1,0 +1,5 @@
+# Every code of the first fixture enum, in order.
+# Format: code, kind, context keys or - for none.
+pin.alpha CONFIG key
+pin.beta USAGE key,type
+pin.gamma INTERNAL -

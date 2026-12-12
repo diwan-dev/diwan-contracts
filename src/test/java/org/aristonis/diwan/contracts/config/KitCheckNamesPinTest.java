@@ -5,6 +5,7 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,12 +15,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.aristonis.diwan.contracts.error.DiwanCoreErrorCode;
 import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
 import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
+import org.aristonis.diwan.contracts.testing.ErrorCodePin;
 import org.junit.jupiter.api.Test;
 
 class KitCheckNamesPinTest {
@@ -93,6 +98,55 @@ class KitCheckNamesPinTest {
 
         // Assert
         assertFalse(pinned.isEmpty(), "the pin file holds no names");
+    }
+
+    @Test
+    void pinKitStillHoldsEveryPinnedPinName() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(pinKit().withColumn("extra", code -> "x").checks());
+
+        // Act
+        Set<String> missing = pinnedWithPrefix("pin.");
+        missing.removeAll(names);
+
+        // Assert
+        assertEquals(9, pinnedWithPrefix("pin.").size());
+        assertTrue(missing.isEmpty(),
+                "a shipped pin kit check name is gone or renamed: " + missing);
+    }
+
+    @Test
+    void everyStablePinNameIsPinned() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(pinKit().withColumn("extra", code -> "x").checks());
+        names.addAll(stableNames(pinKit().checks()));
+
+        // Act
+        names.removeAll(readPinned());
+
+        // Assert
+        assertTrue(names.isEmpty(),
+                "append these new stable names to kit-check-names.txt: " + names);
+    }
+
+    @Test
+    void pinKitWithoutAColumnHasEightNamesAndNoOrderCheck() {
+        // Arrange
+        List<String> expected = Arrays.asList(
+                "pin.file.present", "pin.file.notEmpty", "pin.file.wellFormed",
+                "pin.file.noDuplicateCodes", "pin.enum.noUnpinnedCode",
+                "pin.enum.noRemovedCode", "pin.enum.kind", "pin.enum.contextKeys");
+
+        // Act
+        List<String> actual = new ArrayList<>(stableNames(pinKit().checks()));
+
+        // Assert
+        assertEquals(expected, actual);
+        assertFalse(actual.contains("pin.enum.order"));
+    }
+
+    private static ErrorCodePin pinKit() {
+        return new ErrorCodePin(() -> null, "pin.txt", DiwanCoreErrorCode.class);
     }
 
     private static Set<String> stableNames(List<ContractCheck> checks) {

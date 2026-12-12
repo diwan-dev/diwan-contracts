@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Set;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 
-final class KitCheckNames {
+public final class KitCheckNames {
 
     private KitCheckNames() {}
 
@@ -19,7 +19,7 @@ final class KitCheckNames {
      * @param checks the checks to run, in run order
      * @return the names of the failed checks, in run order; never null
      */
-    static Set<String> failedNames(List<ContractCheck> checks) {
+    public static Set<String> failedNames(List<ContractCheck> checks) {
         Set<String> failed = new LinkedHashSet<>();
         for (ContractCheck check : checks) {
             try {

@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests the compiled config and error-root classes for Java 17 class-file version and no
-// reflection or service loading.
+// desc: Tests the compiled config and error-root classes and the pin kit for Java 17 class-file
+// version and no reflection or service loading, and the pin kit for no process, file or path API.
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -33,8 +33,23 @@ class ConfigClassFileTest {
             CONFIG_DIR + "ConfigValues",
             ERROR_DIR + "DiwanContractsException",
             ERROR_DIR + "DiwanContractsErrorCode");
+    private static final String KIT_DIR = "org/aristonis/diwan/contracts/testing/";
+    private static final List<String> PIN_KIT_NAMES = List.of(
+            KIT_DIR + "ErrorCodePin",
+            KIT_DIR + "PinSpec",
+            KIT_DIR + "PinSpec$Column",
+            KIT_DIR + "PinFile",
+            KIT_DIR + "PinLine",
+            KIT_DIR + "PinConstant",
+            KIT_DIR + "PinFileChecks",
+            KIT_DIR + "PinEnumChecks");
     private static final List<String> FORBIDDEN_PARTS = List.of(
             "java/lang/" + "reflect", "for" + "Name", "java/util/Service" + "Loader");
+
+    private static final List<String> FORBIDDEN_EXACT = List.of(
+            "java/lang/ProcessBuilder", "java/lang/Runtime", "java/io/File");
+    private static final List<String> FORBIDDEN_FILE_PARTS = List.of(
+            "Ljava/io/File;", "java/nio/file/");
 
     private static final int TAG_UTF8 = 1;
     private static final int TAG_LONG = 5;
@@ -59,6 +74,20 @@ class ConfigClassFileTest {
         Map<String, byte[]> found = loadClasses();
 
         // Act and Assert
+        assertJava17(found);
+    }
+
+    @Test
+    void everyPinKitClassHasJava17MajorVersion() throws IOException {
+        // Arrange
+        Map<String, byte[]> found = loadClasses(PIN_KIT_NAMES);
+
+        // Act and Assert
+        assertEquals(PIN_KIT_NAMES.size(), found.size());
+        assertJava17(found);
+    }
+
+    private static void assertJava17(Map<String, byte[]> found) throws IOException {
         for (Map.Entry<String, byte[]> entry : found.entrySet()) {
             try (DataInputStream in = new DataInputStream(new java.io.ByteArrayInputStream(entry.getValue()))) {
                 assertEquals(MAGIC, in.readInt(), entry.getKey());
@@ -74,6 +103,37 @@ class ConfigClassFileTest {
         Map<String, byte[]> found = loadClasses();
 
         // Act and Assert
+        assertNoReflection(found);
+    }
+
+    @Test
+    void noPinKitClassReferencesReflectionOrServiceLoading() throws IOException {
+        // Arrange
+        Map<String, byte[]> found = loadClasses(PIN_KIT_NAMES);
+
+        // Act and Assert
+        assertEquals(PIN_KIT_NAMES.size(), found.size());
+        assertNoReflection(found);
+    }
+
+    @Test
+    void pinKitReferencesNoProcessRuntimeFileOrPathApi() throws IOException {
+        // Arrange
+        Map<String, byte[]> found = loadClasses(PIN_KIT_NAMES);
+
+        // Act and Assert
+        assertEquals(PIN_KIT_NAMES.size(), found.size());
+        for (Map.Entry<String, byte[]> entry : found.entrySet()) {
+            for (String text : readUtf8Constants(entry.getValue())) {
+                assertFalse(FORBIDDEN_EXACT.contains(text), entry.getKey() + " references " + text);
+                for (String part : FORBIDDEN_FILE_PARTS) {
+                    assertFalse(text.contains(part), entry.getKey() + " references " + part);
+                }
+            }
+        }
+    }
+
+    private static void assertNoReflection(Map<String, byte[]> found) throws IOException {
         for (Map.Entry<String, byte[]> entry : found.entrySet()) {
             for (String text : readUtf8Constants(entry.getValue())) {
                 for (String part : FORBIDDEN_PARTS) {
@@ -84,9 +144,13 @@ class ConfigClassFileTest {
     }
 
     private static Map<String, byte[]> loadClasses() throws IOException {
+        return loadClasses(CLASS_NAMES);
+    }
+
+    private static Map<String, byte[]> loadClasses(List<String> names) throws IOException {
         Map<String, byte[]> found = new LinkedHashMap<>();
         ClassLoader loader = ConfigClassFileTest.class.getClassLoader();
-        for (String name : CLASS_NAMES) {
+        for (String name : names) {
             try (InputStream in = loader.getResourceAsStream(name + ".class")) {
                 if (in != null) {
                     found.put(name, in.readAllBytes());

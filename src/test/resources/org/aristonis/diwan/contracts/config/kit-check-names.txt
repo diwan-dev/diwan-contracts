@@ -1,4 +1,4 @@
-# Every stable check name of the source kit and the repository kit, without the
+# Every stable check name of the source kit, the repository kit and the pin kit, without the
 # source.grammar. group. A shipped name never changes or goes away.
 # Add new names at the end.
 source.read.missingIsEmpty
@@ -103,3 +103,12 @@ repository.concurrency.readsDuringPrepend
 repository.concurrency.parallelPushKeepsEveryElement
 repository.concurrency.alternatingSetAndPushStayWhole
 repository.concurrency.setAllNeverHalfVisible
+pin.file.present
+pin.file.notEmpty
+pin.file.wellFormed
+pin.file.noDuplicateCodes
+pin.enum.noUnpinnedCode
+pin.enum.noRemovedCode
+pin.enum.kind
+pin.enum.contextKeys
+pin.enum.extraColumns

@@ -18,7 +18,10 @@ class implements it to give its data as keys and values. Code that accepts an `A
 `org.aristonis.diwan.contracts.error.DiwanException` is the abstract base of every Diwan package
 error. Catch it to handle any Diwan error. Read `errorCode().code()` for the stable code,
 `errorCode().kind()` for the `ErrorKind`, and `context()` for the read-only values that describe
-the error.
+the error. To pin a package's shipped error codes, add `org.aristonis:diwan-contracts-testing` as a test
+dependency and run `new ErrorCodePin(() -> MyCodesPinTest.class.getResourceAsStream("shipped-codes.txt"),
+"shipped-codes.txt", MyErrorCode.class).verifyAll()`; the supplier opens the pin from the test's own
+class and must return a new stream on every call.
 
 ## Config entry point
 
@@ -74,7 +77,8 @@ Never:
 - Split a list value on commas. Each indexed child is one element, so `a,b` is one element.
 - Rely on a form that is rejected today staying rejected. The accepted forms of a typed read
   may grow, never shrink.
-- Change or reuse a shipped error code. Add a new code instead.
+- Change or remove a shipped error code except on purpose, as a BREAKING change (minor bump while
+  0.x, major from 1.0). Never reuse a removed code. Add a new code instead.
 - Return or log `originalMessage()`. It can hold row values or personal data, so use it for local
   debugging only.
 

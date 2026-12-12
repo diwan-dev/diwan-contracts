@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file.
 ---
 
 # Use Diwan Contracts
@@ -359,6 +359,80 @@ The `checks()` of the repository kit also holds the source checks, except `sourc
 default locale. The checks named `source.grammar.` hold rejections a later release may accept; filter
 that prefix out to keep only the stable rules. Check names outside that prefix never change; names under it may change in a minor release.
 
+## Pin the shipped error codes
+
+`ErrorCodePin` (package `org.aristonis.diwan.contracts.testing`, in the same testing artifact) checks
+the error-code enums of one package against that package's pin file. The pin file lists every code the
+package has shipped, one line each: `<code> <KIND> <keys>`. Fields are separated by one space, and `-`
+stands for a code with no context keys. The file is UTF-8 with LF or CRLF line ends, printable ASCII only. An empty line and a
+line that starts with `#` are skipped, and nothing is trimmed.
+
+```text
+diwan.example.NOT_FOUND DATA table,id
+diwan.example.CLOSED USAGE -
+```
+
+The kit has eight checks, in this order: `pin.file.present`, `pin.file.notEmpty`,
+`pin.file.wellFormed`, `pin.file.noDuplicateCodes`, `pin.enum.noUnpinnedCode`,
+`pin.enum.noRemovedCode`, `pin.enum.kind` and `pin.enum.contextKeys`. A kit made with `withColumn`
+adds a ninth, `pin.enum.extraColumns`, after them. The kit does not check where a code stands in the
+file, so a new code goes at the end of the pin file by convention.
+
+The caller's supplier opens the pin file, so pass a resource of your own class, not of the kit. The kit calls the supplier in each check, so it must return a new stream on every call.
+
+`pin.file.noDuplicateCodes` also fails when two enum constants return one code. `pin.enum.noUnpinnedCode` also fails for a constant whose code cannot be written on a pin line.
+
+Java:
+
+```java
+import org.aristonis.diwan.contracts.testing.ErrorCodePin;
+import org.junit.jupiter.api.Test;
+
+class MyCodesPinTest {
+    @Test
+    void pinsTheShippedCodes() {
+        new ErrorCodePin(
+                () -> MyCodesPinTest.class.getResourceAsStream("shipped-codes.txt"),
+                "shipped-codes.txt",
+                DiwanMyErrorCode.class)
+            .verifyAll();
+    }
+}
+```
+
+Kotlin:
+
+```kotlin
+import org.aristonis.diwan.contracts.testing.ErrorCodePin
+
+fun verifyShippedCodes() {
+    ErrorCodePin(
+        { DiwanExampleErrorCode::class.java.getResourceAsStream("shipped-codes.txt") },
+        "shipped-codes.txt",
+        DiwanExampleErrorCode::class.java,
+    ).verifyAll()
+}
+```
+
+To pin one more value per code, add a column. The function returns a non-empty text with no space,
+tab or non-ASCII character, and the pin line carries that text after the keys:
+
+```java
+new ErrorCodePin(supplier, "shipped-codes.txt", DiwanMyErrorCode.class)
+    .withColumn("since", code -> "0.1")
+    .verifyAll();
+```
+
+Use `checks()` to get one `ContractCheck` per rule when each rule should be its own test case.
+`verifyAll()` runs every check and reports all failed rules in one `AssertionError`.
+
+The kit compares the context keys of a constant with its pin line by position and never sorts them.
+So `contextKeys()` must iterate in declaration order: back it with a `LinkedHashSet` or a list, never
+`Set.of`.
+
+A planned change to a shipped code edits the enum and its pin line in the same commit, with a
+BREAKING entry in the change log. The kit stops silent drift, not a planned change.
+
 ## Config rules
 
 - The accepted value forms are strict and may grow. A form rejected today may be accepted later,
@@ -451,8 +525,11 @@ Never return it in an API response or write it to a shared log.
   or pass a `null` key or value. The constructor rejects any mismatch.
 - Put only ids, names or counts in context, and values that can be serialized. Never put row
   values or user data in context.
-- Never change a shipped code. Its name, kind and context keys stay the same. Pin each shipped code,
-  its kind and its keys in a test.
+- A shipped code (its name, kind and context keys) changes or is removed only on purpose, as a
+  BREAKING change: a minor version bump while the version is 0.x, a major bump from 1.0. A removed
+  code is never reused with another meaning.
+- Pin each shipped code with `ErrorCodePin` (see `## Pin the shipped error codes`). A new code goes
+  at the end of the pin file.
 - Throw `UNKNOWN` only for an outside failure the package has no code for. Always pass the cause.
 
 ## Pitfalls

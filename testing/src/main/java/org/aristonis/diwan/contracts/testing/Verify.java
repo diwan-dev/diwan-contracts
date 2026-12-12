@@ -1,11 +1,12 @@
 // --- about start ---
 // desc: Generic assertion helpers shared by the check groups of the kit; a failure is an
 // AssertionError.
-// outline: fail, isTrue, same, expectNpe, valueFree, entries
+// outline: fail, isTrue, noProblems, same, expectNpe, valueFree, entries
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -18,6 +19,9 @@ import java.util.Map;
  * and its stack trace. {@code ConfigVerify} adds the helpers for the config types.
  */
 final class Verify {
+
+    /** The most problems {@link #noProblems} lists in one message; the rest are counted. */
+    private static final int MAX_LISTED_PROBLEMS = 20;
 
     private Verify() {}
 
@@ -53,6 +57,32 @@ final class Verify {
         if (!condition) {
             fail(message);
         }
+    }
+
+    /**
+     * Fails the current check once, with every problem in one message, unless the list is empty.
+     *
+     * <p>The problems are joined with {@code "; "}. At most {@code MAX_LISTED_PROBLEMS} are
+     * listed, and the rest are counted as {@code "and N more"}.
+     *
+     * @param problems the problems found by a check, each one a message that carries no value; not
+     *     null
+     * @throws NullPointerException if {@code problems} is {@code null}
+     * @throws AssertionError if {@code problems} is not empty
+     */
+    static void noProblems(List<String> problems) {
+        if (problems == null) {
+            throw new NullPointerException("problems");
+        }
+        if (problems.isEmpty()) {
+            return;
+        }
+        int listed = Math.min(problems.size(), MAX_LISTED_PROBLEMS);
+        StringBuilder message = new StringBuilder(String.join("; ", problems.subList(0, listed)));
+        if (problems.size() > listed) {
+            message.append("; and ").append(problems.size() - listed).append(" more");
+        }
+        fail(message.toString());
     }
 
     /**
