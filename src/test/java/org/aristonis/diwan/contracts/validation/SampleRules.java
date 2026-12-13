@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Small rule classes that the validation contract tests use as stand-in rules.
+// desc: Small rule classes that the validation contract tests use as stand-in rules, with
+// desc: failure texts that are finished sentences naming the field and never the value.
 // outline: Required, MaxLength, TextOnly, Counting, AwareProbe, CrossField, AfterMatch, Throwing,
 // ReentrantProbe, Never, Failing
 // --- about end ---
@@ -31,7 +32,7 @@ final class SampleRules {
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             if (value == null || (value instanceof String && ((String) value).isEmpty())) {
-                fail.fail("required");
+                fail.fail("The " + attribute + " field is required.");
             }
         }
 
@@ -55,9 +56,10 @@ final class SampleRules {
                 return;
             }
             if (!(value instanceof String)) {
-                fail.fail("wrong type");
+                fail.fail("The " + attribute + " field must be text.");
             } else if (((String) value).length() > MAX_LENGTH) {
-                fail.fail("too long");
+                fail.fail("The " + attribute + " field must be at most " + MAX_LENGTH
+                        + " characters.");
             }
         }
 
@@ -73,7 +75,7 @@ final class SampleRules {
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             if (value != null && !(value instanceof String)) {
-                fail.fail("not text");
+                fail.fail("The " + attribute + " field must be text.");
             }
         }
 
@@ -203,7 +205,7 @@ final class SampleRules {
 
         @Override
         public void validate(String attribute, Object value, Failures fail) {
-            fail.fail("b", "bad");
+            fail.fail("b", "The b field is not valid.");
         }
 
         @Override
@@ -222,7 +224,7 @@ final class SampleRules {
         public void validate(String attribute, Object value, Failures fail) {
             Map<?, ?> input = (Map<?, ?>) value;
             if (!Objects.equals(input.get("a"), input.get("b"))) {
-                fail.fail("b", "must match a");
+                fail.fail("b", "The b field must match the a field.");
             }
         }
 
@@ -235,22 +237,37 @@ final class SampleRules {
     /** Rule that counts its calls and throws a given exception on each one. */
     public static final class Throwing implements ValidationRule {
 
-        private final RuntimeException toThrow;
+        private final Runnable thrower;
         private int calls;
 
         /**
-         * Creates a rule that always throws.
+         * Creates a rule that always throws the given runtime exception.
          *
          * @param toThrow the exception to throw from validate
          */
         public Throwing(RuntimeException toThrow) {
-            this.toThrow = Objects.requireNonNull(toThrow, "toThrow");
+            final RuntimeException thrown = Objects.requireNonNull(toThrow, "toThrow");
+            this.thrower = () -> {
+                throw thrown;
+            };
+        }
+
+        /**
+         * Creates a rule that always throws the given error.
+         *
+         * @param toThrow the error to throw from validate
+         */
+        public Throwing(Error toThrow) {
+            final Error thrown = Objects.requireNonNull(toThrow, "toThrow");
+            this.thrower = () -> {
+                throw thrown;
+            };
         }
 
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             calls++;
-            throw toThrow;
+            thrower.run();
         }
 
         @Override

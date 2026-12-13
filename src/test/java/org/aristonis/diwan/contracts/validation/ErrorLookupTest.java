@@ -135,7 +135,7 @@ class ErrorLookupTest {
         String message = errors.field("tags.1").first().get().message();
 
         // Assert
-        assertEquals("not text", message);
+        assertEquals("The tags.1 field must be text.", message);
     }
 
     @Test

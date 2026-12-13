@@ -1,7 +1,9 @@
 // --- about start ---
 // desc: Generic assertion helpers shared by the check groups of the kit, including the coded
-// exception check and the factory null guard; a failure is an AssertionError.
-// outline: fail, isTrue, noProblems, same, expectNpe, expectCoded, built, valueFree, entries
+// exception check, the same-object throw check and the factory null guard; a failure is an
+// AssertionError.
+// outline: fail, isTrue, noProblems, same, expectNpe, expectCoded, expectSame, built,
+// valueFree, entries
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
 
@@ -174,6 +176,39 @@ final class Verify {
         }
         throw new AssertionError(
                 "expected a " + name + " with " + code.caseName() + " but nothing was thrown");
+    }
+
+    /**
+     * Runs an action that must throw exactly the given object.
+     *
+     * <p>Unlike {@link #expectCoded}, this catches every {@link Throwable}, an {@link Error}
+     * included. The thrown object is compared by identity, never by {@code equals}, so a different
+     * instance with the same type and text fails. The failure messages name the class only and
+     * never repeat the message of an unexpected throwable, because that message can quote a value.
+     *
+     * @param expected the object the action must throw; not null
+     * @param action the action expected to throw; not null
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws AssertionError if the action does not throw, or throws any object other than
+     *     {@code expected}
+     */
+    static void expectSame(Throwable expected, Runnable action) {
+        Objects.requireNonNull(expected, "expected");
+        Objects.requireNonNull(action, "action");
+        Throwable thrown = null;
+        try {
+            action.run();
+        } catch (Throwable error) {
+            thrown = error;
+        }
+        if (thrown == null) {
+            throw new AssertionError("expected the same throwable object but nothing was thrown");
+        }
+        if (thrown != expected) {
+            throw new AssertionError(
+                    "expected the same throwable object but got " + thrown.getClass().getName(),
+                    valueFree(thrown));
+        }
     }
 
     /**

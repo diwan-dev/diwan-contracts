@@ -11,7 +11,8 @@ package org.aristonis.diwan.contracts.validation;
  * user text, even a newline, so a caller escapes it before logging or showing it.
  *
  * <p>Thread safety: an implementation is immutable and safe to share between threads. The input
- * is kept by reference, so a mutable input stays mutable and is the caller's to protect. The rule object follows the thread rule of its own type.
+ * is kept by reference, so a mutable input stays mutable and is the caller's to protect. The rule
+ * object follows the thread rule of its own type.
  *
  * @implSpec
  *     <ol>
@@ -44,9 +45,10 @@ public interface ValidationError {
     Object input();
 
     /**
-     * Returns the failure text.
+     * Returns the failure text, exactly as the rule reported it.
      *
-     * <p>The text never contains {@link #input()}.
+     * <p>The text never contains {@link #input()}; an application translates it by
+     * {@code rule().ruleName()} and {@code field()}.
      *
      * @return the failure message; never null
      */

@@ -235,6 +235,6 @@ class RuleReportingTest {
         String message = validator.errors().field("b").first().get().message();
 
         // Assert
-        assertEquals("must match a", message);
+        assertEquals("The b field must match the a field.", message);
     }
 }

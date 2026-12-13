@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests the Factory contract: pass and fail, copy at make, null arguments, message texts.
+// desc: Tests the Factory contract: pass and fail, copy at make, null arguments, the single make.
 // outline: ReferenceFactoryTest
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -9,9 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,16 +33,6 @@ class ReferenceFactoryTest {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put(field, value);
         return data;
-    }
-
-    private static Map<String, String> textOf(String key, String text) {
-        Map<String, String> map = new LinkedHashMap<>();
-        map.put(key, text);
-        return map;
-    }
-
-    private static Map<String, String> noTexts() {
-        return Collections.<String, String>emptyMap();
     }
 
     @Test
@@ -135,88 +125,31 @@ class ReferenceFactoryTest {
     }
 
     @Test
-    void makeRejectsNullMessages() {
+    void factoryOffersOnlyMakeWithDataAndRules() {
         // Arrange
-        Map<String, Object> data = dataOf("name", "Ann");
-        Map<String, List<ValidationRule>> rules = rulesFor("name", new SampleRules.Never());
+        Method[] methods = Factory.class.getDeclaredMethods();
 
-        // Act and Assert
-        assertThrows(
-                NullPointerException.class, () -> factory.make(data, rules, null, noTexts()));
+        // Act
+        Method only = methods.length == 1 ? methods[0] : null;
+
+        // Assert
+        assertEquals(1, methods.length);
+        assertEquals("make", only.getName());
+        assertEquals(2, only.getParameterCount());
     }
 
     @Test
-    void makeRejectsNullAttributes() {
+    void ruleTextWithAPlaceholderComesBackUnchanged() {
         // Arrange
-        Map<String, Object> data = dataOf("name", "Ann");
-        Map<String, List<ValidationRule>> rules = rulesFor("name", new SampleRules.Never());
-
-        // Act and Assert
-        assertThrows(
-                NullPointerException.class, () -> factory.make(data, rules, noTexts(), null));
-    }
-
-    @Test
-    void messageOverrideAndAttributeNameFormTheErrorText() {
-        // Arrange
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("name", "");
         Validator validator = factory.make(
-                new LinkedHashMap<String, Object>(),
-                rulesFor("name", new SampleRules.Required()),
-                textOf("name.required", "Please enter :attribute"),
-                textOf("name", "Full name"));
+                data, rulesFor("name", new SampleRules.Failing("bad", "Please enter :attribute")));
 
         // Act
         String message = validator.errors().field("name").first().get().message();
 
         // Assert
-        assertEquals("Please enter Full name", message);
-    }
-
-    @Test
-    void unmatchedMessageKeyKeepsTheRuleText() {
-        // Arrange
-        Validator validator = factory.make(
-                new LinkedHashMap<String, Object>(),
-                rulesFor("name", new SampleRules.Required()),
-                textOf("name.max", "Not used"),
-                noTexts());
-
-        // Act
-        String message = validator.errors().field("name").first().get().message();
-
-        // Assert
-        assertEquals("required", message);
-    }
-
-    @Test
-    void attributeNameChangesNothingWhenTheTextHasNoPlaceholder() {
-        // Arrange
-        Validator validator = factory.make(
-                new LinkedHashMap<String, Object>(),
-                rulesFor("name", new SampleRules.Required()),
-                noTexts(),
-                textOf("name", "Full name"));
-
-        // Act
-        String message = validator.errors().field("name").first().get().message();
-
-        // Assert
-        assertEquals("required", message);
-    }
-
-    @Test
-    void otherPlaceholderIsLeftAsItIs() {
-        // Arrange
-        Validator validator = factory.make(
-                new LinkedHashMap<String, Object>(),
-                rulesFor("name", new SampleRules.Required()),
-                textOf("name.required", "Compare with :other"),
-                textOf("name", "Full name"));
-
-        // Act
-        String message = validator.errors().field("name").first().get().message();
-
-        // Assert
-        assertEquals("Compare with :other", message);
+        assertEquals("Please enter :attribute", message);
     }
 }

@@ -138,26 +138,4 @@ class ValidatorMessagesTest {
         // Assert
         assertTrue(hasNoKeys);
     }
-
-    @Test
-    void messageKeyIsSplitAtTheLastDotSoADottedFieldIsMatched() {
-        // Arrange
-        Map<String, Object> city = new LinkedHashMap<>();
-        city.put("city", SECRET);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("address", city);
-        Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-        rules.put("address.city", Arrays.<ValidationRule>asList(
-                new SampleRules.Failing("max", "default text")));
-        Map<String, String> messages = new LinkedHashMap<>();
-        messages.put("address.city.max", "custom text");
-        Validator validator = new ReferenceFactory().make(
-                data, rules, messages, Collections.<String, String>emptyMap());
-
-        // Act
-        String message = validator.errors().field("address.city").first().get().message();
-
-        // Assert
-        assertEquals("custom text", message);
-    }
 }

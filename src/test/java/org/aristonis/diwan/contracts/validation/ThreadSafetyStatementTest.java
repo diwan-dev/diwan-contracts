@@ -2,11 +2,16 @@
 // desc: Checks that each public validation and support type declares a Thread safety paragraph
 // in its type-level Javadoc, found by scanning the source folders, not by a fixed list.
 // outline: ThreadSafetyStatementTest, typeJavadocHasThreadSafetyParagraph,
-// scanFindsTheKnownPublicTypes, publicTypes, sourceRoot, sourceFile, typeJavadoc,
-// typeSimpleName
+// scanFindsTheKnownPublicTypes, publicTypes, typeSimpleName
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
+import static org.aristonis.diwan.contracts.validation.SourceFiles.JAVA_SUFFIX;
+import static org.aristonis.diwan.contracts.validation.SourceFiles.SOURCE_DIR;
+import static org.aristonis.diwan.contracts.validation.SourceFiles.TYPE_DECLARATION;
+import static org.aristonis.diwan.contracts.validation.SourceFiles.sourceFile;
+import static org.aristonis.diwan.contracts.validation.SourceFiles.sourceRoot;
+import static org.aristonis.diwan.contracts.validation.SourceFiles.typeJavadoc;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -16,7 +21,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -26,16 +30,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class ThreadSafetyStatementTest {
 
-    private static final String SOURCE_DIR = "src/main/java/org/aristonis/diwan/contracts/";
-    private static final String ROOT_PROPERTY = "diwan.sourceRoot";
     private static final List<String> SCANNED_PACKAGES = List.of("validation", "support");
-    private static final String JAVA_SUFFIX = ".java";
-    private static final String JAVADOC_START = "/**";
-    private static final String JAVADOC_END = "*/";
     private static final Pattern THREAD_SAFETY_LINE =
             Pattern.compile("^\\s*\\*\\s*(<p>\\s*)?Thread safety:", Pattern.MULTILINE);
-    private static final Pattern TYPE_DECLARATION = Pattern.compile(
-            "^public (?:[a-z]+ )*(?:class|interface|enum|@interface) ", Pattern.MULTILINE);
 
     @ParameterizedTest
     @MethodSource("publicTypes")
@@ -91,55 +88,6 @@ class ThreadSafetyStatementTest {
             }
         }
         return names.stream();
-    }
-
-    private static Path sourceRoot() {
-        String property = System.getProperty(ROOT_PROPERTY);
-        if (property != null && !property.isEmpty()) {
-            return Path.of(property);
-        }
-        Path current = Path.of("").toAbsolutePath();
-        while (current != null) {
-            if (Files.isDirectory(current.resolve(SOURCE_DIR))) {
-                return current;
-            }
-            current = current.getParent();
-        }
-        throw new IllegalStateException(
-                "no folder holding " + SOURCE_DIR + " above the working folder");
-    }
-
-    private static Path sourceFile(String relativeName) {
-        Path root = sourceRoot();
-        Path source = root.resolve(SOURCE_DIR + relativeName + JAVA_SUFFIX);
-        assertTrue(
-                Files.isRegularFile(source),
-                "missing source file " + source + " (looked in root " + root + ")");
-        return source;
-    }
-
-    /**
-     * Returns the Javadoc block directly above the top-level public declaration.
-     *
-     * @param text the full source text of the file, never null
-     * @return the Javadoc block text, or an empty string when none precedes the declaration,
-     *     never null
-     */
-    private static String typeJavadoc(String text) {
-        Matcher declaration = TYPE_DECLARATION.matcher(text);
-        if (!declaration.find()) {
-            return "";
-        }
-        String beforeType = text.substring(0, declaration.start());
-        int blockEnd = beforeType.lastIndexOf(JAVADOC_END);
-        if (blockEnd < 0) {
-            return "";
-        }
-        int blockStart = beforeType.lastIndexOf(JAVADOC_START, blockEnd);
-        if (blockStart < 0) {
-            return "";
-        }
-        return beforeType.substring(blockStart, blockEnd + JAVADOC_END.length());
     }
 
     private static String typeSimpleName(String relativeName) {

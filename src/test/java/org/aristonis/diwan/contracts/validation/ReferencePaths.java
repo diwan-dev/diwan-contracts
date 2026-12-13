@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Test helpers for dotted data paths, wildcard expansion and deep copies of input maps.
-// outline: deepCopy, deepCopyMap, unmodifiableDeep, present, lookup, expand, put
+// desc: Test helpers for dotted data paths, list indexes, kept-list writes and map copies.
+// outline: deepCopy, deepCopyMap, unmodifiableDeep, present, lookup, expand, indexOf, put, settle
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -10,6 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
+import java.util.function.ToIntFunction;
 
 /**
  * Path and copy helpers for the validation contract tests.
@@ -105,6 +107,18 @@ final class ReferencePaths {
      * @return true when the path exists
      */
     static boolean present(Map<String, Object> data, String path) {
+        return present(data, path, ReferencePaths::indexOf);
+    }
+
+    /**
+     * Tells whether a path leads to an existing entry, reading list indexes with the given reader.
+     *
+     * @param data the input data
+     * @param path the dotted path
+     * @param index the reader that turns a list segment into an index, negative when it is not one
+     * @return true when the path exists
+     */
+    static boolean present(Map<String, Object> data, String path, ToIntFunction<String> index) {
         Object current = data;
         for (String segment : path.split(SEPARATOR_REGEX)) {
             if (current instanceof Map<?, ?>) {
@@ -115,11 +129,11 @@ final class ReferencePaths {
                 current = map.get(segment);
             } else if (current instanceof List<?>) {
                 List<?> list = (List<?>) current;
-                int index = indexOf(segment);
-                if (index < 0 || index >= list.size()) {
+                int position = index.applyAsInt(segment);
+                if (position < 0 || position >= list.size()) {
                     return false;
                 }
-                current = list.get(index);
+                current = list.get(position);
             } else {
                 return false;
             }
@@ -135,7 +149,19 @@ final class ReferencePaths {
      * @return the value, null when the path is missing
      */
     static Object lookup(Map<String, Object> data, String path) {
-        if (!present(data, path)) {
+        return lookup(data, path, ReferencePaths::indexOf);
+    }
+
+    /**
+     * Reads the value at a path, reading list indexes with the given reader.
+     *
+     * @param data the input data
+     * @param path the dotted path
+     * @param index the reader that turns a list segment into an index, negative when it is not one
+     * @return the value, null when the path is missing
+     */
+    static Object lookup(Map<String, Object> data, String path, ToIntFunction<String> index) {
+        if (!present(data, path, index)) {
             return null;
         }
         Object current = data;
@@ -143,7 +169,7 @@ final class ReferencePaths {
             if (current instanceof Map<?, ?>) {
                 current = ((Map<?, ?>) current).get(segment);
             } else {
-                current = ((List<?>) current).get(indexOf(segment));
+                current = ((List<?>) current).get(index.applyAsInt(segment));
             }
         }
         return current;
@@ -155,9 +181,24 @@ final class ReferencePaths {
      * @param data the input data
      * @param ruleKey the rule key, may hold {@code *} segments
      * @return the concrete paths, empty when a wildcard has no item, the key itself when it has
-     *     no wildcard
+     *     no wildcard; a path whose segments after a wildcard are missing is still returned
      */
     static List<String> expand(Map<String, Object> data, String ruleKey) {
+        return expand(data, ruleKey, ReferencePaths::indexOf);
+    }
+
+    /**
+     * Expands each {@code *} segment of a rule key over the existing items, reading list indexes
+     * with the given reader.
+     *
+     * @param data the input data
+     * @param ruleKey the rule key, may hold {@code *} segments
+     * @param index the reader that turns a list segment into an index, negative when it is not one
+     * @return the concrete paths, empty when a wildcard has no item, the key itself when it has
+     *     no wildcard; a path whose segments after a wildcard are missing is still returned
+     */
+    static List<String> expand(Map<String, Object> data, String ruleKey,
+            ToIntFunction<String> index) {
         List<String> segments = new ArrayList<>();
         Collections.addAll(segments, ruleKey.split(SEPARATOR_REGEX));
         List<String> result = new ArrayList<>();
@@ -165,51 +206,50 @@ final class ReferencePaths {
             result.add(ruleKey);
             return result;
         }
-        expandFrom(data, segments, 0, "", data, result);
+        expandFrom(segments, 0, "", data, result, index);
         return result;
     }
 
-    private static void expandFrom(Map<String, Object> root, List<String> segments, int position,
-            String prefix, Object current, List<String> result) {
+    private static void expandFrom(List<String> segments, int position, String prefix,
+            Object current, List<String> result, ToIntFunction<String> index) {
         if (position == segments.size()) {
             result.add(prefix);
             return;
         }
         String segment = segments.get(position);
         if (!WILDCARD.equals(segment)) {
-            Object next = child(current, segment);
-            if (next == MISSING) {
-                return;
-            }
-            expandFrom(root, segments, position + 1, join(prefix, segment), next, result);
+            // A missing child still names a path: under items.*.x a scalar item gives a missing
+            // items.0.x, which only implicit rules see; a later * over it expands to nothing.
+            Object next = child(current, segment, index);
+            expandFrom(segments, position + 1, join(prefix, segment), next, result, index);
             return;
         }
         if (current instanceof Map<?, ?>) {
             for (Map.Entry<?, ?> entry : ((Map<?, ?>) current).entrySet()) {
                 String key = String.valueOf(entry.getKey());
-                expandFrom(root, segments, position + 1, join(prefix, key), entry.getValue(),
-                        result);
+                expandFrom(segments, position + 1, join(prefix, key), entry.getValue(), result,
+                        index);
             }
         } else if (current instanceof List<?>) {
             List<?> list = (List<?>) current;
-            for (int index = 0; index < list.size(); index++) {
-                expandFrom(root, segments, position + 1, join(prefix, String.valueOf(index)),
-                        list.get(index), result);
+            for (int item = 0; item < list.size(); item++) {
+                expandFrom(segments, position + 1, join(prefix, String.valueOf(item)),
+                        list.get(item), result, index);
             }
         }
     }
 
     private static final Object MISSING = new Object();
 
-    private static Object child(Object current, String segment) {
+    private static Object child(Object current, String segment, ToIntFunction<String> index) {
         if (current instanceof Map<?, ?>) {
             Map<?, ?> map = (Map<?, ?>) current;
             return map.containsKey(segment) ? map.get(segment) : MISSING;
         }
         if (current instanceof List<?>) {
             List<?> list = (List<?>) current;
-            int index = indexOf(segment);
-            return index >= 0 && index < list.size() ? list.get(index) : MISSING;
+            int position = index.applyAsInt(segment);
+            return position >= 0 && position < list.size() ? list.get(position) : MISSING;
         }
         return MISSING;
     }
@@ -218,7 +258,23 @@ final class ReferencePaths {
         return prefix.isEmpty() ? segment : prefix + SEPARATOR + segment;
     }
 
-    private static int indexOf(String segment) {
+    /**
+     * Reads a list index from a path segment: {@code 0} or digits without a leading zero.
+     *
+     * @param segment the path segment
+     * @return the index, -1 when the segment is not plain digits or does not fit an int
+     */
+    static int indexOf(String segment) {
+        int length = segment.length();
+        if (length == 0 || (length > 1 && segment.charAt(0) == '0')) {
+            return -1;
+        }
+        for (int i = 0; i < length; i++) {
+            char c = segment.charAt(i);
+            if (c < '0' || c > '9') {
+                return -1;
+            }
+        }
         try {
             return Integer.parseInt(segment);
         } catch (NumberFormatException e) {
@@ -227,24 +283,96 @@ final class ReferencePaths {
     }
 
     /**
-     * Writes a value at a dotted path, creating nested maps for the missing parents.
+     * Writes a value at a dotted path in the target, creating the missing parents. A parent that
+     * is a list in the source becomes a private holder keyed by the original index, so items kept
+     * from it stay in input order whatever the order of the writes; {@link #settle} turns each
+     * holder into a list.
      *
-     * @param target the map to write into
+     * @param source the input data the path was read from
+     * @param target the tree to write into
      * @param path the dotted path
      * @param value the value to store
+     * @throws IllegalArgumentException when a segment under a source list is not a list index
+     */
+    static void put(Map<String, Object> source, Map<String, Object> target, String path,
+            Object value) {
+        String[] segments = path.split(SEPARATOR_REGEX);
+        Object current = target;
+        String prefix = "";
+        for (int i = 0; i < segments.length; i++) {
+            prefix = join(prefix, segments[i]);
+            if (i == segments.length - 1) {
+                store(current, segments[i], value);
+                return;
+            }
+            Object next = fetch(current, segments[i]);
+            if (!(next instanceof Map<?, ?>) && !(next instanceof KeptList)) {
+                next = lookup(source, prefix) instanceof List<?>
+                        ? new KeptList() : new LinkedHashMap<String, Object>();
+                store(current, segments[i], next);
+            }
+            current = next;
+        }
+    }
+
+    /**
+     * Rebuilds a tree written with {@code put}, turning every kept list into a list of its
+     * values in input order, so the kept items are numbered again from 0.
+     *
+     * @param tree the tree written with {@code put}
+     * @return the rebuilt tree
      */
     @SuppressWarnings("unchecked")
-    static void put(Map<String, Object> target, String path, Object value) {
-        String[] segments = path.split(SEPARATOR_REGEX);
-        Map<String, Object> current = target;
-        for (int i = 0; i < segments.length - 1; i++) {
-            Object next = current.get(segments[i]);
-            if (!(next instanceof Map<?, ?>)) {
-                next = new LinkedHashMap<String, Object>();
-                current.put(segments[i], next);
+    static Map<String, Object> settle(Map<String, Object> tree) {
+        Objects.requireNonNull(tree, "tree");
+        return (Map<String, Object>) settleNode(tree);
+    }
+
+    private static Object settleNode(Object node) {
+        if (node instanceof KeptList) {
+            List<Object> list = new ArrayList<>();
+            for (Object item : ((KeptList) node).items.values()) {
+                list.add(settleNode(item));
             }
-            current = (Map<String, Object>) next;
+            return list;
         }
-        current.put(segments[segments.length - 1], value);
+        if (node instanceof Map<?, ?>) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) node).entrySet()) {
+                copy.put(String.valueOf(entry.getKey()), settleNode(entry.getValue()));
+            }
+            return copy;
+        }
+        return node;
+    }
+
+    private static Object fetch(Object container, String segment) {
+        if (container instanceof KeptList) {
+            return ((KeptList) container).items.get(keptIndex(segment));
+        }
+        return ((Map<?, ?>) container).get(segment);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void store(Object container, String segment, Object value) {
+        if (container instanceof KeptList) {
+            ((KeptList) container).items.put(keptIndex(segment), value);
+            return;
+        }
+        ((Map<String, Object>) container).put(segment, value);
+    }
+
+    private static int keptIndex(String segment) {
+        int position = indexOf(segment);
+        if (position < 0) {
+            throw new IllegalArgumentException("not a list index: " + segment);
+        }
+        return position;
+    }
+
+    /** Items kept from a source list, keyed by their original index. */
+    private static final class KeptList {
+
+        private final Map<Integer, Object> items = new TreeMap<>();
     }
 }

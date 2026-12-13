@@ -7,6 +7,7 @@ package org.aristonis.diwan.contracts.validation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -316,6 +317,45 @@ class ValidatorResultTest {
 
         // Assert
         assertEquals(data("address", address), result);
+    }
+
+    @Test
+    void validatedKeepsAListAsAList() {
+        // Arrange
+        Validator validator = validatorFor(
+                data("tags", Arrays.asList("a", "b", "c")), "tags.1");
+
+        // Act
+        Map<String, Object> result = validator.validated();
+
+        // Assert
+        assertEquals(data("tags", Arrays.asList("b")), result);
+    }
+
+    @Test
+    void validatedListInInputOrderWhateverTheRuleOrder() {
+        // Arrange
+        Validator validator = validatorFor(
+                data("tags", Arrays.asList("a", "b", "c")), "tags.2", "tags.0");
+
+        // Act
+        Map<String, Object> result = validator.validated();
+
+        // Assert
+        assertEquals(data("tags", Arrays.asList("a", "c")), result);
+    }
+
+    @Test
+    void validatedMapStaysAMap() {
+        // Arrange
+        Validator validator = validatorFor(data("address", data("city", "Aden")), "address");
+
+        // Act
+        Map<String, Object> result = validator.validated();
+
+        // Assert
+        assertTrue(result.get("address") instanceof Map);
+        assertEquals(data("address", data("city", "Aden")), result);
     }
 
     /** Lists each error as field, message, input and rule, in field and record order. */

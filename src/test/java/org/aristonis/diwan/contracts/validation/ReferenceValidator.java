@@ -1,7 +1,6 @@
 // --- about start ---
-// desc: Test-only Validator that runs its rules once, in steps, and stores the result.
-// outline: ReferenceValidator, run, runRule, runAtPath, callAware, runAfterRules, recordFailure,
-// finalText
+// desc: Test-only Validator that runs its rules once, in overridable steps, and stores the result.
+// outline: ReferenceValidator, run, runRule, runAtPath, callFieldRule, callAfterRule, sneaky
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -21,33 +20,27 @@ import org.aristonis.diwan.contracts.support.MessageBagException;
 /**
  * A reference {@link Validator} used only by tests: the first result call runs every rule once.
  *
+ * <p>The class is not final so that a test can build a validator with one defect: each step of
+ * a run is a package-private method, and a subclass overrides the one it breaks. The default of
+ * every step is the correct behaviour.
+ *
  * <p>Thread safety: not thread safe; a test owns one instance.
  */
-final class ReferenceValidator implements Validator {
-
-    private static final String ATTRIBUTE_PLACEHOLDER = ":attribute";
+class ReferenceValidator implements Validator {
 
     private final Map<String, Object> data;
     private final List<Map.Entry<String, List<ValidationRule>>> runList = new ArrayList<>();
     private final List<Map.Entry<String, List<ValidationRule>>> pending = new ArrayList<>();
     private final List<ValidationRule> afterRules = new ArrayList<>();
-    private final Map<String, String> messages;
-    private final Map<String, String> attributes;
     private final List<ValidationError> recorded = new ArrayList<>();
     private final Map<String, List<ValidationRule>> failed = new LinkedHashMap<>();
     private final InMemoryMessageBag bag = new InMemoryMessageBag();
     private boolean ran;
     private boolean running;
-    private RuntimeException failure;
+    private Throwable failure;
 
-    ReferenceValidator(
-            Map<String, Object> data,
-            Map<String, List<ValidationRule>> rules,
-            Map<String, String> messages,
-            Map<String, String> attributes) {
+    ReferenceValidator(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
         this.data = ReferencePaths.unmodifiableDeep(data);
-        this.messages = messages;
-        this.attributes = attributes;
         runList.addAll(rules.entrySet());
     }
 
@@ -72,18 +65,17 @@ final class ReferenceValidator implements Validator {
         Map<String, Object> result = new LinkedHashMap<>();
         for (String path : paths) {
             if (!hasRuledDescendant(paths, path)) {
-                ReferencePaths.put(
-                        result, path, ReferencePaths.deepCopy(ReferencePaths.lookup(data, path)));
+                ReferencePaths.put(data, result, path, ReferencePaths.deepCopy(lookup(path)));
             }
         }
-        return ReferencePaths.unmodifiableDeep(result);
+        return ReferencePaths.unmodifiableDeep(ReferencePaths.settle(result));
     }
 
     private List<String> presentRuledPaths() {
         List<String> paths = new ArrayList<>();
         for (Map.Entry<String, List<ValidationRule>> entry : runList) {
-            for (String path : ReferencePaths.expand(data, entry.getKey())) {
-                if (ReferencePaths.present(data, path) && !paths.contains(path)) {
+            for (String path : expand(entry.getKey())) {
+                if (present(path) && !paths.contains(path)) {
                     paths.add(path);
                 }
             }
@@ -164,13 +156,13 @@ final class ReferenceValidator implements Validator {
         return bag;
     }
 
-    private void run() {
+    void run() {
         if (running) {
             throw ValidationException.runInProgress();
         }
         if (ran) {
             if (failure != null) {
-                throw failure;
+                throw sneaky(failure);
             }
             return;
         }
@@ -184,40 +176,68 @@ final class ReferenceValidator implements Validator {
                 }
             }
             runAfterRules();
-        } catch (RuntimeException thrown) {
+        } catch (VirtualMachineError fatal) {
+            throw fatal;
+        } catch (Throwable thrown) {
             failure = thrown;
-            throw thrown;
+            throw sneaky(thrown);
         } finally {
             running = false;
         }
     }
 
-    private void addSometimesRules() {
+    /** Rethrows any Throwable without a throws clause, so a stored failure replays as it was. */
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> RuntimeException sneaky(Throwable thrown) throws T {
+        throw (T) thrown;
+    }
+
+    void addSometimesRules() {
         runList.addAll(pending);
         pending.clear();
     }
 
-    private void runAfterRules() {
+    void runAfterRules() {
         for (ValidationRule rule : afterRules) {
-            callAware(rule);
-            rule.validate("", data, new Sink("", rule));
+            callAfterRule(rule, data, new Sink("", rule));
         }
     }
 
-    private void runRule(String ruleKey, ValidationRule rule) {
-        for (String path : ReferencePaths.expand(data, ruleKey)) {
+    void runRule(String ruleKey, ValidationRule rule) {
+        for (String path : expand(ruleKey)) {
             runAtPath(path, rule);
         }
     }
 
-    private void runAtPath(String path, ValidationRule rule) {
-        boolean isPresent = ReferencePaths.present(data, path);
+    void runAtPath(String path, ValidationRule rule) {
+        boolean isPresent = present(path);
         if (!isPresent && !rule.implicit()) {
             return;
         }
+        Object value = isPresent ? lookup(path) : null;
+        callFieldRule(rule, path, value, new Sink(path, rule));
+    }
+
+    List<String> expand(String ruleKey) {
+        return ReferencePaths.expand(data, ruleKey);
+    }
+
+    boolean present(String path) {
+        return ReferencePaths.present(data, path);
+    }
+
+    Object lookup(String path) {
+        return ReferencePaths.lookup(data, path);
+    }
+
+    void callFieldRule(ValidationRule rule, String path, Object value, Failures failures) {
         callAware(rule);
-        Object value = isPresent ? ReferencePaths.lookup(data, path) : null;
-        rule.validate(path, value, new Sink(path, rule));
+        rule.validate(path, value, failures);
+    }
+
+    void callAfterRule(ValidationRule rule, Object value, Failures failures) {
+        callAware(rule);
+        rule.validate("", value, failures);
     }
 
     private void callAware(ValidationRule rule) {
@@ -229,25 +249,18 @@ final class ReferenceValidator implements Validator {
         }
     }
 
-    private void recordFailure(String field, String text, ValidationRule rule) {
+    void recordFailure(String field, String text, ValidationRule rule) {
         Objects.requireNonNull(field, "attribute");
         Objects.requireNonNull(text, "message");
         if (text.isEmpty()) {
             throw MessageBagException.emptyMessage(field);
         }
-        String shown = finalText(field, rule, text);
-        recorded.add(new ReferenceError(field, ReferencePaths.lookup(data, field), shown, rule));
-        bag.add(field, shown);
+        recorded.add(new ReferenceError(field, lookup(field), text, rule));
+        bag.add(field, text);
         List<ValidationRule> rules = failed.computeIfAbsent(field, key -> new ArrayList<>());
         if (!containsSame(rules, rule)) {
             rules.add(rule);
         }
-    }
-
-    private String finalText(String field, ValidationRule rule, String text) {
-        String chosen = messages.getOrDefault(field + "." + rule.ruleName(), text);
-        String display = attributes.get(field);
-        return display == null ? chosen : chosen.replace(ATTRIBUTE_PLACEHOLDER, display);
     }
 
     private static boolean containsSame(List<ValidationRule> rules, ValidationRule rule) {

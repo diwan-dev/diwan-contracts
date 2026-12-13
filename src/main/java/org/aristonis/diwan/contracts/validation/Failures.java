@@ -20,8 +20,7 @@ package org.aristonis.diwan.contracts.validation;
  *       <li>An implementation records each failure at once, in call order.
  *       <li>{@link #fail(String)} records the message under the attribute the rule was called for;
  *           {@link #fail(String, String)} records it under the given path.
- *       <li>The text is used as given, except that the validator replaces {@code :attribute} from
- *           the attributes map; no other placeholder is replaced.
+ *       <li>The text is used exactly as given: the validator replaces nothing in it.
  *       <li>A null argument throws {@link NullPointerException}. An empty message throws a
  *           {@code MessageBagException} with code {@code MESSAGE_EMPTY}, the same rule as
  *           {@code MessageBag.add}, so the validator can mirror the errors in its message bag.
@@ -34,7 +33,8 @@ public interface Failures {
     /**
      * Records a failure under the attribute the rule was called for.
      *
-     * <p>The message never contains the validated value or any part of it.
+     * <p>The message is a finished sentence that may name the field and never contains the
+     * validated value or any part of it.
      *
      * @param message the failure text, used as given; never null and never empty
      * @throws NullPointerException if {@code message} is null

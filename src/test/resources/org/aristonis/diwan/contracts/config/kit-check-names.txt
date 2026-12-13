@@ -1,4 +1,4 @@
-# Every stable check name of the source kit, the repository kit, the pin kit and the bag kit, without the
+# Every stable check name of the source kit, the repository kit, the pin kit, the bag kit, the verifier kit and the validator kit, without the
 # source.grammar. group. A shipped name never changes or goes away.
 # Add new names at the end.
 source.read.missingIsEmpty
@@ -172,3 +172,59 @@ verifier.empty.zeroIsAValue
 verifier.unavailable.unreachableThrows
 verifier.unavailable.errorAnswerThrows
 verifier.unavailable.neverPasses
+validator.run.onceOverEveryResultCall
+validator.run.getMessageBagRuns
+validator.run.makeRunsNothing
+validator.run.sameResultOnLaterCalls
+validator.throwing.firstCallRethrows
+validator.throwing.laterCallsRethrowSame
+validator.throwing.afterRuleFirstCallRethrows
+validator.throwing.ruleNotRunAgain
+validator.throwing.endsTheRun
+validator.throwing.errorRethrownSame
+validator.progress.resultCallInFieldRuleRefused
+validator.progress.resultCallInAfterRuleRefused
+validator.progress.validatorUsableAfterRefusal
+validator.sometimes.trueAddsFalseSkips
+validator.sometimes.addsAtEndInCallOrder
+validator.sometimes.conditionAtCallOnReadOnlyView
+validator.sometimes.copiesListsAtCall
+validator.sometimes.throwingConditionPropagates
+validator.sometimes.afterRunThrowsAlreadyRun
+validator.after.runsOnceAfterFieldRulesInOrder
+validator.after.attributeEmptyAndInputView
+validator.after.errorsCarryRuleNameAndAttribute
+validator.report.passingRuleLeavesNoError
+validator.report.failUnderRuleAttribute
+validator.report.failUnderGivenAttribute
+validator.errors.lookupByRuleName
+validator.errors.unknownFieldIsEmpty
+validator.errors.countCountsErrorsNotFields
+validator.errors.missingInputIsNull
+validator.input.missingOnlyImplicit
+validator.input.presentNullReachesEveryRule
+validator.input.presentFalsyValuesReachRules
+validator.make.copiesDataAndRules
+validator.wildcard.concretePathPerItem
+validator.wildcard.emptyListRunsNothing
+validator.wildcard.mapValuesAndListOrder
+validator.wildcard.nonContainerItemIsMissing
+validator.wildcard.twoStarsCrossProduct
+validator.path.indexPlainDigitsOnly
+validator.messages.ruleTextUnchanged
+validator.messages.bagMirrorsErrors
+validator.messages.bagDedupsIdenticalTexts
+validator.validated.onlyOwnRuleKeys
+validator.validated.nestingNullAndMissing
+validator.validated.parentAndChildInEitherOrder
+validator.validated.parentBringsNoUncheckedChildren
+validator.validated.throwsFailedWithErrors
+validator.validated.listStaysList
+validator.order.errorsFailedBagInRecordedOrder
+validator.order.failedIdentityAndTwoFields
+validator.order.failedUsesIdentityNotEquals
+validator.readOnly.validatedAndFailed
+validator.readOnly.errorsAndFieldResults
+validator.readOnly.exceptionErrors
+validator.leak.errorTexts
+validator.leak.fullTraceAndFieldPath

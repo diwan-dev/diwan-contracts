@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory, add an after rule, read its ValidationErrors, implement or test an UncompromisedVerifier, or use a MessageBag. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, MessageBag or MessageProvider.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider.
 ---
 
 # Use Diwan Contracts
@@ -449,7 +449,8 @@ BREAKING entry in the change log. The kit stops silent drift, not a planned chan
 `ValidationRule` (package `org.aristonis.diwan.contracts.validation`) checks one value. Write
 `ruleName()` and `validate(attribute, value, fail)`. Call `fail.fail(message)` to report a failure for
 the rule's own attribute, or `fail.fail(attribute, message)` for another one. A message is used as
-given (only `:attribute` is replaced, by the field's display name) and must never contain the value.
+given: a finished sentence that may name the field and must never contain the value. The validator
+never changes rule text; an application translates by `ruleName()` and field.
 `ruleName()` returns the same text on every call and matches `[a-z][a-z0-9_]*`: a lowercase letter
 first, then lowercase letters, digits and underscores, no dot and no colon.
 
@@ -458,6 +459,12 @@ value that is present and `null` is passed as `null`. A value of the wrong type 
 rule, not an exception. A rule must not throw for bad input. If a rule does throw, the run ends: the
 first result call throws that exception and every later result call throws the same one without
 running anything, so retry with a new validator.
+
+Handle a throwing rule: any `Throwable` from a rule (an exception or an `Error`) ends the run and is
+rethrown as it is, never counted as a pass. A `VirtualMachineError` (`StackOverflowError`,
+`OutOfMemoryError`) passes through unstored: do not use the validator after one. Every rule runs by
+default; to stop after a first failure, use a rule that wraps other rules. To handle a throw for one rule, wrap that rule in
+another rule that catches it and then reports a failure.
 
 Java (API 28 safe: no pattern `instanceof`):
 
@@ -480,7 +487,7 @@ public final class MinLength implements ValidationRule {
     @Override
     public void validate(String attribute, Object value, Failures fail) {
         if (!(value instanceof String) || ((String) value).length() < length) {
-            fail.fail("The :attribute is too short.");
+            fail.fail("The name is too short.");
         }
     }
 }
@@ -498,13 +505,13 @@ class MinLength(private val length: Int) : ValidationRule {
 
     override fun validate(attribute: String, value: Any?, fail: Failures) {
         if (value !is String || value.length < length) {
-            fail.fail("The :attribute is too short.")
+            fail.fail("The name is too short.")
         }
     }
 }
 ```
 
-`:attribute` in a message is replaced with the field's display name. No other placeholder exists.
+The validator does not replace any placeholder: it keeps the text exactly as the rule gave it.
 
 A rule can also implement `DataAwareRule` (`setData(Map<String, Object>)`) to read the whole input,
 or `ValidatorAwareRule` (`setValidator(Validator)`) to reach the validator. The validator builds one
@@ -521,7 +528,9 @@ after all field rules, with attribute `""` and the read-only input map as its va
 
 `Factory.make(data, rules)` builds a `Validator`. A rule key may hold `*` as a whole path segment
 (`tags.*`): the rule runs for each existing list item or map value and gets the concrete path, such
-as `tags.1`. Nothing runs when there are no items.
+as `tags.1`. Nothing runs when there are no items. A list index in a path is `0|[1-9][0-9]*`: no
+sign and no leading zero. Any other segment, such as `01`, names no list item. This applies only to a
+list segment; a map key is matched by `equals`, so a map key `01` is found.
 
 The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or `getMessageBag()`
 runs every rule once. Later calls return the same result. Calling `sometimes(...)` or `after(...)`
@@ -544,10 +553,7 @@ import org.aristonis.diwan.contracts.validation.Validator;
 Validator validator = factory.make(
         Collections.<String, Object>singletonMap("name", "Al"),
         Collections.singletonMap(
-                "name", Collections.<ValidationRule>singletonList(new MinLength(3))),
-        Collections.singletonMap(
-                "name.min_length", "Use at least 3 characters for :attribute."),
-        Collections.singletonMap("name", "full name"));
+                "name", Collections.<ValidationRule>singletonList(new MinLength(3))));
 
 if (validator.fails()) {
     ValidationErrors errors = validator.errors();
@@ -571,8 +577,6 @@ import org.aristonis.diwan.contracts.validation.ValidationException
 val validator = factory.make(
     mapOf("name" to "Al"),
     mapOf("name" to listOf(MinLength(3))),
-    mapOf("name.min_length" to "Use at least 3 characters for :attribute."),
-    mapOf("name" to "full name"),
 )
 
 if (validator.fails()) {
@@ -591,20 +595,21 @@ try {
 - `errors()` groups by field in insertion order. `FieldErrors.rule(name)` looks up by `ruleName()`.
 - A `ValidationError` has `field()`, `input()` (the raw value, `null` when missing), `message()` and
   `rule()` (the rule object). `failed()` returns `Map<String, List<ValidationRule>>`.
-- A key `<field>.<ruleName>` in `messages` (split at the last dot) replaces that rule's text for that
-  field. `attributes` maps a field to a display name.
-- `validated()` (and `validate()`) return the present input keys that have a rule of their own, plus
-  the parent maps that hold them. A parent key ruled alone comes back whole, because its value is
+- `message()` is the text as the rule gave it. To show another text or language, look it up by
+  `rule().ruleName()` and the field.
+- `validated()` (and `validate()`) keep the input shape: they return the present input keys that have
+  a rule of their own, plus the parents that hold them, and a list stays a `List`. A parent key ruled alone comes back whole, because its value is
   what its rule checked. When a parent and keys under it both have rules, only the ruled keys under
-  it come back.
+  it come back. A present key whose value is null is kept with the value null. The keys come in rule order.
 - `ValidationException` has the codes `VALIDATION_FAILED` (kind `DATA`), `VALIDATION_ALREADY_RUN`
   (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`) and `VALIDATION_VERIFIER_UNAVAILABLE`
   (kind `TRANSIENT`). `ValidatesWhenResolved.validateResolved()` returns on a pass and throws
   `VALIDATION_FAILED` on a failure. Its `errors()` is a frozen
   copy and is empty after deserialization. Its message is constant.
 - If a `sometimes()` condition throws, the exception leaves `sometimes(...)` and the validator stays
-  usable. If a rule (a field rule or an after rule) throws, the first result call throws it, and
-  every later result call throws the same exception again without running anything.
+  usable. If a rule (a field rule or an after rule) throws any `Throwable`, the first result call
+  rethrows it as it is, and every later result call throws the same object again without running
+  anything. A `VirtualMachineError` passes through unstored; do not use the validator after one.
 - `UncompromisedVerifier.verify(value, threshold)` returns `true` when the value was seen at most
   `threshold` times. An empty value returns `false` without asking. An unreachable answer becomes
   `ValidationException.verifierUnavailable()`. A negative threshold throws
@@ -618,6 +623,9 @@ try {
   serialize `errors()`. Field paths are not sanitized, so encode them before logging. The `toString`
   of every error and result type prints counts only.
 - `ValidationException.errors()` is transient: never deserialize untrusted data into it.
+
+To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()` from the testing
+artifact. It runs 56 checks, named `validator.<group>.<name>`.
 
 ## Message bag
 

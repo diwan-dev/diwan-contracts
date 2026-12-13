@@ -22,11 +22,13 @@ import org.aristonis.diwan.contracts.support.MessageProvider;
  *
  * <ol>
  *   <li>Run once. The first call of {@link #fails()}, {@link #errors()}, {@link #failed()},
- *       {@link #validated()}, {@link #validate()} or {@link #getMessageBag()} runs every rule;
- *       later calls return the same result without running a rule or the {@code after} rule
- *       again.
+ *       {@link #validated()}, {@link #validate()} or {@link #getMessageBag()} runs the rules. Every
+ *       rule of a field runs by default, so a rule that fails does not skip the rules after it; a
+ *       rule that stops early is a rule that wraps others. Later calls return the same result
+ *       without running a rule or the {@code after} rule again.
  *   <li>{@code sometimes} and {@code after} called before the run are stored, in call order.
- *       Called after the run they throw {@link ValidationException#alreadyRun()}, code
+ *       Called once the run has started, during it, after it or after a run that ended in a
+ *       throw, they throw {@link ValidationException#alreadyRun()}, code
  *       {@code VALIDATION_ALREADY_RUN}, kind {@code USAGE}. The {@code sometimes} condition is
  *       called when {@code sometimes} is called, with an unmodifiable view of the data; when it
  *       returns true the rules for the attribute or attributes are added at the end of the run
@@ -39,9 +41,15 @@ import org.aristonis.diwan.contracts.support.MessageProvider;
  *       and reports through {@link Failures#fail(String, String)} with the attribute it names;
  *       {@link Failures#fail(String)} records under {@code ""}. The errors it records carry its
  *       {@link ValidationRule#ruleName()}. It may also implement {@link DataAwareRule}.
- *   <li>A rule that throws. An exception thrown by a field rule or an {@code after} rule ends the
- *       run: the first result call throws that exception, and every later result call throws the
- *       same exception without running anything. To retry, build a new validator.
+ *   <li>A rule that throws. An exception or an {@link Error} thrown by a field rule or an
+ *       {@code after} rule ends the run: the first result call throws that same object, and every
+ *       later result call throws the same object without running anything. A
+ *       {@link VirtualMachineError} ({@link StackOverflowError}, {@link OutOfMemoryError},
+ *       {@link InternalError}) is the exception to this: it passes through the run unstored, and
+ *       the validator must not be used after one. The
+ *       validator never counts a throw as a pass; to handle a throw for one rule, wrap that rule
+ *       in another rule that catches it and then reports a failure or tries again. To retry the
+ *       whole run, build a new validator.
  *   <li>Run in progress. A result call made while the run is in progress, for example from
  *       inside a rule, throws {@code ValidationException.runInProgress()}, code
  *       {@code VALIDATION_RUN_IN_PROGRESS}, kind {@code USAGE}.
@@ -50,9 +58,13 @@ import org.aristonis.diwan.contracts.support.MessageProvider;
  *       with code {@code VALIDATION_FAILED}. {@code validate()} reads as "check and get data",
  *       {@code validated()} as "I already know it passed". The returned map is an unmodifiable
  *       nested copy in rule order. It holds only the input keys that are present and have a rule
- *       of their own, plus the parent maps needed to hold them; a rule on a parent key does not
- *       bring its unchecked children. A dotted rule key keeps its nesting, so
- *       {@code address.city} gives {@code address -> {city}}.
+ *       of their own, plus the parent maps or lists needed to hold them. A parent key with a rule
+ *       and no rule under it comes back with its whole value; when a parent and keys under it
+ *       both have rules, only the ruled keys under it come back. A present key whose value is
+ *       null is kept with the value null. It keeps the input shape: a map stays a map, and
+ *       the items kept from a list stay a {@link List}, in input order and renumbered from 0, so a
+ *       rule on {@code tags.1} alone gives {@code tags -> [item]}. A dotted rule key keeps its
+ *       nesting, so {@code address.city} gives {@code address -> {city}}.
  *   <li>{@link #failed()} returns an unmodifiable map from attribute to an unmodifiable list of
  *       the rule objects that failed, with attributes in order of first failure. Each rule is the
  *       same object that was given, by identity; one instance used on two fields appears under
@@ -72,8 +84,11 @@ public interface Validator extends MessageProvider {
      * Tells whether any rule failed, running the rules on the first result call.
      *
      * @return true if at least one rule reported a failure
-     * @throws RuntimeException if a rule threw during the run, the same exception on every result
-     *     call
+     * @throws RuntimeException if a rule threw an exception during the run, the same object on
+     *     every result call
+     * @throws Error if a rule threw an error during the run, the same object on every result call;
+     *     a {@link VirtualMachineError} passes through unstored, and the validator must not be used
+     *     after one
      */
     boolean fails();
 
@@ -82,10 +97,14 @@ public interface Validator extends MessageProvider {
      *
      * <p>Reads as "check and get data". It returns the same map as {@link #validated()}.
      *
-     * @return the validated data as an unmodifiable nested copy in rule order; never null
+     * @return the validated data as an unmodifiable nested copy in rule order, in the shape of the
+     *     input; never null
      * @throws ValidationException if any rule failed, with code {@code VALIDATION_FAILED}
-     * @throws RuntimeException if a rule threw during the run, the same exception on every result
-     *     call
+     * @throws RuntimeException if a rule threw an exception during the run, the same object on
+     *     every result call
+     * @throws Error if a rule threw an error during the run, the same object on every result call;
+     *     a {@link VirtualMachineError} passes through unstored, and the validator must not be used
+     *     after one
      */
     Map<String, Object> validate();
 
@@ -94,10 +113,14 @@ public interface Validator extends MessageProvider {
      *
      * <p>Reads as "I already know it passed". It returns the same map as {@link #validate()}.
      *
-     * @return the validated data as an unmodifiable nested copy in rule order; never null
+     * @return the validated data as an unmodifiable nested copy in rule order, in the shape of the
+     *     input; never null
      * @throws ValidationException if any rule failed, with code {@code VALIDATION_FAILED}
-     * @throws RuntimeException if a rule threw during the run, the same exception on every result
-     *     call
+     * @throws RuntimeException if a rule threw an exception during the run, the same object on
+     *     every result call
+     * @throws Error if a rule threw an error during the run, the same object on every result call;
+     *     a {@link VirtualMachineError} passes through unstored, and the validator must not be used
+     *     after one
      */
     Map<String, Object> validated();
 
@@ -106,8 +129,11 @@ public interface Validator extends MessageProvider {
      *
      * @return an unmodifiable map from attribute, in order of first failure, to an unmodifiable
      *     list of the failed rule objects; never null
-     * @throws RuntimeException if a rule threw during the run, the same exception on every result
-     *     call
+     * @throws RuntimeException if a rule threw an exception during the run, the same object on
+     *     every result call
+     * @throws Error if a rule threw an error during the run, the same object on every result call;
+     *     a {@link VirtualMachineError} passes through unstored, and the validator must not be used
+     *     after one
      */
     Map<String, List<ValidationRule>> failed();
 
@@ -165,8 +191,11 @@ public interface Validator extends MessageProvider {
      * Returns the failures grouped by field, running the rules on the first result call.
      *
      * @return the errors in order of first error; never null
-     * @throws RuntimeException if a rule threw during the run, the same exception on every result
-     *     call
+     * @throws RuntimeException if a rule threw an exception during the run, the same object on
+     *     every result call
+     * @throws Error if a rule threw an error during the run, the same object on every result call;
+     *     a {@link VirtualMachineError} passes through unstored, and the validator must not be used
+     *     after one
      */
     ValidationErrors errors();
 }

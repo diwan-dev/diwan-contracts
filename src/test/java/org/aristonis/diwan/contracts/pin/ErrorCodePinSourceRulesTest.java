@@ -1,18 +1,17 @@
 // --- about start ---
 // desc: Text scans of the pin kit sources: banned APIs, test imports, case folding.
-// outline: ErrorCodePinSourceRulesTest, stripComments, readSource, kitFiles, pinTestFiles
+// outline: ErrorCodePinSourceRulesTest, kitFiles, pinTestFiles
 // --- about end ---
 package org.aristonis.diwan.contracts.pin;
 
+import static org.aristonis.diwan.contracts.config.KitSources.findHits;
+import static org.aristonis.diwan.contracts.config.KitSources.javaFilesIn;
+import static org.aristonis.diwan.contracts.config.KitSources.readSource;
+import static org.aristonis.diwan.contracts.config.KitSources.stripComments;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -188,102 +187,5 @@ class ErrorCodePinSourceRulesTest {
             }
         }
         return files;
-    }
-
-    private static List<Path> javaFilesIn(Path directory) throws IOException {
-        if (!Files.isDirectory(directory)) {
-            fail("Source folder not found: " + directory.toAbsolutePath());
-        }
-        List<Path> files = new ArrayList<>();
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory, "*.java")) {
-            for (Path file : stream) {
-                files.add(file);
-            }
-        }
-        files.sort(null);
-        return files;
-    }
-
-    private static List<String> findHits(List<Path> files, List<Pattern> patterns)
-            throws IOException {
-        List<String> hits = new ArrayList<>();
-        for (Path file : files) {
-            String text = stripComments(readSource(file));
-            for (Pattern pattern : patterns) {
-                if (pattern.matcher(text).find()) {
-                    hits.add(file.getFileName() + " matches " + pattern.pattern());
-                }
-            }
-        }
-        return hits;
-    }
-
-    private static String readSource(Path file) throws IOException {
-        if (!Files.isRegularFile(file)) {
-            fail("Source file not found: " + file.toAbsolutePath());
-        }
-        StringBuilder text = new StringBuilder();
-        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            String line = reader.readLine();
-            while (line != null) {
-                text.append(line).append('\n');
-                line = reader.readLine();
-            }
-        }
-        return text.toString();
-    }
-
-    /**
-     * Removes line and block comments, keeping string and character literals as they are.
-     *
-     * @param source the text of a Java or Kotlin script file
-     * @return the text with every comment replaced by nothing, line breaks kept
-     */
-    private static String stripComments(String source) {
-        StringBuilder out = new StringBuilder(source.length());
-        int i = 0;
-        int length = source.length();
-        while (i < length) {
-            char c = source.charAt(i);
-            char next = i + 1 < length ? source.charAt(i + 1) : '\0';
-            if (c == '/' && next == '/') {
-                while (i < length && source.charAt(i) != '\n') {
-                    i++;
-                }
-            } else if (c == '/' && next == '*') {
-                int end = source.indexOf("*/", i + 2);
-                int stop = end < 0 ? length : end + 2;
-                for (int k = i; k < stop; k++) {
-                    if (source.charAt(k) == '\n') {
-                        out.append('\n');
-                    }
-                }
-                i = stop;
-            } else if (c == '"' || c == '\'') {
-                i = copyLiteral(source, i, out);
-            } else {
-                out.append(c);
-                i++;
-            }
-        }
-        return out.toString();
-    }
-
-    private static int copyLiteral(String source, int start, StringBuilder out) {
-        char quote = source.charAt(start);
-        out.append(quote);
-        int i = start + 1;
-        while (i < source.length()) {
-            char c = source.charAt(i);
-            out.append(c);
-            i++;
-            if (c == '\\' && i < source.length()) {
-                out.append(source.charAt(i));
-                i++;
-            } else if (c == quote || c == '\n') {
-                break;
-            }
-        }
-        return i;
     }
 }

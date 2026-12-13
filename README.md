@@ -17,7 +17,8 @@ the rule and error types that validation libraries share, and the support packag
 `org.aristonis.diwan.contracts.support` with `MessageProvider`, `MessageBag` and
 `MessageBagException`. The validation package also holds `ValidatesWhenResolved`, `DataAwareRule`,
 `ValidatorAwareRule` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
-checking a message bag and `UncompromisedVerifierContract` for checking a verifier.
+checking a message bag, `UncompromisedVerifierContract` for checking a verifier, and
+`ValidatorContract` for checking a validator factory.
 
 ## Install
 
@@ -92,8 +93,8 @@ error type. The config package needs version 0.3.0 or later. Each error carries 
 The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, in the package
 `org.aristonis.diwan.contracts.testing`. It holds `ConfigSourceContract`,
 `ConfigRepositoryContract` (the repository kit takes a supplier of an empty repository),
-`MessageBagContract`, `UncompromisedVerifierContract` (with its `VerifierSource`), `ContractCheck`
-and `ErrorCodePin`. It is not part of the main JAR. Add it to the test classpath in Gradle with:
+`MessageBagContract`, `UncompromisedVerifierContract` (with its `VerifierSource`), `ValidatorContract`,
+`ContractCheck` and `ErrorCodePin`. It is not part of the main JAR. Add it to the test classpath in Gradle with:
 
 ```kotlin
 testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
@@ -135,16 +136,19 @@ public final class Server {
 `ValidationRule` checks one attribute. A rule names itself with `ruleName()` and checks the
 value in `validate(attribute, value, fail)`. It reports a problem through the `Failures` object:
 `fail(message)` marks the rule's own attribute, and `fail(attribute, message)` marks another
-attribute. The message is used as given, except that `:attribute` is replaced by the field's display
-name, and it never contains the input value. `ruleName()` returns the same text on every call and
+attribute. The message is a finished sentence that the validator never changes. It may name the field and
+never contains the input value. `ruleName()` returns the same text on every call and
 matches `[a-z][a-z0-9_]*`: a lowercase letter first, then lowercase letters, digits and underscores,
 with no dot and no colon.
 
 A rule does not run for a missing attribute unless `implicit()` returns `true`. The default is
 `false`. A null value that is present is passed to the rule as `null`. A value of the wrong type
-is a rule failure, not an exception. A rule that throws ends the run: the first result call throws
-that exception, every later result call throws the same one without running anything, and a retry
-needs a new validator. A result call made from inside a rule throws
+is a rule failure, not an exception. A rule that throws any `Throwable`, an exception or an `Error`, ends
+the run: the first result call throws that same object, every later result call throws the same
+object without running anything, and a retry needs a new validator. A `VirtualMachineError`
+(`StackOverflowError`, `OutOfMemoryError`) passes through unstored: do not use the validator after
+one. Every rule runs by default; a rule that stops its siblings after a failure is a rule that wraps
+other rules. A result call made from inside a rule throws
 `ValidationException.runInProgress()` (code `VALIDATION_RUN_IN_PROGRESS`).
 
 ```java
@@ -172,21 +176,30 @@ rule, so the rule keeps it as given and never copies it. Such a rule holds state
 must not be shared between validators. `ValidatorAwareRule` gives a rule its `Validator` the same
 way.
 
+`Factory.make(data, rules)` builds a validator from the input and the rules per field path, in run
+order. A list index in a rule key is `0|[1-9][0-9]*`; a map key is matched by `equals`. `sometimes`
+and `after` called once the run has started throw `ValidationException.alreadyRun()`.
+
 `Validator` runs its rules once and returns the result from `fails()`, `errors()`, `failed()`,
 `validated()` or `validate()`. `errors()` gives a `ValidationErrors` object grouped by field, and
 each `ValidationError` gives the field, the raw input, the message and the rule.
 `after(ValidationRule)` registers a rule that runs once after all field rules. It is called with the
 attribute `""` and the read-only input map as its value, reports with `fail(attribute, message)`
 (`fail(message)` records under `""`), and its errors carry its `ruleName()`. `validated()` returns
-the present input keys that have a rule of their own, plus the parent maps that hold them. A parent
-key ruled alone comes back whole, because its value is what its rule checked; when a parent and keys
-under it both have rules, only the ruled keys under it come back. A failed validation can be raised
+an unmodifiable copy of the input in its own shape: a map stays a map, and the items kept from a
+list stay a list, renumbered from 0. It holds only the present keys that have a rule of their own,
+plus the parent maps or lists that hold them. A parent key with a rule and no rule under it comes
+back with its whole value; when a parent and keys under it both have rules, only the ruled keys
+under it come back. A present key whose value is null is kept with the value null. The keys come in rule order. A failed validation can be raised
 as a `ValidationException`, whose `errors()` returns a copy of the errors. The text of these types
 never includes a field name or a value. Do not log or serialize `errors()`, because each `input()`
 is the raw value; encode field paths before logging them; and never deserialize untrusted data into
 a `ValidationException`, whose errors are empty after deserialization.
 `ValidatesWhenResolved.validateResolved()` returns on a pass and throws `ValidationException` on a
 failure.
+
+Run `new ValidatorContract(MyFactory::new).verifyAll()` against a factory to check that its
+validators follow these rules.
 
 `UncompromisedVerifier` is the interface the application implements when it checks a value
 against a list of known exposed values. The contract only defines the call. The application

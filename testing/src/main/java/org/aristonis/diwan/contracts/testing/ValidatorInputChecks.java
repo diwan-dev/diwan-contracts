@@ -1,0 +1,224 @@
+// --- about start ---
+// desc: The checks of which input reaches a rule and of the copy make takes of data and rules.
+// outline: ValidatorInputChecks, of, Scenario
+// --- about end ---
+package org.aristonis.diwan.contracts.testing;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+import static org.aristonis.diwan.contracts.testing.ValidatorChecks.data;
+import static org.aristonis.diwan.contracts.testing.ValidatorChecks.fresh;
+import static org.aristonis.diwan.contracts.testing.ValidatorChecks.list;
+import static org.aristonis.diwan.contracts.testing.ValidatorChecks.make;
+import static org.aristonis.diwan.contracts.testing.ValidatorChecks.rules;
+import org.aristonis.diwan.contracts.validation.Factory;
+import org.aristonis.diwan.contracts.validation.FieldErrors;
+import org.aristonis.diwan.contracts.validation.ValidationError;
+import org.aristonis.diwan.contracts.validation.ValidationRule;
+import org.aristonis.diwan.contracts.validation.Validator;
+
+/**
+ * The checks of which data reaches a rule: a missing input runs only the implicit rules, a present
+ * null runs every rule, and falsy values such as an empty text, zero, false and empty collections
+ * reach their rules unchanged. It also holds the check that {@code make} copies the data and the
+ * rules, so a change the caller makes afterwards never reaches the run.
+ *
+ * <p>Check names have the shape {@code validator.<group>.<rule>} and never change once shipped.
+ * Every check builds its own validator from the factory, so no check depends on another.
+ *
+ * <p>Thread safety: not thread-safe; the class holds no state and every check keeps its data in
+ * local variables.
+ */
+final class ValidatorInputChecks {
+
+    private static final String FIELD = "a";
+    private static final String TEXT_FIELD = "c";
+    private static final String NUMBER_FIELD = "d";
+    private static final String FLAG_FIELD = "e";
+    private static final String LIST_FIELD = "f";
+    private static final String MAP_FIELD = "g";
+    private static final String TAGS_FIELD = "tags";
+    private static final String NAME_FIELD = "name";
+    private static final String ADDED_FIELD = "added";
+    private static final String FAILING_NAME = "kit_failing";
+    private static final String FAIL_TEXT = "the kit rule failed";
+
+    private ValidatorInputChecks() {}
+
+    /**
+     * Builds the checks of this group.
+     *
+     * @param factory the implementation's factory supplier; each check builds its own validator
+     *     from it
+     * @return the checks of this group; never null
+     */
+    static List<ContractCheck> of(Supplier<? extends Factory> factory) {
+        List<ContractCheck> checks = new ArrayList<>();
+        checks.add(new ContractCheck("validator.input.missingOnlyImplicit",
+                () -> missingOnlyImplicit(factory)));
+        checks.add(new ContractCheck("validator.input.presentNullReachesEveryRule",
+                () -> presentNullReachesEveryRule(factory)));
+        checks.add(new ContractCheck("validator.input.presentFalsyValuesReachRules",
+                () -> presentFalsyValuesReachRules(factory)));
+        checks.add(new ContractCheck("validator.make.copiesDataAndRules",
+                () -> copiesDataAndRules(factory)));
+        return checks;
+    }
+
+    private static void missingOnlyImplicit(Supplier<? extends Factory> factory) {
+        ValidatorRules.Counting plain = new ValidatorRules.Counting();
+        ValidatorRules.Counting implicit = new ValidatorRules.Counting(true, null);
+        Validator validator = make(factory, data(), rules(fresh(FIELD), plain, implicit));
+        validator.fails();
+        Verify.isTrue(plain.calls() == 0,
+                "a rule that is not implicit ran " + plain.calls()
+                        + " times on a missing input, expected never");
+        expectOneNullCall(implicit, "the implicit rule on a missing input");
+    }
+
+    private static void presentNullReachesEveryRule(Supplier<? extends Factory> factory) {
+        ValidatorRules.Counting plain = new ValidatorRules.Counting();
+        ValidatorRules.Counting implicit = new ValidatorRules.Counting(true, null);
+        Validator validator = make(factory, data(fresh(FIELD), null),
+                rules(fresh(FIELD), plain, implicit));
+        validator.fails();
+        expectOneNullCall(plain, "the rule that is not implicit on a present null");
+        expectOneNullCall(implicit, "the implicit rule on a present null");
+    }
+
+    private static void expectOneNullCall(ValidatorRules.Counting rule, String what) {
+        Verify.isTrue(rule.calls() == 1,
+                what + " ran " + rule.calls() + " times, expected once");
+        Verify.isTrue(rule.values().get(0) == null, what + " did not get null as the value");
+        Verify.isTrue(FIELD.equals(rule.attributes().get(0)),
+                what + " did not get the attribute of its field");
+    }
+
+    private static void presentFalsyValuesReachRules(Supplier<? extends Factory> factory) {
+        Map<String, Object> input = data(fresh(TEXT_FIELD), "", fresh(NUMBER_FIELD), 0,
+                fresh(FLAG_FIELD), false, fresh(LIST_FIELD), list(),
+                fresh(MAP_FIELD), data());
+        ValidatorRules.Counting text = new ValidatorRules.Counting();
+        ValidatorRules.Counting number = new ValidatorRules.Counting();
+        ValidatorRules.Counting flag = new ValidatorRules.Counting();
+        ValidatorRules.Counting items = new ValidatorRules.Counting();
+        ValidatorRules.Counting entries = new ValidatorRules.Counting();
+        Validator validator = make(factory, input,
+                rules(fresh(TEXT_FIELD), text, fresh(NUMBER_FIELD), number,
+                        fresh(FLAG_FIELD), flag, fresh(LIST_FIELD), items,
+                        fresh(MAP_FIELD), entries));
+        Map<String, Object> validated = validator.validated();
+        expectOneValue(text, TEXT_FIELD, "String");
+        Verify.isTrue(valueOf(text) instanceof String && ((String) valueOf(text)).isEmpty(),
+                "the rule on the empty text did not get a String of length 0");
+        expectOneValue(number, NUMBER_FIELD, "Integer");
+        Verify.isTrue(valueOf(number) != null && valueOf(number).getClass() == Integer.class,
+                "the rule on zero did not get an Integer");
+        expectOneValue(flag, FLAG_FIELD, "Boolean");
+        Verify.isTrue(valueOf(flag) != null && valueOf(flag).getClass() == Boolean.class,
+                "the rule on false did not get a Boolean");
+        expectOneValue(items, LIST_FIELD, "List");
+        Verify.isTrue(valueOf(items) instanceof List && ((List<?>) valueOf(items)).isEmpty(),
+                "the rule on the empty list did not get an empty List");
+        expectOneValue(entries, MAP_FIELD, "Map");
+        Verify.isTrue(valueOf(entries) instanceof Map && ((Map<?, ?>) valueOf(entries)).isEmpty(),
+                "the rule on the empty map did not get an empty Map");
+        ValidatorEquality.assertSame(input, validated, "validated");
+    }
+
+    private static void expectOneValue(
+            ValidatorRules.Counting rule, String field, String type) {
+        Verify.isTrue(rule.calls() == 1,
+                "the rule on the " + type + " field " + field + " ran " + rule.calls()
+                        + " times, expected once");
+        Verify.isTrue(field.equals(rule.attributes().get(0)),
+                "the rule on the " + type + " field got another attribute");
+    }
+
+    private static Object valueOf(ValidatorRules.Counting rule) {
+        return rule.values().get(0);
+    }
+
+    private static void copiesDataAndRules(Supplier<? extends Factory> factory) {
+        Scenario failingTwin = new Scenario(factory, true);
+        Map<String, Object> baseline = snapshot(failingTwin.validator);
+        Verify.isTrue(failingTwin.validator.errors().has(NAME_FIELD),
+                "the validator on untouched copies holds no error for the failing field");
+        Scenario failing = new Scenario(factory, true);
+        failing.mutate();
+        failing.validator.fails();
+        ValidatorEquality.assertSame(baseline, snapshot(failing.validator),
+                "the errors after a change following make");
+        failing.mutate();
+        ValidatorEquality.assertSame(baseline, snapshot(failing.validator),
+                "the errors after a change following the first result call");
+        Map<String, Object> validatedBaseline = new Scenario(factory, false).validator.validated();
+        Scenario passing = new Scenario(factory, false);
+        passing.mutate();
+        passing.validator.fails();
+        ValidatorEquality.assertSame(validatedBaseline, passing.validator.validated(),
+                "validated after a change following make");
+        passing.mutate();
+        ValidatorEquality.assertSame(validatedBaseline, passing.validator.validated(),
+                "validated after a change following the first result call");
+    }
+
+    private static Map<String, Object> snapshot(Validator validator) {
+        Map<String, Object> errors = new LinkedHashMap<>();
+        for (String field : validator.errors().fields()) {
+            FieldErrors forField = validator.errors().field(field);
+            List<Object> texts = list();
+            for (ValidationError error : forField.all()) {
+                texts.add(error.message());
+            }
+            errors.put(field, data("rules", new ArrayList<Object>(forField.rules()),
+                    "texts", texts));
+        }
+        Map<String, Object> failed = new LinkedHashMap<>();
+        for (Map.Entry<String, List<ValidationRule>> entry : validator.failed().entrySet()) {
+            List<Object> names = list();
+            for (ValidationRule rule : entry.getValue()) {
+                names.add(rule.ruleName());
+            }
+            failed.put(entry.getKey(), names);
+        }
+        return data("errors", errors, "failed", failed);
+    }
+
+    /**
+     * One validator made from data and rules the caller keeps and can change afterwards; the
+     * failing form fails the rule on the name field, the passing form fails nothing.
+     */
+    private static final class Scenario {
+
+        private final Map<String, Object> input;
+        private final Map<String, List<ValidationRule>> ruleMap;
+        private final List<Object> tags;
+        private final Validator validator;
+
+        Scenario(Supplier<? extends Factory> factory, boolean isFailing) {
+            tags = list(fresh("x"), fresh("y"));
+            input = data(fresh(TAGS_FIELD), tags, fresh(NAME_FIELD), fresh("v"));
+            ValidationRule nameRule = isFailing
+                    ? new ValidatorRules.Failing(FAILING_NAME, fresh(FAIL_TEXT))
+                    : new ValidatorRules.Counting();
+            ruleMap = rules(fresh(NAME_FIELD), nameRule,
+                    fresh(TAGS_FIELD), new ValidatorRules.Counting());
+            validator = make(factory, input, ruleMap);
+        }
+
+        void mutate() {
+            tags.add(fresh("z"));
+            input.put(fresh(ADDED_FIELD), 1);
+            ruleMap.get(NAME_FIELD).add(
+                    new ValidatorRules.Failing(FAILING_NAME + "_more", fresh(FAIL_TEXT)));
+            ruleMap.put(fresh(ADDED_FIELD),
+                    new ArrayList<ValidationRule>(rules(fresh("k"),
+                            new ValidatorRules.Failing(FAILING_NAME, fresh(FAIL_TEXT)))
+                            .get("k")));
+        }
+    }
+}

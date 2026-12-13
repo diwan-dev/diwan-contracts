@@ -1,10 +1,11 @@
 // --- about start ---
 // desc: Package doc: the contract test kit of the config contracts, the message bag contract, the
-// uncompromised verifier contract and the error-code pin kit, shipped in the testing artifact.
+// uncompromised verifier contract, the validator contract and the error-code pin kit, shipped in
+// the testing artifact.
 // --- about end ---
 /**
  * The contract test kit for the config contracts, the message bag contract, the uncompromised
- * verifier contract and the error-code pin kit.
+ * verifier contract, the validator contract and the error-code pin kit.
  *
  * <p>This package holds {@link org.aristonis.diwan.contracts.testing.ConfigSourceContract}, which
  * runs every rule of the source contract against an implementation, and {@link
@@ -14,7 +15,8 @@
  * org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract} does the same for the
  * verifier, handing the verifier under test a {@link
  * org.aristonis.diwan.contracts.testing.VerifierSource} that the kit controls. {@link
- * org.aristonis.diwan.contracts.testing.ErrorCodePin} checks the
+ * org.aristonis.diwan.contracts.testing.ValidatorContract} does the same for the validation
+ * factory and validator. {@link org.aristonis.diwan.contracts.testing.ErrorCodePin} checks the
  * error-code enums of one package against that package's pin file, rule by rule. Each rule of
  * every kit is one {@link org.aristonis.diwan.contracts.testing.ContractCheck}, a named rule that
  * throws a plain {@link java.lang.AssertionError} when it is broken. The kit ships in the separate
@@ -28,6 +30,7 @@
  * default locale and is run on its own from {@code checks()}. The {@code bag.} checks of {@code
  * MessageBagContract} are all run by {@code verifyAll()}, and the message bag has no locale
  * check. The {@code verifier.} checks of {@code UncompromisedVerifierContract} are all run by
- * {@code verifyAll()} too.
+ * {@code verifyAll()} too. The {@code validator.} checks of {@code ValidatorContract} are all run
+ * by {@code verifyAll()}, and the validator kit has no locale check.
  */
 package org.aristonis.diwan.contracts.testing;

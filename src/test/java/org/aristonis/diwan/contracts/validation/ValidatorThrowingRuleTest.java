@@ -1,5 +1,7 @@
 // --- about start ---
-// desc: Tests a throwing rule ending the run, and a result call during the run being refused.
+// desc: Tests a throwing rule ending the run, a thrown error or exception rethrown on every
+// desc: result call, a virtual machine error passing through, and a result call during the run
+// desc: being refused.
 // outline: ValidatorThrowingRuleTest
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -10,12 +12,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class ValidatorThrowingRuleTest {
 
@@ -172,5 +176,99 @@ class ValidatorThrowingRuleTest {
 
         // Assert
         assertFalse(fails);
+    }
+
+    @Test
+    void errorFromAFieldRuleIsRethrownSameOnEveryCall() {
+        // Arrange
+        LinkageError fault = new LinkageError("fault");
+        Validator validator = validatorWith(new SampleRules.Throwing(fault));
+        List<LinkageError> thrown = new ArrayList<>();
+
+        // Act
+        for (Executable call : resultCalls(validator)) {
+            thrown.add(assertThrows(LinkageError.class, call));
+        }
+
+        // Assert
+        for (LinkageError error : thrown) {
+            assertSame(fault, error);
+        }
+    }
+
+    @Test
+    void errorFromAnAfterRuleIsRethrownSame() {
+        // Arrange
+        LinkageError fault = new LinkageError("fault");
+        Validator validator = validatorWithAfter(new SampleRules.Throwing(fault));
+        List<LinkageError> thrown = new ArrayList<>();
+
+        // Act
+        for (Executable call : resultCalls(validator)) {
+            thrown.add(assertThrows(LinkageError.class, call));
+        }
+
+        // Assert
+        for (LinkageError error : thrown) {
+            assertSame(fault, error);
+        }
+    }
+
+    @Test
+    void ruleThatThrewAnErrorIsNotRunAgain() {
+        // Arrange
+        SampleRules.Throwing fieldRule = new SampleRules.Throwing(new LinkageError("fault"));
+        SampleRules.Throwing afterRule = new SampleRules.Throwing(new LinkageError("fault"));
+        Validator fieldValidator = validatorWith(fieldRule);
+        Validator afterValidator = validatorWithAfter(afterRule);
+
+        // Act
+        for (Executable call : resultCalls(fieldValidator)) {
+            assertThrows(LinkageError.class, call);
+        }
+        for (Executable call : resultCalls(afterValidator)) {
+            assertThrows(LinkageError.class, call);
+        }
+
+        // Assert
+        assertEquals(1, fieldRule.calls());
+        assertEquals(1, afterRule.calls());
+    }
+
+    @Test
+    void virtualMachineErrorFromARulePassesThroughTheFirstResultCall() {
+        // Arrange
+        StackOverflowError overflow = new StackOverflowError("constructed");
+        Validator validator = validatorWith(new SampleRules.Throwing(overflow));
+
+        // Act
+        StackOverflowError thrown = assertThrows(StackOverflowError.class, validator::fails);
+
+        // Assert
+        assertSame(overflow, thrown);
+    }
+
+    @Test
+    void virtualMachineErrorFromAnAfterRulePassesThroughTheFirstResultCall() {
+        // Arrange
+        StackOverflowError overflow = new StackOverflowError("constructed");
+        Validator validator = validatorWithAfter(new SampleRules.Throwing(overflow));
+
+        // Act
+        StackOverflowError thrown = assertThrows(StackOverflowError.class, validator::errors);
+
+        // Assert
+        assertSame(overflow, thrown);
+    }
+
+    private static List<Executable> resultCalls(Validator validator) {
+        List<Executable> calls = new ArrayList<>();
+        calls.add(validator::validate);
+        calls.add(validator::fails);
+        calls.add(validator::failed);
+        calls.add(validator::errors);
+        calls.add(validator::validated);
+        calls.add(validator::getMessageBag);
+        return calls;
     }
 }

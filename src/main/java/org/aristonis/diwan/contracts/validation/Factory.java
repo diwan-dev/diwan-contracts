@@ -16,8 +16,8 @@ import java.util.Map;
  * diwan-validation package owns them.
  *
  * <ol>
- *   <li>Copy at make. The implementation copies the data (deep: nested maps and lists), the rules
- *       and the two maps when {@code make} is called, so a later change by the caller never
+ *   <li>Copy at make. The implementation copies the data (deep: nested maps and lists) and the
+ *       rules when {@code make} is called, so a later change by the caller never
  *       reaches the run. The rule objects themselves are kept by reference.
  *   <li>Run order. The iteration order of {@code rules} is the run order, so callers pass an
  *       insertion-ordered map.
@@ -27,11 +27,16 @@ import java.util.Map;
  *       contains a dot is not supported in a path. An empty list runs nothing, implicit rules
  *       included. A non-container item under {@code items.*.x} counts as missing. The copy the
  *       validator keeps is random-access.
- *   <li>Messages and attributes. A {@code messages} key has the form
- *       {@code <field>.<ruleName>}, split at the last dot, and replaces the text that rule reported
- *       for that field.
- *       {@code attributes} maps a field to a display name that replaces the placeholder
- *       {@code :attribute} in message text; no other placeholder is replaced.
+ *   <li>List index. This grammar applies only when the segment addresses a list. In a rule key a
+ *       list index is {@code 0|[1-9][0-9]*}: ASCII digits, no sign and no leading zero, such as
+ *       {@code 0}, {@code 1} or {@code 10}. Any other segment, such as {@code 01}, {@code +1}, a
+ *       non-ASCII digit or a number too large for a list, names no list item, so the field
+ *       counts as missing. When the segment addresses a map, the grammar does not apply: the
+ *       segment is matched against the map keys by {@code equals}, so a key such as {@code 01}
+ *       is found.
+ *   <li>Rule text. The validator never changes the text a rule reports and never renders text of
+ *       its own: {@link ValidationError#message()} is the text as the rule gave it. An
+ *       application translates by {@link ValidationRule#ruleName()} and field.
  *   <li>One view. The validator makes one read-only copy of the input and shares it with every
  *       data-aware rule.
  *   <li>Null. A null argument, or a null key or element in {@code rules}, is a
@@ -46,7 +51,7 @@ import java.util.Map;
 public interface Factory {
 
     /**
-     * Builds a validator with the default messages and attribute names.
+     * Builds a validator from the data and the rules.
      *
      * @param data the input, a tree of maps and lists; never null
      * @param rules the rules per field path, in run order; never null, with no null key or
@@ -55,21 +60,4 @@ public interface Factory {
      * @throws NullPointerException if an argument, or a key or element in {@code rules}, is null
      */
     Validator make(Map<String, Object> data, Map<String, List<ValidationRule>> rules);
-
-    /**
-     * Builds a validator with message overrides and attribute display names.
-     *
-     * @param data the input, a tree of maps and lists; never null
-     * @param rules the rules per field path, in run order; never null, with no null key or
-     *     element
-     * @param messages the message texts keyed {@code <field>.<ruleName>}; never null
-     * @param attributes the display name per field, used for {@code :attribute}; never null
-     * @return a validator that has not run yet; never null
-     * @throws NullPointerException if an argument, or a key or element in {@code rules}, is null
-     */
-    Validator make(
-            Map<String, Object> data,
-            Map<String, List<ValidationRule>> rules,
-            Map<String, String> messages,
-            Map<String, String> attributes);
 }

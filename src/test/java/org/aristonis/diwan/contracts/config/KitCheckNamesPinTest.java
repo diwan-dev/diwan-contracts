@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests that every shipped stable kit check name (source, repository, pin, bag and
-// verifier kits) is still listed by the kits, and that no stable name is missing from the pin
+// desc: Tests that every shipped stable kit check name (source, repository, pin, bag, verifier
+// and validator kits) is still listed by the kits, and that no stable name is missing from the pin
 // file.
 // outline: KitCheckNamesPinTest
 // --- about end ---
@@ -29,6 +29,7 @@ import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.ErrorCodePin;
 import org.aristonis.diwan.contracts.testing.MessageBagContract;
 import org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract;
+import org.aristonis.diwan.contracts.testing.ValidatorContract;
 import org.junit.jupiter.api.Test;
 
 class KitCheckNamesPinTest {
@@ -180,6 +181,33 @@ class KitCheckNamesPinTest {
     void everyStableVerifierNameIsPinned() throws IOException {
         // Arrange
         Set<String> names = stableNames(verifierKit().checks());
+
+        // Act
+        names.removeAll(readPinned());
+
+        // Assert
+        assertTrue(names.isEmpty(),
+                "append these new stable names to kit-check-names.txt: " + names);
+    }
+
+    @Test
+    void validatorKitStillHoldsEveryPinnedValidatorName() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(new ValidatorContract(() -> null).checks());
+
+        // Act
+        Set<String> missing = pinnedWithPrefix("validator.");
+        missing.removeAll(names);
+
+        // Assert
+        assertTrue(missing.isEmpty(),
+                "a shipped validator kit check name is gone or renamed: " + missing);
+    }
+
+    @Test
+    void everyStableValidatorNameIsPinned() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(new ValidatorContract(() -> null).checks());
 
         // Act
         names.removeAll(readPinned());

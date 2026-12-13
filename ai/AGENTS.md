@@ -8,8 +8,8 @@ package (`DiwanException`, `ErrorKind`, the error codes) and the config package 
 holds the validation package (`ValidationRule`, `Failures`, `Validator`, `Factory`,
 `ValidationErrors`, `ValidationException`, `ValidatesWhenResolved`, `DataAwareRule`,
 `ValidatorAwareRule`, `UncompromisedVerifier`) and the support types `MessageBag` and
-`MessageProvider`, with test kits for message bags (`MessageBagContract`) and for verifiers
-(`UncompromisedVerifierContract`).
+`MessageProvider`, with test kits for message bags (`MessageBagContract`), for verifiers
+(`UncompromisedVerifierContract`) and for validators (`ValidatorContract`).
 
 ## Entry point
 
@@ -53,10 +53,12 @@ supplier of an empty repository). A repository calls `ConfigValues.copyForSet` o
 `[a-z][a-z0-9_]*` (no dot, no colon). A missing attribute reaches only implicit rules. A present `null`
 is passed as `null`. Report a problem only through `fail.fail(message)` (the rule's own
 attribute) or `fail.fail(attribute, message)` (another attribute). A wrong-typed value is a rule
-failure, not an exception. The message is used as given (only `:attribute` is replaced, by the
-display name from `attributes`), so it never contains the input. A rule that throws ends the run:
-the first result call throws that exception, every later result call throws the same one without
-running anything, and a retry needs a new validator. A result call made from inside a rule throws
+failure, not an exception. The message is a finished sentence that may name the field and never contains the
+input. The validator never changes rule text: an application translates by `ruleName()` and field.
+Any exception or `Error` from a rule ends the run: the first result call rethrows it as it is, every later
+result call throws the same one without running anything, and a retry needs a new validator. A `VirtualMachineError`
+(`StackOverflowError`, `OutOfMemoryError`) passes through unstored: do not use the validator after one. Every rule runs
+by default; a rule that stops its siblings after a first failure is a rule that wraps other rules. A result call made from inside a rule throws
 `ValidationException.runInProgress()` (`VALIDATION_RUN_IN_PROGRESS`).
 
 A rule that implements `DataAwareRule` gets `setData(Map<String, Object>)` before each validate
@@ -64,21 +66,19 @@ call. The map is one read-only view shared by every data-aware rule: keep it as 
 it, and never share the rule between validators. `ValidatorAwareRule.setValidator(Validator)` gives
 the rule its validator.
 
-Build a validator with `Factory.make(data, rules)` or `Factory.make(data, rules, messages,
-attributes)`. A `messages` key `<field>.<ruleName>` (split at the last dot) replaces that rule's text for that field. An
-`attributes` entry maps a field to a display name that replaces `:attribute` in message text;
-no other placeholder exists. A rule key can hold `*` as a whole path segment: it matches each
-existing list item or map value, and the rule gets the concrete path (`tags.1`). With no items,
-nothing runs.
+Build a validator with `Factory.make(data, rules)`. A rule key can hold `*` as a whole path
+segment: it matches each existing list item or map value, and the rule gets the concrete path
+(`tags.1`). With no items, nothing runs. A list index in a path is `0` or a number with no leading
+zero and no sign (`0|[1-9][0-9]*`). This applies to a list segment only; a map key is matched by `equals`.
 
 The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or
 `getMessageBag()` runs every rule once. Later calls return the same result. `after(ValidationRule)`
 registers a rule that runs once after all field rules; it is called with attribute `""` and the
 read-only input map as its value, reports with `fail.fail(attribute, message)` (`fail(message)`
 records under `""`), its errors carry its `ruleName()`, and it may also implement `DataAwareRule`.
-`validated()` returns the present input keys that have a rule of their own, plus the parent maps
-that hold them. A parent key ruled alone comes back whole, because its value is what its rule
-checked; when a parent and keys under it both have rules, only the ruled keys under it come back.
+`validated()` keeps the input shape: it returns the present input keys that have a rule of their
+own, plus the parents that hold them, and a list stays a `List`. A parent key ruled alone comes back whole, because its value is what its rule
+checked; when a parent and keys under it both have rules, only the ruled keys under it come back. A present key whose value is null is kept with the value null. The keys come in rule order.
 `errors()` returns
 `ValidationErrors` grouped by field in insertion order; `FieldErrors.rule(name)` looks up by
 `ruleName()`. Each `ValidationError` gives `field()`, `input()` (the raw value, `null` when
@@ -102,6 +102,11 @@ one exact key); `MessageBagException` has the code
 `org.aristonis:diwan-contracts-testing` as a test dependency and run
 `new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks in `BagAddChecks`,
 `BagMergeChecks`, `BagReadChecks`, `BagOrderChecks`, `BagMatchingChecks` and `BagSafetyChecks`.
+
+To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 56
+checks, named `validator.<group>.<name>`, grouped in `ValidatorRunChecks`,
+`ValidatorRegisterChecks`, `ValidatorReportChecks`, `ValidatorInputChecks`,
+`ValidatorPathChecks`, `ValidatorContentChecks` and `ValidatorResultChecks`.
 
 To test your own `UncompromisedVerifier`, run
 `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`. The kit passes
@@ -141,6 +146,7 @@ Always:
 - Treat a stored `null` as empty, the same as a missing key.
 - Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, and `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`.
 - Run `MessageBagContract.verifyAll()` against every `MessageBag` you write.
+- Run `ValidatorContract.verifyAll()` against every `Factory` you write.
 - Build every `ValidationErrors` implementation immutable.
 - Fail closed in an `UncompromisedVerifier`: when you cannot get an answer, throw
   `ValidationException.verifierUnavailable()`, never return `true`.
