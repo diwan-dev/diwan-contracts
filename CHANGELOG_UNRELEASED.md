@@ -6,3 +6,32 @@
 > Released versions are listed only in [CHANGELOG.md](CHANGELOG.md).
 
 The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sections.
+
+### Added
+
+- New package `org.aristonis.diwan.contracts.validation`, the fourth exported package. It holds
+  `ValidationRule`, `Failures`, `DataAwareRule`, `ValidatorAwareRule`, `UncompromisedVerifier`,
+  `Validator`, `Factory`, `ValidatesWhenResolved`, `ValidationErrors`, `FieldErrors`,
+  `ValidationError` and `ValidationException`. A rule names itself with `ruleName()`, a lowercase
+  name made of letters, digits and underscores. Errors are structured (field, input, message,
+  rule) and grouped by field. `Validator` has six result calls; the sixth, `getMessageBag()`, runs
+  the validation once. `ValidationException.errors()` returns the grouped errors.
+- `Validator.after(ValidationRule)` adds a rule that runs once after all field rules, with the
+  whole input as its value. A rule that throws ends the run: every result call throws the same
+  exception, and a retry needs a new validator. A result call made from inside a rule throws
+  `ValidationException.runInProgress()`.
+- The validator gives one read-only view of the input to every data-aware rule, and the rule keeps
+  it without copying. `validated()` returns the keys that have a rule of their own, plus the
+  parent maps that hold them. A parent key with a rule and no ruled keys under it comes back whole.
+- New `MessageProvider`, `MessageBag` and `MessageBagException` in the `support` package.
+  `MessageBag.matching` treats `*` as a wildcard only; a key equal to the pattern text gets no
+  special rank.
+- Five error codes in `DiwanContractsErrorCode`: `VALIDATION_FAILED` (context keys `fieldCount` and
+  `errorCount`), `VALIDATION_ALREADY_RUN`, `VALIDATION_VERIFIER_UNAVAILABLE`, `MESSAGE_EMPTY`
+  (raised as `MessageBagException`) and `VALIDATION_RUN_IN_PROGRESS`. `DiwanContractsException`
+  gained protected `context(...)` helpers for subclasses.
+- New `MessageBagContract` in the test kit. It runs named checks for a message bag, under the
+  `bag.*` names. Check names do not change once shipped.
+- New `UncompromisedVerifierContract` and `VerifierSource` in the test kit. It runs named checks
+  for a verifier, under the `verifier.*` names, including that a source failure becomes
+  `verifierUnavailable()` with no cause.

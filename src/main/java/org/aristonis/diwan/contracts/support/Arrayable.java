@@ -15,6 +15,9 @@ import java.util.Map;
  * <p>"Array" in the name means plain data, not a Java array. The contract has no {@code toArray()}
  * or {@code toList()} method; {@link #toMap()} is the only form it gives.
  *
+ * <p>Thread safety: the contract sets no rule of its own; an implementation states whether
+ * {@link #toMap()} may be called from several threads at once.
+ *
  * @param <K> the key type
  * @param <V> the value type
  */

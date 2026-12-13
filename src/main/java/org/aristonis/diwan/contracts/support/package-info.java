@@ -1,10 +1,18 @@
 // --- about start ---
-// desc: Package doc: what belongs in the support package.
+// desc: Package doc: what belongs in the support package, the small interfaces for plain data
+// and for message exchange.
 // --- about end ---
 /**
- * Support contracts: small interfaces for turning objects into plain data.
+ * Support contracts: small interfaces for turning objects into plain data and for exchanging
+ * messages.
  *
- * <p>This package holds {@link org.aristonis.diwan.contracts.support.Arrayable}. It depends on the
- * JDK only. It does not hold implementations or base classes.
+ * <p>This package holds {@link org.aristonis.diwan.contracts.support.Arrayable}, {@link
+ * org.aristonis.diwan.contracts.support.MessageProvider}, {@link
+ * org.aristonis.diwan.contracts.support.MessageBag} and {@link
+ * org.aristonis.diwan.contracts.support.MessageBagException}. It depends on the JDK and the error
+ * package only. It does not hold implementations or base classes.
+ *
+ * <p>Growth rule: a method added to an interface here later is a default method, so existing
+ * implementations keep compiling.
  */
 package org.aristonis.diwan.contracts.support;

@@ -1,6 +1,7 @@
 // --- about start ---
-// desc: Tests that every shipped stable kit check name is still listed by the kits, and that no
-// stable name is missing from the pin file.
+// desc: Tests that every shipped stable kit check name (source, repository, pin, bag and
+// verifier kits) is still listed by the kits, and that no stable name is missing from the pin
+// file.
 // outline: KitCheckNamesPinTest
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
@@ -21,10 +22,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.aristonis.diwan.contracts.error.DiwanCoreErrorCode;
+import org.aristonis.diwan.contracts.support.InMemoryMessageBag;
 import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
 import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.ErrorCodePin;
+import org.aristonis.diwan.contracts.testing.MessageBagContract;
+import org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract;
 import org.junit.jupiter.api.Test;
 
 class KitCheckNamesPinTest {
@@ -130,6 +134,62 @@ class KitCheckNamesPinTest {
     }
 
     @Test
+    void bagKitStillHoldsEveryPinnedBagName() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(new MessageBagContract(InMemoryMessageBag::new).checks());
+
+        // Act
+        Set<String> missing = pinnedWithPrefix("bag.");
+        missing.removeAll(names);
+
+        // Assert
+        assertEquals(52, pinnedWithPrefix("bag.").size());
+        assertTrue(missing.isEmpty(),
+                "a shipped bag kit check name is gone or renamed: " + missing);
+    }
+
+    @Test
+    void everyStableBagNameIsPinned() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(new MessageBagContract(InMemoryMessageBag::new).checks());
+
+        // Act
+        names.removeAll(readPinned());
+
+        // Assert
+        assertTrue(names.isEmpty(),
+                "append these new stable names to kit-check-names.txt: " + names);
+    }
+
+    @Test
+    void verifierKitStillHoldsEveryPinnedVerifierName() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(verifierKit().checks());
+
+        // Act
+        Set<String> missing = pinnedWithPrefix("verifier.");
+        missing.removeAll(names);
+
+        // Assert
+        assertEquals(8, pinnedWithPrefix("verifier.").size());
+        assertTrue(missing.isEmpty(),
+                "a shipped verifier kit check name is gone or renamed: " + missing);
+    }
+
+    @Test
+    void everyStableVerifierNameIsPinned() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(verifierKit().checks());
+
+        // Act
+        names.removeAll(readPinned());
+
+        // Assert
+        assertTrue(names.isEmpty(),
+                "append these new stable names to kit-check-names.txt: " + names);
+    }
+
+    @Test
     void pinKitWithoutAColumnHasEightNamesAndNoOrderCheck() {
         // Arrange
         List<String> expected = Arrays.asList(
@@ -143,6 +203,10 @@ class KitCheckNamesPinTest {
         // Assert
         assertEquals(expected, actual);
         assertFalse(actual.contains("pin.enum.order"));
+    }
+
+    private static UncompromisedVerifierContract verifierKit() {
+        return new UncompromisedVerifierContract(source -> (value, threshold) -> true);
     }
 
     private static ErrorCodePin pinKit() {

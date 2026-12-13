@@ -27,6 +27,7 @@ class ModuleDescriptorTest {
     private static final String SUPPORT_PACKAGE = "org.aristonis.diwan.contracts.support";
     private static final String ERROR_PACKAGE = "org.aristonis.diwan.contracts.error";
     private static final String CONFIG_PACKAGE = "org.aristonis.diwan.contracts.config";
+    private static final String VALIDATION_PACKAGE = "org.aristonis.diwan.contracts.validation";
     private static final String DESCRIPTOR_FILE = "module-info.class";
 
     @Test
@@ -87,7 +88,22 @@ class ModuleDescriptorTest {
     }
 
     @Test
-    void supportErrorAndConfigAreTheOnlyExportedPackages() throws Exception {
+    void validationPackageIsExportedUnqualified() throws Exception {
+        // Arrange
+        ModuleDescriptor descriptor = readOwnDescriptor();
+
+        // Act
+        Optional<ModuleDescriptor.Exports> validation = descriptor.exports().stream()
+                .filter(exports -> exports.source().equals(VALIDATION_PACKAGE))
+                .findFirst();
+
+        // Assert
+        assertTrue(validation.isPresent());
+        assertFalse(validation.get().isQualified());
+    }
+
+    @Test
+    void supportErrorConfigAndValidationAreTheOnlyExportedPackages() throws Exception {
         // Arrange
         ModuleDescriptor descriptor = readOwnDescriptor();
 
@@ -97,8 +113,9 @@ class ModuleDescriptorTest {
                 .collect(Collectors.toSet());
 
         // Assert
-        assertEquals(3, descriptor.exports().size());
-        assertEquals(Set.of(SUPPORT_PACKAGE, ERROR_PACKAGE, CONFIG_PACKAGE), exported);
+        assertEquals(4, descriptor.exports().size());
+        assertEquals(Set.of(SUPPORT_PACKAGE, ERROR_PACKAGE, CONFIG_PACKAGE, VALIDATION_PACKAGE),
+                exported);
     }
 
     @Test

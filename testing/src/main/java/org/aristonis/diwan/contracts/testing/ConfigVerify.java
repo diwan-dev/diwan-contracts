@@ -36,23 +36,7 @@ final class ConfigVerify {
      *     {@code ConfigException} with another code or kind
      */
     static ConfigException expectConfig(ErrorCode code, Runnable action) {
-        Objects.requireNonNull(code, "code");
-        try {
-            action.run();
-        } catch (ConfigException error) {
-            Verify.isTrue(code.equals(error.errorCode()),
-                    "expected error code " + code.caseName() + " but was "
-                            + error.errorCode().caseName());
-            Verify.isTrue(code.kind() == error.errorCode().kind(),
-                    "expected error kind " + code.kind() + " but was " + error.errorCode().kind());
-            return error;
-        } catch (RuntimeException error) {
-            throw new AssertionError(
-                    "expected a ConfigException with " + code.caseName() + " but got "
-                            + error.getClass().getName(), Verify.valueFree(error));
-        }
-        throw new AssertionError("expected a ConfigException with " + code.caseName()
-                + " but nothing was thrown");
+        return Verify.expectCoded(ConfigException.class, code, action);
     }
 
     /**
@@ -88,10 +72,6 @@ final class ConfigVerify {
     static ConfigSource source(
             Function<Map<String, String>, ? extends ConfigSource> factory,
             Map<String, String> entries) {
-        ConfigSource built = factory.apply(new LinkedHashMap<>(entries));
-        if (built == null) {
-            Verify.fail("the factory returned null instead of a source");
-        }
-        return built;
+        return Verify.built(() -> factory.apply(new LinkedHashMap<>(entries)), "source");
     }
 }

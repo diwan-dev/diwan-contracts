@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory, add an after rule, read its ValidationErrors, implement or test an UncompromisedVerifier, or use a MessageBag. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, MessageBag or MessageProvider.
 ---
 
 # Use Diwan Contracts
@@ -10,14 +10,14 @@ into plain data with one method, `Map<K, V> toMap()`.
 
 ## Steps
 
-1. Add the dependency `org.aristonis:diwan-contracts:0.3.0`. Gradle (Kotlin DSL):
+1. Add the dependency `org.aristonis:diwan-contracts:0.4.0`. Gradle (Kotlin DSL):
 
    ```kotlin
-   implementation("org.aristonis:diwan-contracts:0.3.0")
+   implementation("org.aristonis:diwan-contracts:0.4.0")
    ```
 
    The error-code base in the `## Errors` section needs version 0.2.0 or later; the config package
-   and the test kit need 0.3.0 or later.
+   and the test kit need 0.3.0 or later; the validation package and `MessageBag` need 0.4.0 or later.
 
 2. On the module path, require the module in `module-info.java`. On the class path nothing else is
    needed.
@@ -36,6 +36,8 @@ into plain data with one method, `Map<K, V> toMap()`.
 Java:
 
 ```java
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.contracts.support.Arrayable;
 
@@ -50,7 +52,10 @@ public final class Point implements Arrayable<String, Integer> {
 
     @Override
     public Map<String, Integer> toMap() {
-        return Map.of("x", x, "y", y);
+        Map<String, Integer> data = new LinkedHashMap<>();
+        data.put("x", x);
+        data.put("y", y);
+        return Collections.unmodifiableMap(data);
     }
 }
 ```
@@ -83,7 +88,8 @@ import java.util.Map;
 import org.aristonis.diwan.contracts.support.Arrayable;
 
 static Object toPlain(Object value) {
-    if (value instanceof Arrayable<?, ?> arrayable) {
+    if (value instanceof Arrayable<?, ?>) {
+        Arrayable<?, ?> arrayable = (Arrayable<?, ?>) value;
         Map<Object, Object> result = new LinkedHashMap<>();
         arrayable.toMap().forEach((key, nested) -> result.put(key, toPlain(nested)));
         return result;
@@ -253,7 +259,8 @@ val text: String = ConfigValues.nativeText(key, scalar)
 Java:
 
 ```java
-import java.util.List;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Map;
 import org.aristonis.diwan.contracts.config.ConfigRepository;
 
@@ -263,9 +270,12 @@ public final class AppConfig implements ConfigRepository {
 
 ConfigRepository repository = new AppConfig();
 repository.set("app.name", "Billing");
-repository.set("app.servers", List.of("a", "b"));
+repository.set("app.servers", Arrays.asList("a", "b"));
 repository.push("app.servers", "c");
-repository.setAll(Map.of("db.host", "localhost", "db.port", 5432));
+Map<String, Object> db = new HashMap<>();
+db.put("db.host", "localhost");
+db.put("db.port", 5432);
+repository.setAll(db);
 boolean present = repository.has("db.host");
 ```
 
@@ -295,7 +305,7 @@ one `AssertionError`.
 The kit is the separate artifact `org.aristonis:diwan-contracts-testing`. Gradle (Kotlin DSL):
 
 ```kotlin
-testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
+testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
 ```
 
 Maven:
@@ -304,7 +314,7 @@ Maven:
 <dependency>
     <groupId>org.aristonis</groupId>
     <artifactId>diwan-contracts-testing</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -433,6 +443,232 @@ So `contextKeys()` must iterate in declaration order: back it with a `LinkedHash
 
 A planned change to a shipped code edits the enum and its pin line in the same commit, with a
 BREAKING entry in the change log. The kit stops silent drift, not a planned change.
+
+## Write a rule
+
+`ValidationRule` (package `org.aristonis.diwan.contracts.validation`) checks one value. Write
+`ruleName()` and `validate(attribute, value, fail)`. Call `fail.fail(message)` to report a failure for
+the rule's own attribute, or `fail.fail(attribute, message)` for another one. A message is used as
+given (only `:attribute` is replaced, by the field's display name) and must never contain the value.
+`ruleName()` returns the same text on every call and matches `[a-z][a-z0-9_]*`: a lowercase letter
+first, then lowercase letters, digits and underscores, no dot and no colon.
+
+A missing attribute reaches only a rule whose `implicit()` returns `true` (the default is `false`). A
+value that is present and `null` is passed as `null`. A value of the wrong type is a failure of the
+rule, not an exception. A rule must not throw for bad input. If a rule does throw, the run ends: the
+first result call throws that exception and every later result call throws the same one without
+running anything, so retry with a new validator.
+
+Java (API 28 safe: no pattern `instanceof`):
+
+```java
+import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+public final class MinLength implements ValidationRule {
+    private final int length;
+
+    public MinLength(int length) {
+        this.length = length;
+    }
+
+    @Override
+    public String ruleName() {
+        return "min_length";
+    }
+
+    @Override
+    public void validate(String attribute, Object value, Failures fail) {
+        if (!(value instanceof String) || ((String) value).length() < length) {
+            fail.fail("The :attribute is too short.");
+        }
+    }
+}
+```
+
+Kotlin:
+
+```kotlin
+import org.aristonis.diwan.contracts.validation.Failures
+import org.aristonis.diwan.contracts.validation.ValidationRule
+
+class MinLength(private val length: Int) : ValidationRule {
+
+    override fun ruleName(): String = "min_length"
+
+    override fun validate(attribute: String, value: Any?, fail: Failures) {
+        if (value !is String || value.length < length) {
+            fail.fail("The :attribute is too short.")
+        }
+    }
+}
+```
+
+`:attribute` in a message is replaced with the field's display name. No other placeholder exists.
+
+A rule can also implement `DataAwareRule` (`setData(Map<String, Object>)`) to read the whole input,
+or `ValidatorAwareRule` (`setValidator(Validator)`) to reach the validator. The validator builds one
+read-only copy of the input and passes that same view to every data-aware rule, before each validate
+call. Keep the map as given and never copy it; any change throws `UnsupportedOperationException`.
+A data-aware or validator-aware rule holds state, so never share one instance between validators.
+
+An after rule is an ordinary `ValidationRule` registered with `validator.after(rule)`. It runs once
+after all field rules, with attribute `""` and the read-only input map as its value. It reports with
+`fail.fail(attribute, message)`; `fail.fail(message)` records under `""`. Its errors carry its
+`ruleName()`, and it may also implement `DataAwareRule`.
+
+## Validate and read errors
+
+`Factory.make(data, rules)` builds a `Validator`. A rule key may hold `*` as a whole path segment
+(`tags.*`): the rule runs for each existing list item or map value and gets the concrete path, such
+as `tags.1`. Nothing runs when there are no items.
+
+The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or `getMessageBag()`
+runs every rule once. Later calls return the same result. Calling `sometimes(...)` or `after(...)`
+after the run throws `ValidationException` with code `VALIDATION_ALREADY_RUN`. A result call made
+from inside a rule (while the run is in progress) throws `ValidationException.runInProgress()`,
+code `VALIDATION_RUN_IN_PROGRESS`.
+
+Java:
+
+```java
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import org.aristonis.diwan.contracts.validation.Factory;
+import org.aristonis.diwan.contracts.validation.ValidationErrors;
+import org.aristonis.diwan.contracts.validation.ValidationException;
+import org.aristonis.diwan.contracts.validation.ValidationRule;
+import org.aristonis.diwan.contracts.validation.Validator;
+
+Validator validator = factory.make(
+        Collections.<String, Object>singletonMap("name", "Al"),
+        Collections.singletonMap(
+                "name", Collections.<ValidationRule>singletonList(new MinLength(3))),
+        Collections.singletonMap(
+                "name.min_length", "Use at least 3 characters for :attribute."),
+        Collections.singletonMap("name", "full name"));
+
+if (validator.fails()) {
+    ValidationErrors errors = validator.errors();
+    String message = errors.field("name").rule("min_length").get().message();
+    Object input = errors.field("name").first().get().input();
+}
+
+try {
+    Map<String, Object> clean = validator.validate();
+} catch (ValidationException e) {
+    int count = e.errors().count();
+}
+```
+
+Kotlin:
+
+```kotlin
+import org.aristonis.diwan.contracts.validation.Factory
+import org.aristonis.diwan.contracts.validation.ValidationException
+
+val validator = factory.make(
+    mapOf("name" to "Al"),
+    mapOf("name" to listOf(MinLength(3))),
+    mapOf("name.min_length" to "Use at least 3 characters for :attribute."),
+    mapOf("name" to "full name"),
+)
+
+if (validator.fails()) {
+    val errors = validator.errors()
+    val message: String = errors.field("name").rule("min_length").get().message()
+    val input: Any? = errors.field("name").first().get().input()
+}
+
+try {
+    val clean: Map<String, Any?> = validator.validate()
+} catch (e: ValidationException) {
+    val count: Int = e.errors().count()
+}
+```
+
+- `errors()` groups by field in insertion order. `FieldErrors.rule(name)` looks up by `ruleName()`.
+- A `ValidationError` has `field()`, `input()` (the raw value, `null` when missing), `message()` and
+  `rule()` (the rule object). `failed()` returns `Map<String, List<ValidationRule>>`.
+- A key `<field>.<ruleName>` in `messages` (split at the last dot) replaces that rule's text for that
+  field. `attributes` maps a field to a display name.
+- `validated()` (and `validate()`) return the present input keys that have a rule of their own, plus
+  the parent maps that hold them. A parent key ruled alone comes back whole, because its value is
+  what its rule checked. When a parent and keys under it both have rules, only the ruled keys under
+  it come back.
+- `ValidationException` has the codes `VALIDATION_FAILED` (kind `DATA`), `VALIDATION_ALREADY_RUN`
+  (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`) and `VALIDATION_VERIFIER_UNAVAILABLE`
+  (kind `TRANSIENT`). `ValidatesWhenResolved.validateResolved()` returns on a pass and throws
+  `VALIDATION_FAILED` on a failure. Its `errors()` is a frozen
+  copy and is empty after deserialization. Its message is constant.
+- If a `sometimes()` condition throws, the exception leaves `sometimes(...)` and the validator stays
+  usable. If a rule (a field rule or an after rule) throws, the first result call throws it, and
+  every later result call throws the same exception again without running anything.
+- `UncompromisedVerifier.verify(value, threshold)` returns `true` when the value was seen at most
+  `threshold` times. An empty value returns `false` without asking. An unreachable answer becomes
+  `ValidationException.verifierUnavailable()`. A negative threshold throws
+  `IllegalArgumentException`. To check your own verifier, run
+  `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()` from the testing
+  artifact. The kit gives each check a `VerifierSource` (`timesSeen(CharSequence)`) that also throws
+  `VerifierSource.Unreachable` and `VerifierSource.ErrorAnswer`; your verifier must turn each into
+  `ValidationException.verifierUnavailable()` with no cause. Check names are
+  `verifier.<group>.<rule>`.
+- `input()` always returns the raw value. Hiding sensitive input is the app's job. Do not log or
+  serialize `errors()`. Field paths are not sanitized, so encode them before logging. The `toString`
+  of every error and result type prints counts only.
+- `ValidationException.errors()` is transient: never deserialize untrusted data into it.
+
+## Message bag
+
+`MessageBag` (package `org.aristonis.diwan.contracts.support`) keeps lists of messages under keys.
+`Validator` gives one through `getMessageBag()` (it extends `MessageProvider`). Any type that
+implements `MessageProvider` can be merged into a bag.
+
+Java:
+
+```java
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.aristonis.diwan.contracts.support.MessageBag;
+
+bag.add("name", "Required.")
+   .add("name", "Too short.")
+   .merge(Collections.singletonMap("email", Collections.singletonList("Invalid.")))
+   .merge(validator);
+
+boolean any = bag.has("name");
+Optional<String> first = bag.first("name");
+List<String> all = bag.get("name");
+Map<String, List<String>> matched = bag.matching("na*");
+bag.forget("name");
+```
+
+Kotlin:
+
+```kotlin
+import java.util.Optional
+import org.aristonis.diwan.contracts.support.MessageBag
+
+bag.add("name", "Required.")
+    .add("name", "Too short.")
+    .merge(mapOf("email" to listOf("Invalid.")))
+    .merge(validator)
+
+val any: Boolean = bag.has("name")
+val first: Optional<String> = bag.first("name")
+val all: List<String> = bag.get("name")
+val matched: Map<String, List<String>> = bag.matching("na*")
+bag.forget("name")
+```
+
+`matching(pattern)` treats `*` as a wildcard and matches nothing else specially: a key equal to the
+pattern text gets no priority, and a `*` inside a key is plain text. Use `get(key)` for one exact key.
+`add` with an empty message throws `MessageBagException` (code `MESSAGE_EMPTY`, kind `USAGE`, context
+key `key`). Bag keys are not sanitized. To check your own bag, run the kit `MessageBagContract` in the
+testing artifact with `verifyAll()`; its check names start with `bag.`.
 
 ## Config rules
 

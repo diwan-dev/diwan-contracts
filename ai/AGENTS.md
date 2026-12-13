@@ -4,7 +4,12 @@ Diwan Contracts (`org.aristonis:diwan-contracts`) is a set of shared Java interf
 types that the Diwan libraries implement and accept. It has no runtime dependency. It runs on
 Java 17 or later and on Android 9 (API 28) or later. It holds `Arrayable<K, V>`, the error
 package (`DiwanException`, `ErrorKind`, the error codes) and the config package (`ConfigSource`,
-`ConfigRepository`, `ConfigKeys`, `ConfigException`) with a test kit for config sources.
+`ConfigRepository`, `ConfigKeys`, `ConfigException`) with a test kit for config sources. It also
+holds the validation package (`ValidationRule`, `Failures`, `Validator`, `Factory`,
+`ValidationErrors`, `ValidationException`, `ValidatesWhenResolved`, `DataAwareRule`,
+`ValidatorAwareRule`, `UncompromisedVerifier`) and the support types `MessageBag` and
+`MessageProvider`, with test kits for message bags (`MessageBagContract`) and for verifiers
+(`UncompromisedVerifierContract`).
 
 ## Entry point
 
@@ -40,6 +45,77 @@ can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()
 supplier of an empty repository). A repository calls `ConfigValues.copyForSet` or
 `ConfigValues.checkElement` before its lock, and `ConfigValues.nativeText` for the text view.
 
+## Validation entry point
+
+`org.aristonis.diwan.contracts.validation.ValidationRule` is one check on one attribute. Implement
+`validate(String attribute, Object value, Failures fail)` and `ruleName()`; `implicit()` is
+`false` unless you override it. `ruleName()` returns the same text every time and matches
+`[a-z][a-z0-9_]*` (no dot, no colon). A missing attribute reaches only implicit rules. A present `null`
+is passed as `null`. Report a problem only through `fail.fail(message)` (the rule's own
+attribute) or `fail.fail(attribute, message)` (another attribute). A wrong-typed value is a rule
+failure, not an exception. The message is used as given (only `:attribute` is replaced, by the
+display name from `attributes`), so it never contains the input. A rule that throws ends the run:
+the first result call throws that exception, every later result call throws the same one without
+running anything, and a retry needs a new validator. A result call made from inside a rule throws
+`ValidationException.runInProgress()` (`VALIDATION_RUN_IN_PROGRESS`).
+
+A rule that implements `DataAwareRule` gets `setData(Map<String, Object>)` before each validate
+call. The map is one read-only view shared by every data-aware rule: keep it as given, never copy
+it, and never share the rule between validators. `ValidatorAwareRule.setValidator(Validator)` gives
+the rule its validator.
+
+Build a validator with `Factory.make(data, rules)` or `Factory.make(data, rules, messages,
+attributes)`. A `messages` key `<field>.<ruleName>` (split at the last dot) replaces that rule's text for that field. An
+`attributes` entry maps a field to a display name that replaces `:attribute` in message text;
+no other placeholder exists. A rule key can hold `*` as a whole path segment: it matches each
+existing list item or map value, and the rule gets the concrete path (`tags.1`). With no items,
+nothing runs.
+
+The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or
+`getMessageBag()` runs every rule once. Later calls return the same result. `after(ValidationRule)`
+registers a rule that runs once after all field rules; it is called with attribute `""` and the
+read-only input map as its value, reports with `fail.fail(attribute, message)` (`fail(message)`
+records under `""`), its errors carry its `ruleName()`, and it may also implement `DataAwareRule`.
+`validated()` returns the present input keys that have a rule of their own, plus the parent maps
+that hold them. A parent key ruled alone comes back whole, because its value is what its rule
+checked; when a parent and keys under it both have rules, only the ruled keys under it come back.
+`errors()` returns
+`ValidationErrors` grouped by field in insertion order; `FieldErrors.rule(name)` looks up by
+`ruleName()`. Each `ValidationError` gives `field()`, `input()` (the raw value, `null` when
+missing), `message()` and `rule()`. `failed()` is a `Map<String, List<ValidationRule>>`.
+
+`validate()` throws `ValidationException` on failure. Catch it and classify by `errorCode()`:
+`VALIDATION_FAILED` (kind `DATA`, context `fieldCount` and `errorCount`),
+`VALIDATION_ALREADY_RUN` (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`) and
+`VALIDATION_VERIFIER_UNAVAILABLE` (kind `TRANSIENT`, no cause). `errors()` of the exception is a frozen copy with a constant message.
+`ValidatesWhenResolved.validateResolved()` returns on a pass and throws `VALIDATION_FAILED`.
+
+`UncompromisedVerifier.verify(CharSequence value, int threshold)` returns `true` when the value
+was seen at most `threshold` times. A value of length 0 returns `false` without asking. An
+unreachable or failing answer is `verifierUnavailable()`; other `RuntimeException`s propagate; a
+negative threshold is an `IllegalArgumentException`.
+
+`MessageBag` (package `support`) holds messages by key; `matching(pattern)` treats `*` as a
+wildcard and nothing else (a key equal to the pattern text has no special rank; use `get(key)` for
+one exact key); `MessageBagException` has the code
+`MESSAGE_EMPTY` (kind `USAGE`, context key `key`). To test your own bag, add
+`org.aristonis:diwan-contracts-testing` as a test dependency and run
+`new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks in `BagAddChecks`,
+`BagMergeChecks`, `BagReadChecks`, `BagOrderChecks`, `BagMatchingChecks` and `BagSafetyChecks`.
+
+To test your own `UncompromisedVerifier`, run
+`new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`. The kit passes
+each check a `VerifierSource` (`timesSeen(CharSequence)`) that your verifier must ask for the
+count; it also throws `VerifierSource.Unreachable` and `VerifierSource.ErrorAnswer`, and your
+verifier must turn each into `ValidationException.verifierUnavailable()` with no cause. Check
+names are `verifier.<group>.<rule>`.
+
+Field paths and bag keys are not sanitized. The `toString` of every error and result type prints
+counts only, never a field name, key or value. Do not log or serialize `errors()`: `input()`
+always returns the raw value, and masking sensitive input is the application's job. Encode field
+paths and bag keys before logging them. `ValidationException` keeps its errors transient (empty
+after deserialization); never deserialize untrusted data into it.
+
 ## Rules
 
 Always:
@@ -64,6 +140,10 @@ Always:
   approximate.
 - Treat a stored `null` as empty, the same as a missing key.
 - Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, and `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`.
+- Run `MessageBagContract.verifyAll()` against every `MessageBag` you write.
+- Build every `ValidationErrors` implementation immutable.
+- Fail closed in an `UncompromisedVerifier`: when you cannot get an answer, throw
+  `ValidationException.verifierUnavailable()`, never return `true`.
 
 Never:
 
@@ -79,6 +159,12 @@ Never:
   may grow, never shrink.
 - Change or remove a shipped error code except on purpose, as a BREAKING change (minor bump while
   0.x, major from 1.0). Never reuse a removed code. Add a new code instead.
+- Put the input value in a rule's failure message.
+- Throw for a wrong-typed value in a rule. Report it through `fail`.
+- Call `sometimes` or `after` after the first result call. It throws `VALIDATION_ALREADY_RUN`.
+- Call a result method from inside a rule. It throws `VALIDATION_RUN_IN_PROGRESS`.
+- Copy the data map in a `DataAwareRule`, or share one rule instance between validators.
+- Rely on `errors()` of a deserialized `ValidationException`. It is empty after deserialization.
 - Return or log `originalMessage()`. It can hold row values or personal data, so use it for local
   debugging only.
 

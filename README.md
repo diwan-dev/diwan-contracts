@@ -12,12 +12,19 @@ Version 0.3.0 adds the config package `org.aristonis.diwan.contracts.config`: a 
 configuration values by dot-separated keys, with typed reads, and a repository that can change at
 run time. It also adds the test kit artifact `org.aristonis:diwan-contracts-testing`.
 
+Version 0.4.0 adds the validation package `org.aristonis.diwan.contracts.validation`, which holds
+the rule and error types that validation libraries share, and the support package
+`org.aristonis.diwan.contracts.support` with `MessageProvider`, `MessageBag` and
+`MessageBagException`. The validation package also holds `ValidatesWhenResolved`, `DataAwareRule`,
+`ValidatorAwareRule` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
+checking a message bag and `UncompromisedVerifierContract` for checking a verifier.
+
 ## Install
 
 Gradle (Kotlin DSL):
 
 ```kotlin
-implementation("org.aristonis:diwan-contracts:0.3.0")
+implementation("org.aristonis:diwan-contracts:0.4.0")
 ```
 
 Maven:
@@ -26,7 +33,7 @@ Maven:
 <dependency>
   <groupId>org.aristonis</groupId>
   <artifactId>diwan-contracts</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
 </dependency>
 ```
 
@@ -39,6 +46,8 @@ use it to convert any Diwan object into a `Map` without knowing its class. "Arra
 means plain data, not a Java array: the contract has no `toArray()` or `toList()`, only `toMap()`.
 
 ```java
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.contracts.support.Arrayable;
 
@@ -53,7 +62,10 @@ public final class Point implements Arrayable<String, Integer> {
 
     @Override
     public Map<String, Integer> toMap() {
-        return Map.of("x", x, "y", y);
+        Map<String, Integer> data = new LinkedHashMap<>();
+        data.put("x", x);
+        data.put("y", y);
+        return Collections.unmodifiableMap(data);
     }
 }
 ```
@@ -74,17 +86,17 @@ typed reads such as `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum` an
 and `getStringList` for indexed lists. `ConfigRepository` adds `set`, `setAll`, `prepend`, `push`
 and `has`, and it is an `Arrayable<String, Object>`. `ConfigKeys` checks key syntax,
 `ConfigValues` checks and renders the values a repository stores, and `ConfigException` is the
-error type. The config package needs version 0.3.0 or later. Each error carries a code such as `CONFIG_KEY_MISSING` and
-names the key and the type, never the value.
+error type. The config package needs version 0.3.0 or later. Each error carries a code such as
+`CONFIG_KEY_MISSING` and names the key and the type, never the value.
 
 The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, in the package
 `org.aristonis.diwan.contracts.testing`. It holds `ConfigSourceContract`,
-`ConfigRepositoryContract` (the repository kit takes a supplier of an empty repository) and
-`ContractCheck`, and it is not part of the main JAR. Add it to the
-test classpath in Gradle with:
+`ConfigRepositoryContract` (the repository kit takes a supplier of an empty repository),
+`MessageBagContract`, `UncompromisedVerifierContract` (with its `VerifierSource`), `ContractCheck`
+and `ErrorCodePin`. It is not part of the main JAR. Add it to the test classpath in Gradle with:
 
 ```kotlin
-testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
+testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
 ```
 
 or in Maven with:
@@ -93,7 +105,7 @@ or in Maven with:
 <dependency>
     <groupId>org.aristonis</groupId>
     <artifactId>diwan-contracts-testing</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -117,6 +129,82 @@ public final class Server {
     }
 }
 ```
+
+### Validation
+
+`ValidationRule` checks one attribute. A rule names itself with `ruleName()` and checks the
+value in `validate(attribute, value, fail)`. It reports a problem through the `Failures` object:
+`fail(message)` marks the rule's own attribute, and `fail(attribute, message)` marks another
+attribute. The message is used as given, except that `:attribute` is replaced by the field's display
+name, and it never contains the input value. `ruleName()` returns the same text on every call and
+matches `[a-z][a-z0-9_]*`: a lowercase letter first, then lowercase letters, digits and underscores,
+with no dot and no colon.
+
+A rule does not run for a missing attribute unless `implicit()` returns `true`. The default is
+`false`. A null value that is present is passed to the rule as `null`. A value of the wrong type
+is a rule failure, not an exception. A rule that throws ends the run: the first result call throws
+that exception, every later result call throws the same one without running anything, and a retry
+needs a new validator. A result call made from inside a rule throws
+`ValidationException.runInProgress()` (code `VALIDATION_RUN_IN_PROGRESS`).
+
+```java
+import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+public final class NotBlankRule implements ValidationRule {
+    @Override
+    public String ruleName() {
+        return "not_blank";
+    }
+
+    @Override
+    public void validate(String attribute, Object value, Failures fail) {
+        if (value == null || value.toString().trim().isEmpty()) {
+            fail.fail("This value is required.");
+        }
+    }
+}
+```
+
+A rule that also implements `DataAwareRule` receives the input through `setData(Map)`. The
+validator builds one read-only copy of the input and passes that same view to every data-aware
+rule, so the rule keeps it as given and never copies it. Such a rule holds state, so one instance
+must not be shared between validators. `ValidatorAwareRule` gives a rule its `Validator` the same
+way.
+
+`Validator` runs its rules once and returns the result from `fails()`, `errors()`, `failed()`,
+`validated()` or `validate()`. `errors()` gives a `ValidationErrors` object grouped by field, and
+each `ValidationError` gives the field, the raw input, the message and the rule.
+`after(ValidationRule)` registers a rule that runs once after all field rules. It is called with the
+attribute `""` and the read-only input map as its value, reports with `fail(attribute, message)`
+(`fail(message)` records under `""`), and its errors carry its `ruleName()`. `validated()` returns
+the present input keys that have a rule of their own, plus the parent maps that hold them. A parent
+key ruled alone comes back whole, because its value is what its rule checked; when a parent and keys
+under it both have rules, only the ruled keys under it come back. A failed validation can be raised
+as a `ValidationException`, whose `errors()` returns a copy of the errors. The text of these types
+never includes a field name or a value. Do not log or serialize `errors()`, because each `input()`
+is the raw value; encode field paths before logging them; and never deserialize untrusted data into
+a `ValidationException`, whose errors are empty after deserialization.
+`ValidatesWhenResolved.validateResolved()` returns on a pass and throws `ValidationException` on a
+failure.
+
+`UncompromisedVerifier` is the interface the application implements when it checks a value
+against a list of known exposed values. The contract only defines the call. The application
+decides how to check, and it decides how to mask sensitive input. The `input()` method always
+returns the raw value. `verify(value, threshold)` returns `true` when the value was seen at most
+`threshold` times, returns `false` for an empty value without asking, and throws
+`ValidationException.verifierUnavailable()` when the source cannot answer, so it never passes
+silently. Run `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()` to
+check an implementation.
+
+### Message bag
+
+`MessageBag` holds messages under string keys. It has `add`, `merge`, `get`, `first`, `has`,
+`matching`, `forget` and `all`. `matching(pattern)` treats `*` as a wildcard and nothing else: a key
+equal to the pattern text gets no special rank, so use `get(key)` for one exact key.
+`MessageProvider` is the interface for any object that gives a bag. `MessageBagException` reports
+misuse, such as adding an empty message, and its error code names the key. Bag keys are not
+sanitized, so an application must not put untrusted text in a key.
 
 ## Errors
 

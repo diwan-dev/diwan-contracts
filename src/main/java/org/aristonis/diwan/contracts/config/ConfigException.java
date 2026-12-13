@@ -5,7 +5,6 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
@@ -198,18 +197,5 @@ public final class ConfigException extends DiwanContractsException {
                 DiwanContractsErrorCode.CONFIG_ENUM_UNAVAILABLE,
                 "Configuration enum constants are not available: " + typeName,
                 context(TYPE, typeName));
-    }
-
-    private static Map<String, Object> context(String key, Object value) {
-        Map<String, Object> context = new LinkedHashMap<>();
-        context.put(key, value);
-        return context;
-    }
-
-    private static Map<String, Object> context(
-            String firstKey, Object firstValue, String secondKey, Object secondValue) {
-        Map<String, Object> context = context(firstKey, firstValue);
-        context.put(secondKey, secondValue);
-        return context;
     }
 }

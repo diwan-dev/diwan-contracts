@@ -1,13 +1,17 @@
 // --- about start ---
-// desc: Generic assertion helpers shared by the check groups of the kit; a failure is an
-// AssertionError.
-// outline: fail, isTrue, noProblems, same, expectNpe, valueFree, entries
+// desc: Generic assertion helpers shared by the check groups of the kit, including the coded
+// exception check and the factory null guard; a failure is an AssertionError.
+// outline: fail, isTrue, noProblems, same, expectNpe, expectCoded, built, valueFree, entries
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
+import org.aristonis.diwan.contracts.error.DiwanException;
+import org.aristonis.diwan.contracts.error.ErrorCode;
 
 /**
  * The generic assertion helpers of the kits: plain methods that throw {@link AssertionError}, so a
@@ -128,6 +132,66 @@ final class Verify {
                     valueFree(error));
         }
         throw new AssertionError("expected a NullPointerException but nothing was thrown");
+    }
+
+    /**
+     * Runs an action that must throw an exception of a given type with a given error code.
+     *
+     * <p>The code and its kind are both checked, and the code is written once for every kit. The
+     * failure messages name the type and the code only and never repeat the message of an
+     * unexpected exception, because that message can quote a value.
+     *
+     * @param <E> the exception type the action must throw
+     * @param type the exception class the action must throw; not null
+     * @param code the error code the exception must carry, with its kind; not null
+     * @param action the action expected to throw; not null
+     * @return the exception thrown, so the caller can check it further; never null
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws AssertionError if the action does not throw, throws an exception of another type, or
+     *     throws one of {@code type} with another code or kind
+     */
+    static <E extends DiwanException> E expectCoded(
+            Class<E> type, ErrorCode code, Runnable action) {
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(action, "action");
+        String name = type.getSimpleName();
+        try {
+            action.run();
+        } catch (RuntimeException error) {
+            if (!type.isInstance(error)) {
+                throw new AssertionError(
+                        "expected a " + name + " with " + code.caseName() + " but got "
+                                + error.getClass().getName(), valueFree(error));
+            }
+            E coded = type.cast(error);
+            isTrue(code.equals(coded.errorCode()),
+                    "expected error code " + code.caseName() + " but was "
+                            + coded.errorCode().caseName());
+            isTrue(code.kind() == coded.errorCode().kind(),
+                    "expected error kind " + code.kind() + " but was " + coded.errorCode().kind());
+            return coded;
+        }
+        throw new AssertionError(
+                "expected a " + name + " with " + code.caseName() + " but nothing was thrown");
+    }
+
+    /**
+     * Builds one object from the factory of the implementation under test and rejects null.
+     *
+     * @param <T> the type the factory builds
+     * @param factory the implementation's factory; not null
+     * @param what the thing built, named in the failure message
+     * @return the object the factory returned; never null
+     * @throws NullPointerException if {@code factory} is {@code null}
+     * @throws AssertionError if the factory returns {@code null}
+     */
+    static <T> T built(Supplier<? extends T> factory, String what) {
+        T result = Objects.requireNonNull(factory, "factory").get();
+        if (result == null) {
+            fail("the factory returned null instead of a " + what);
+        }
+        return result;
     }
 
     /**

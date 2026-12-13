@@ -13,5 +13,8 @@
  * {@code DiwanContractsErrorCode}. Other packages define their own codes and exceptions, and each
  * maps outside errors, such as driver errors, to its own codes in its own code. It depends on the
  * JDK only.
+ *
+ * <p>Growth rule: a method added to {@code ErrorCode} or {@code DiwanException} later must be a
+ * {@code default} method, so existing implementations keep compiling.
  */
 package org.aristonis.diwan.contracts.error;

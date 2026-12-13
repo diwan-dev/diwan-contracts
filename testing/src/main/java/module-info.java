@@ -1,9 +1,8 @@
 // --- about start ---
-// desc: Module descriptor of diwan-contracts-testing: the contract test kit of the config
-// contracts.
+// desc: Module descriptor of diwan-contracts-testing: the test kit of the Diwan contracts.
 // --- about end ---
 /**
- * The test kit of the Diwan config contracts.
+ * The test kit of the Diwan contracts.
  */
 module org.aristonis.diwan.contracts.testing {
     requires transitive org.aristonis.diwan.contracts;

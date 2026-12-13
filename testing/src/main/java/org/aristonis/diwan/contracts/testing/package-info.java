@@ -1,14 +1,20 @@
 // --- about start ---
-// desc: Package doc: the contract test kit of the config contracts and the error-code pin kit,
-// shipped in the testing artifact.
+// desc: Package doc: the contract test kit of the config contracts, the message bag contract, the
+// uncompromised verifier contract and the error-code pin kit, shipped in the testing artifact.
 // --- about end ---
 /**
- * The contract test kit for the config contracts and the error-code pin kit.
+ * The contract test kit for the config contracts, the message bag contract, the uncompromised
+ * verifier contract and the error-code pin kit.
  *
  * <p>This package holds {@link org.aristonis.diwan.contracts.testing.ConfigSourceContract}, which
  * runs every rule of the source contract against an implementation, and {@link
  * org.aristonis.diwan.contracts.testing.ConfigRepositoryContract}, which does the same for the
- * repository contract. {@link org.aristonis.diwan.contracts.testing.ErrorCodePin} checks the
+ * repository contract. {@link org.aristonis.diwan.contracts.testing.MessageBagContract} does the
+ * same for the message bag, and {@link
+ * org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract} does the same for the
+ * verifier, handing the verifier under test a {@link
+ * org.aristonis.diwan.contracts.testing.VerifierSource} that the kit controls. {@link
+ * org.aristonis.diwan.contracts.testing.ErrorCodePin} checks the
  * error-code enums of one package against that package's pin file, rule by rule. Each rule of
  * every kit is one {@link org.aristonis.diwan.contracts.testing.ContractCheck}, a named rule that
  * throws a plain {@link java.lang.AssertionError} when it is broken. The kit ships in the separate
@@ -19,6 +25,9 @@
  * <p>The kit moves with the contract version. When the forms a contract accepts grow, the matching
  * checks change in the same release, and the release notes name them. A kit class runs every check
  * with {@code verifyAll()} except {@code source.typed.enumTurkishLocale}, which sets the JVM
- * default locale and is run on its own from {@code checks()}.
+ * default locale and is run on its own from {@code checks()}. The {@code bag.} checks of {@code
+ * MessageBagContract} are all run by {@code verifyAll()}, and the message bag has no locale
+ * check. The {@code verifier.} checks of {@code UncompromisedVerifierContract} are all run by
+ * {@code verifyAll()} too.
  */
 package org.aristonis.diwan.contracts.testing;

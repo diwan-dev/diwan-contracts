@@ -2,7 +2,9 @@
 // desc: The diwan.contracts error codes for configuration and contract misuse.
 // outline: CONFIG_KEY_MISSING, CONFIG_VALUE_INVALID, CONFIG_NOT_A_LIST, CONFIG_SET_CONFLICT,
 // CONFIG_UNSUPPORTED_TYPE, CONFIG_UNSUPPORTED_VALUE, CONFIG_KEY_MALFORMED, CONFIG_KEYS_CLASH,
-// CONFIG_ENUM_AMBIGUOUS, CONFIG_ENUM_UNAVAILABLE
+// CONFIG_ENUM_AMBIGUOUS, CONFIG_ENUM_UNAVAILABLE, VALIDATION_FAILED, VALIDATION_ALREADY_RUN,
+// VALIDATION_VERIFIER_UNAVAILABLE, MESSAGE_EMPTY,
+// VALIDATION_RUN_IN_PROGRESS
 // --- about end ---
 package org.aristonis.diwan.contracts.error;
 
@@ -14,10 +16,11 @@ import java.util.Set;
 /**
  * The error codes of the contracts package, in the {@code diwan.contracts} namespace.
  *
- * <p>The area word is part of each constant name, here {@code CONFIG_}, because later areas append
- * their own codes to this enum. A shipped code changes or is removed only on purpose, as a
- * BREAKING change, and a removed code is never reused; new constants go last. Context keys name
- * what a context entry holds; they never carry a value.
+ * <p>The area word is part of each constant name, here {@code CONFIG_}, {@code VALIDATION_} and
+ * {@code MESSAGE_}, because later areas append their own codes to this enum. A shipped code
+ * changes or is removed only on purpose, as a BREAKING change, and a removed code is never
+ * reused; new constants go last. Context keys name what a context entry holds; they never carry
+ * a value.
  */
 public enum DiwanContractsErrorCode implements ErrorCode {
 
@@ -97,7 +100,39 @@ public enum DiwanContractsErrorCode implements ErrorCode {
      * The constants of an enum type cannot be listed, because a shrinker removed the values method;
      * the context key {@code type} holds the class name of the enum type.
      */
-    CONFIG_ENUM_UNAVAILABLE(ErrorKind.CONFIG, "type");
+    CONFIG_ENUM_UNAVAILABLE(ErrorKind.CONFIG, "type"),
+
+    /**
+     * Validation ran and at least one rule failed.
+     *
+     * <p>The context key {@code fieldCount} holds the number of fields with an error and
+     * {@code errorCount} the total number of errors; the errors themselves are read from
+     * {@code ValidationException.errors()} and never appear in a message or a context.
+     */
+    VALIDATION_FAILED(ErrorKind.DATA, "fieldCount", "errorCount"),
+
+    /**
+     * {@code sometimes} or {@code after} was called on a validator that has already run.
+     */
+    VALIDATION_ALREADY_RUN(ErrorKind.USAGE),
+
+    /**
+     * A verifier could not reach its source of compromised values, so it could not answer.
+     * The error carries no cause and no address.
+     */
+    VALIDATION_VERIFIER_UNAVAILABLE(ErrorKind.TRANSIENT),
+
+    /**
+     * An empty message was given to a message bag.
+     *
+     * <p>The context key {@code key} holds the key it was meant for.
+     */
+    MESSAGE_EMPTY(ErrorKind.USAGE, "key"),
+
+    /**
+     * A result call was made while the validation run is in progress.
+     */
+    VALIDATION_RUN_IN_PROGRESS(ErrorKind.USAGE);
 
     private static final String NAMESPACE = "diwan.contracts";
 

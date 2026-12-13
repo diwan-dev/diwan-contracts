@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Test helper that prints a failure with every cause and suppressed exception, to check
 // that a value stays out of the whole trace.
-// outline: KitFailureTrace
+// outline: KitFailureTrace, fullTrace, assertNoValue
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -10,7 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
-final class KitFailureTrace {
+/**
+ * Prints a failure with every cause and suppressed exception, to check that a value stays out of
+ * the whole trace.
+ *
+ * <p>Thread safety: stateless; every method may be called from any thread.
+ */
+public final class KitFailureTrace {
 
     private KitFailureTrace() {}
 
@@ -20,7 +26,7 @@ final class KitFailureTrace {
      * @param failure the failure to print
      * @return the full printed trace; never null
      */
-    static String fullTrace(Throwable failure) {
+    public static String fullTrace(Throwable failure) {
         StringWriter text = new StringWriter();
         failure.printStackTrace(new PrintWriter(text));
         return text.toString();
@@ -32,7 +38,7 @@ final class KitFailureTrace {
      * @param failure the failure to search
      * @param value the text that must not appear
      */
-    static void assertNoValue(Throwable failure, String value) {
+    public static void assertNoValue(Throwable failure, String value) {
         assertFalse(fullTrace(failure).contains(value), "the trace carries a value it must not");
     }
 }
