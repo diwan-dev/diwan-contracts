@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch JsonEncodingException, or test with JsonEncoderContract or JsonableContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, JsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch JsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, JsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
 ---
 
 # Use Diwan Contracts
@@ -17,7 +17,7 @@ into plain data with one method, `Map<K, V> toMap()`.
    ```
 
    The error-code base in the `## Errors` section needs version 0.2.0 or later; the config package
-   and the test kit need 0.3.0 or later; the validation package and `MessageBag` need 0.4.0 or later.
+   and the test kit need 0.3.0 or later; the validation package and `MessageBag` need 0.4.0 or later; the console package (`ConsoleKernel`) needs 0.4.0 or later.
 
 2. On the module path, require the module in `module-info.java`. On the class path nothing else is
    needed.
@@ -813,6 +813,74 @@ new JsonableContract(() -> new Invoice(1, 12), expected).verifyAll();
   runs five checks named `jsonable.<group>.<rule>`. Run one kit per output shape.
 - Duplicate keys in one object are the application's job. The kits do not check them.
 
+## Console
+
+`ConsoleKernel` (package `org.aristonis.diwan.contracts.console`) runs commands by name for one
+application. The contracts jar has only the interface: you write the kernel, and every caller gets the
+same rules.
+
+Rules an implementation follows, in short:
+
+- Lookup is exact: case-sensitive, not trimmed, not abbreviated, never a pattern.
+- Arguments are a `List<String>`. In `handle` the first token is the command name; an empty list runs
+  the implementation's documented default command. In `call` the name is a separate parameter and the
+  list holds only the tokens after it (`List.of()` for none).
+- A null command, list, element or writer throws `NullPointerException` before anything starts.
+- Output goes only to the caller's writer. The kernel flushes it before it returns, never closes it
+  and never stores it. The flush also happens when an `Error` propagates, and
+  `PrintWriter.checkError` does not change the status.
+- Status is 0 to 255 and 0 means success only. A failure the kernel reports is 1. A command status
+  outside 0 to 255 is reported as 1, never clamped.
+- `handle` turns any `Exception` into status 1 and writes one line free of the arguments after the command word to the writer;
+  an `Error` propagates. `call` passes a `DiwanException` unchanged and wraps any other `Exception` as
+  `DiwanCoreErrorCode.UNKNOWN` with `causeType` and the cause kept. The kept cause is yours to log;
+  the kernel never writes it. An `InterruptedException` sets the thread's interrupt flag again first.
+- No error text and no text the kernel writes holds an argument after the command word.
+- The kernel is thread-safe and keeps no per-call data in a field.
+
+Run a command from code. `call` is not followed by `terminate`:
+
+```java
+int status = kernel.call("report", List.of("--year", "2026"), writer);
+```
+
+The command-line entry calls `handle`, then `terminate` in a `finally` block, then exits with the
+status. Start the status at 1, so an `Error` that leaves `handle` still gives `terminate` a status;
+after such an `Error` the entry lets it go on after `terminate`:
+
+```java
+public static void main(String[] args) {
+    List<String> arguments = List.of(args);
+    PrintWriter writer = new PrintWriter(System.out);
+    int status = 1;
+    try {
+        status = kernel.handle(arguments, writer);
+    } finally {
+        kernel.terminate(arguments, status);
+    }
+    System.exit(status);
+}
+```
+
+List the commands with `kernel.commandNames()`: every name `call` accepts, aliases included, in
+`String.compareTo` order, as an unmodifiable snapshot. It runs bootstrap first.
+
+An unknown command makes `call` throw a `DiwanException` of kind `USAGE` and makes `handle` return 1
+without throwing. The contract names no code for it: the implementing package owns the code and the
+wording of the message, so match
+on the kind, or on `errorCode().code()` when you need the exact case.
+
+The nested-call limit is `maxCallDepth()`, never the constant `DEFAULT_MAX_CALL_DEPTH`; before
+bootstrap it returns the default unless the implementation read its key when it was built. The
+top-level call is level 1: a limit of n lets n levels run and level n+1 throws. A unit and its depth
+belong to the thread that started them, so work handed to another thread is a new top-level call. A
+call to `bootstrap`, `handle`, `call` or `commandNames` from the thread that runs bootstrap throws a
+`USAGE` `DiwanException` at once (`handle` returns 1); when bootstrap fails, every waiting caller gets
+the same failure. An
+implementation may take another value from its own configuration key, read through `ConfigSource`; the
+implementing package documents that key, not this contract. A value below 1 or not a number fails
+bootstrap with kind `CONFIG`, with no fallback.
+
 ## Config rules
 
 - The accepted value forms are strict and may grow. A form rejected today may be accepted later,
@@ -926,6 +994,8 @@ Never return it in an API response or write it to a shared log.
   `LinkedHashMap` and return it as is or through `Collections.unmodifiableMap`.
 - The package has no runtime dependency. Add it yourself only when your own code implements or
   reads a contract.
+- Calling `System.exit` inside a kernel. The kernel returns a status; only the entry code exits, after `terminate`.
+- Printing to standard output from a command. Write to the writer the caller passed in.
 - Copying a JSON library's exception message into a `JsonEncodingException`.
 - Putting row values or user data in an error's context.
 - Reusing a shipped error code for another meaning. Add a new code instead.

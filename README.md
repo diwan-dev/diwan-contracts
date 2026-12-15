@@ -19,6 +19,8 @@ the rule and error types that validation libraries share, and the support packag
 `ValidatorAwareRule` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
 checking a message bag, `UncompromisedVerifierContract` for checking a verifier, and
 `ValidatorContract` for checking a validator factory.
+Version 0.4.0 also adds the console package `org.aristonis.diwan.contracts.console` with
+`ConsoleKernel`.
 
 ## Install
 
@@ -218,6 +220,80 @@ equal to the pattern text gets no special rank, so use `get(key)` for one exact 
 `MessageProvider` is the interface for any object that gives a bag. `MessageBagException` reports
 misuse, such as adding an empty message, and its error code names the key. Bag keys are not
 sanitized, so an application must not put untrusted text in a key.
+
+### JSON
+
+`Jsonable` is an object that writes itself as JSON. Its `toJson()` returns one complete,
+compact JSON value (RFC 8259) and never `null`. When the data cannot be written, it throws
+`JsonEncodingException` and returns nothing. The text is not HTML-safe, and an implementer
+escapes every string and never glues raw user text into it. The contract adds no cycle guard.
+
+`JsonEncoder` writes a plain value as JSON. `encode(value)` gives compact text and
+`encodePretty(value)` gives indented text that parses to the same value. The encoder writes
+`null`, strings, booleans, numbers, a `Map` with string keys, a `List`, a `Jsonable` and an
+`Arrayable`, and refuses any other type. A `Jsonable` is written first, and its text is placed
+as it is. Nesting deeper than `JsonEncoder.MAX_DEPTH` (512 levels) is refused.
+
+`JsonEncodingException` reports the refusal. Its error code is one of `JSON_UNSUPPORTED_TYPE`,
+`JSON_NOT_FINITE` (NaN or infinity), `JSON_KEY_NOT_STRING`, `JSON_TOO_DEEP` and
+`JSON_INVALID_TEXT` (a lone UTF-16 surrogate). The message never contains the value.
+
+```java
+public final class Invoice implements Jsonable {
+    @Override
+    public String toJson() {
+        return "{\"number\":\"A-1\",\"total\":12}";
+    }
+}
+```
+
+Run `new JsonableContract(() -> new Invoice(), expected).verifyAll()` to check a `Jsonable`, and
+`new JsonEncoderContract(() -> new MyEncoder()).verifyAll()` to check an encoder. Here `expected`
+is the value the text parses to.
+
+### Console
+
+`ConsoleKernel` runs commands by name for one application, from code or from the command line.
+The kernel lives as long as the application. It has five methods:
+
+- `bootstrap()` prepares the application and registers the commands. It runs once per kernel, and
+  the other methods run it for you. A failed bootstrap is final: make a new kernel to retry.
+- `handle(arguments, output)` runs the command named by the first token and returns its exit
+  status, from 0 to 255. It does not throw for an `Exception`: the failure becomes status 1, with
+  one line in the writer that holds no argument after the command word. When the `Exception` is an
+  `InterruptedException`, the kernel sets the interrupt flag of the thread again first.
+- `call(command, arguments, output)` runs a named command from code. A `DiwanException` passes
+  unchanged, and any other `Exception` is wrapped as a `DiwanException`.
+- `commandNames()` lists every accepted name, aliases included, in `String.compareTo` order.
+- `terminate(arguments, status)` ends the unit of work that `handle` started.
+
+Lookup is exact and case-sensitive. An unknown command makes `call` throw a `DiwanException` of
+kind `USAGE`, and makes `handle` return a non-zero status. A command status outside 0 to 255 is
+reported as 1. How an unknown command is coded and worded belongs to the implementing package. The
+kept cause of a wrapped exception is yours to log; the kernel never writes it. Calls made from
+inside a command on the same thread are nested. The top-level call is level 1, so a limit of n
+lets n levels run and level n+1 throws. Work handed to another thread is a new top-level call. The
+limit is `maxCallDepth()`, which returns `DEFAULT_MAX_CALL_DEPTH` (16), also before bootstrap,
+unless an implementation overrides it. A call to `bootstrap`, `handle`, `call` or `commandNames`
+from the thread that runs bootstrap throws a `USAGE` `DiwanException` at once (`handle` returns 1)
+and never waits for itself; when bootstrap fails, every waiting caller gets the same failure. The
+writer is flushed also when an `Error` propagates, and `PrintWriter.checkError` does not change the
+status.
+
+The entry point calls `handle`, then `terminate` in a `finally` block, and exits with the status.
+After an `Error` left `handle`, it lets the `Error` go on after `terminate`:
+
+```java
+int status = 1;
+try {
+    status = kernel.handle(List.of(args), new PrintWriter(System.out, true));
+} finally {
+    kernel.terminate(List.of(args), status);
+}
+System.exit(status);
+```
+
+The contract holds no queue, no `Application` type and no marker interfaces.
 
 ## Errors
 

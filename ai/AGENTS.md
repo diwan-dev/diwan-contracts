@@ -11,7 +11,8 @@ holds the validation package (`ValidationRule`, `Failures`, `Validator`, `Factor
 `MessageProvider`, with test kits for message bags (`MessageBagContract`), for verifiers
 (`UncompromisedVerifierContract`) and for validators (`ValidatorContract`). It also holds the JSON
 types `Jsonable` and `JsonEncoder` and the exception `JsonEncodingException` (all in the `support`
-package), with the test kits `JsonEncoderContract` and `JsonableContract`.
+package), with the test kits `JsonEncoderContract` and `JsonableContract`. It also holds the
+console package (`ConsoleKernel`).
 
 ## Entry point
 
@@ -123,10 +124,40 @@ always returns the raw value, and masking sensitive input is the application's j
 paths and bag keys before logging them. `ValidationException` keeps its errors transient (empty
 after deserialization); never deserialize untrusted data into it.
 
+## JSON entry point
+
+`Jsonable` declares `toJson()`, which returns one compact RFC 8259 value and never `null`, and a
+default `toJson(JsonEncoder)` that returns `toJson()`.
+
+`JsonEncoder` has `encode(value)` (compact) and `encodePretty(value)` (indented). It refuses types
+outside its value model and nesting deeper than `JsonEncoder.MAX_DEPTH` (512 levels).
+
+`JsonEncodingException` carries the code of each refusal: `JSON_UNSUPPORTED_TYPE`,
+`JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING`, `JSON_TOO_DEEP` or `JSON_INVALID_TEXT`. Its message never
+holds a value.
+
+The kits `JsonEncoderContract` and `JsonableContract` test your own implementations.
+
+## Console entry point
+
+`org.aristonis.diwan.contracts.console.ConsoleKernel` runs commands by name for one application:
+`handle(List<String>, PrintWriter)` for the command line (the first token is the name) and
+`call(String, List<String>, PrintWriter)` from code. Lookup is exact and case-sensitive. An unknown
+command makes `call` throw a `DiwanException` of kind `USAGE` and makes `handle` return status 1;
+its code and message belong to the implementing package, and no error text holds an argument
+after the command word. On `InterruptedException` the kernel sets the thread's interrupt flag again before it
+reports. The entry code calls `handle`, then calls `terminate(arguments, status)` in a `finally`
+block; then it exits with the status, or, after an `Error`, lets it go on after `terminate`. Start
+the status at 1 so an `Error` still gives `terminate` a status. `call` is not followed by
+`terminate`. The nested-call limit is read through `maxCallDepth()`, never the constant
+`DEFAULT_MAX_CALL_DEPTH`.
+
 ## Rules
 
 Always:
 
+- Exit the process from the entry code, never from the kernel: the kernel returns a status, and the
+  entry code exits with it after `terminate`.
 - Return a non-null map from `toMap()`. An object with no data returns an empty map.
 - Keep every key non-null. Values may be `null`.
 - Document whether the returned map is a fresh copy or a read-only view of the object's state.

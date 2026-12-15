@@ -74,3 +74,29 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   names do not change once shipped.
 - New `JsonableContract` in the `diwan-contracts-testing` kit. It takes a factory and the
   expected value, and runs five named checks for a `Jsonable` type.
+- New package `org.aristonis.diwan.contracts.console`, the fifth exported package. It holds
+  `ConsoleKernel`, which runs commands by name for one application, from code or from the command
+  line. It has five methods: `bootstrap()`, `handle(args, writer)`, `call(name, args, writer)`,
+  `commandNames()` and `terminate(args, status)`. `DEFAULT_MAX_CALL_DEPTH` is the constant 16, and
+  `maxCallDepth()` returns the limit in force, so read the method, not the constant. Lookup is
+  exact and case-sensitive. The kernel never exits the process: the exit status belongs to the
+  entry code.
+- An unknown command makes `call` throw a `DiwanException` of kind `USAGE`, and makes `handle`
+  return status 1 without throwing. The contract names no code for it: the implementing package
+  owns the code.
+- A failed `bootstrap()` is final for the kernel object: every later call throws again, and
+  `handle` returns 1 again. To retry, make a new kernel. Every caller waiting for a failed
+  bootstrap gets the same failure, and a call into the kernel from the thread running bootstrap
+  throws a `USAGE` `DiwanException` at once instead of waiting for itself.
+- Nesting depth counts the top-level `handle` or `call` as level 1, so a limit of n lets n levels
+  run. Before bootstrap, `maxCallDepth()` returns the default unless the implementation read its
+  key when it was built.
+- On an `InterruptedException` the kernel sets the thread's interrupt flag again before it
+  reports. No error text holds an argument after the command word; the wording of the
+  unknown-command message belongs to the implementing package.
+- A command status outside 0 to 255 is reported as 1, never clamped and never masked, so 256 is
+  not 0. This holds in `handle` and in `call`.
+- `terminate(args, status)` is called by the entry code, in a `finally` block, after `handle`.
+  `call` is not followed by `terminate`. The kernel adds no error code.
+- README: a `JSON` section for `Jsonable` and `JsonEncoder`, and a `Console` section for
+  `ConsoleKernel` with the entry code pattern.
