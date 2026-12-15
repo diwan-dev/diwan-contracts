@@ -22,7 +22,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Collections;
 import java.util.Map;
-import org.aristonis.diwan.contracts.config.KitFailureTrace;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.DiwanCoreErrorCode;
 import org.aristonis.diwan.contracts.error.DiwanException;
@@ -93,9 +92,9 @@ class EncoderAdapterTest {
     private static final class AdapterException extends DiwanException {
         private static final long serialVersionUID = 1L;
 
-        AdapterException(String causeType) {
+        AdapterException(String causeType, Throwable cause) {
             super(DiwanCoreErrorCode.UNKNOWN, "the JSON library failed",
-                    Collections.<String, Object>singletonMap(CAUSE_TYPE_KEY, causeType));
+                    Collections.<String, Object>singletonMap(CAUSE_TYPE_KEY, causeType), cause);
         }
     }
 
@@ -181,7 +180,7 @@ class EncoderAdapterTest {
             } catch (LibraryException e) {
                 throw translate(e);
             } catch (LibraryFailure e) {
-                throw new AdapterException(e.getClass().getName());
+                throw new AdapterException(e.getClass().getName(), e);
             }
         }
 
@@ -369,7 +368,7 @@ class EncoderAdapterTest {
     }
 
     @Test
-    void unexpectedLibraryFailureBecomesTheSharedUnknownCodeWithTheClassNameOnly() {
+    void unexpectedLibraryFailureBecomesTheSharedUnknownCodeAndKeepsTheLibraryExceptionAsCause() {
         // Arrange
         JsonEncoder adapter = new LibraryAdapter();
 
@@ -380,8 +379,10 @@ class EncoderAdapterTest {
         // Assert
         assertSame(DiwanCoreErrorCode.UNKNOWN, error.errorCode());
         assertEquals(LibraryFailure.class.getName(), error.context().get(CAUSE_TYPE_KEY));
-        assertNull(error.getCause());
-        KitFailureTrace.assertNoValue(error, LIBRARY_MARKER);
+        assertSame(LibraryFailure.class, error.getCause().getClass());
+        assertFalse(error.getMessage().contains(LIBRARY_MARKER));
+        assertFalse(error.context().values().toString().contains(LIBRARY_MARKER));
+        assertEquals(LIBRARY_MARKER, error.originalMessage().orElse(null));
     }
 
     @Test

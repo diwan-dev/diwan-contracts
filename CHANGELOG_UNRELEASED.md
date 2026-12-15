@@ -59,7 +59,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   is fixed: `Jsonable`, `Arrayable`, `Map`, `List`, then `null`, `String`, `Boolean` and the
   numbers. An exception from a user `toJson()` or `toMap()` passes through unchanged, a `null`
   result is `JSON_UNSUPPORTED_TYPE`, and an unexpected library failure in an adapter is the shared
-  `UNKNOWN` code with the class name only, never the message or cause.
+  `UNKNOWN` code with `causeType` set to the class name, and the library exception is kept as
+  the cause.
 - New `JsonEncodingException` in the `support` package, a final class. Its factories are
   `unsupportedType`, `notFinite`, `keyNotString(type)`, `keyNotString()`, `tooDeep` and
   `invalidText`. It never carries the value that failed and never has a cause.

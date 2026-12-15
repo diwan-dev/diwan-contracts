@@ -77,8 +77,9 @@ package org.aristonis.diwan.contracts.support;
  * a user {@code toJson()} or {@code toMap()} passes through unchanged. A {@code null} returned by
  * {@code toJson()} or {@code toMap()} ends in {@code JSON_UNSUPPORTED_TYPE} with the class of
  * that object. An unexpected failure inside the JSON library of an adapter ends in the shared
- * {@code UNKNOWN} code, carrying the class name of the library exception only, never its message
- * or cause.
+ * {@code UNKNOWN} code with the context key {@code causeType} set to the class name of the library
+ * exception. The library exception is kept as the cause, as in every {@code DiwanException}, so
+ * the message of the error holds no library text.
  *
  * <p>Depth: the limit is {@value #MAX_DEPTH} levels. An encoder counts depth per instance and
  * per thread, so a nested call made from {@code toJson()} or {@code toMap()} back into the same

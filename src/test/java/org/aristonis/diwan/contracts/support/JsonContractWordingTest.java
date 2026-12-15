@@ -264,8 +264,8 @@ class JsonContractWordingTest {
                 javadoc.contains("passes through unchanged"),
                 "JsonEncoder lacks: user exceptions pass through");
         assertTrue(
-                javadoc.contains("never its message or cause"),
-                "JsonEncoder lacks: library failure carries the class name only");
+                javadoc.contains("The library exception is kept as the cause"),
+                "JsonEncoder lacks: library failure keeps the library exception as the cause");
     }
 
     private static String sourceOf(String typeName) throws IOException {

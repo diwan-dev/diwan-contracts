@@ -736,8 +736,8 @@ final class Invoice implements Jsonable {
   subclass that is `Jsonable` is written from its `toJson()`.
 - Failure rules: an exception thrown by your `toJson()` or `toMap()` passes through unchanged. A
   `null` from `toJson()` or `toMap()` is `JSON_UNSUPPORTED_TYPE` with that object's class. An
-  unexpected library failure in an adapter is the shared `UNKNOWN` code with the library
-  exception's class name only, never its message or cause.
+  unexpected library failure in an adapter is the shared `UNKNOWN` code with `causeType` set to
+  the library exception's class name, and the library exception is kept as the cause.
 - A `Float` is written from `Float.toString(float)` and never widened to a `Double`.
 - Escape control characters below U+0020, the quote and the backslash, in values and keys.
 
@@ -754,8 +754,8 @@ Every failure is a `JsonEncodingException` (extends `DiwanContractsException`). 
 | `JSON_TOO_DEEP` | nesting deeper than 512 | `depth` (513 or more) | `tooDeep(int)` |
 | `JSON_INVALID_TEXT` | lone or reversed UTF-16 surrogate in a string or key | none | `invalidText()` |
 
-Messages and context hold a class name, a depth or a fixed phrase, never a value. No cause is
-attached.
+Messages and context hold a class name, a depth or a fixed phrase, never a value. The five
+`JSON_*` codes never carry a cause.
 
 ### Write an adapter
 
@@ -776,9 +776,14 @@ private static String write(LibraryWriter writer, Object value) {
 }
 ```
 
-- Never copy the library's message into the Diwan error, never attach it as a cause or a
-  suppressed exception, and never log a value from it. It can hold a value, such as a password
-  inside a map. A type name in an error is a class name.
+- For the five `JSON_*` codes, never copy the library's message into the Diwan error, never
+  attach it as a cause or a suppressed exception, and never log a value from it. It can hold a
+  value, such as a password inside a map. A type name in an error is a class name.
+- For a library failure that matches none of these codes, throw the shared `UNKNOWN` code with
+  `causeType` set to the library exception's class name, and pass the library exception as the
+  cause. `getMessage()` holds only the code and your own text, so it is safe to log.
+  `originalMessage()` returns the library's text, for local debugging only, because it may hold
+  user data. Use your own subclass of the package root exception; contracts has no factory.
 - Pre-check the whole value tree before calling the library: some libraries accept a lone
   surrogate, write NaN as text, or allow more than 512 levels. Throw `JSON_INVALID_TEXT`,
   `JSON_NOT_FINITE` and `JSON_TOO_DEEP` yourself.
