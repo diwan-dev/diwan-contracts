@@ -1,9 +1,9 @@
 // --- about start ---
 // desc: Test-only broken validators for the wildcard and path checks: star expansion, list index
 // grammar, and how a map key is matched.
-// outline: BrokenPath, cases, CallsWithStarPath, RunsImplicitOnEmpty, StringOrder
-// outline: ThrowsOnScalarItem, OnlyFirstStar, ReadsIndexWith, ParsesWithParseInt, IndexByFind
-// outline: IndexGrammarOnMapKeys, CompilesKeyAsPattern
+// outline: BrokenPath, cases, CallsWithStarPath, RunsImplicitOnEmpty, StringOrder,
+// ThrowsOnScalarItem, OnlyFirstStar, ReadsIndexWith, ParsesWithParseInt, IndexByFind,
+// IndexGrammarOnMapKeys, CompilesKeyAsPattern
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 

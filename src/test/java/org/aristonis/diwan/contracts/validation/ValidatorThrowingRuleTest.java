@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tests a throwing rule ending the run, a thrown error or exception rethrown on every
-// desc: result call, a virtual machine error passing through, and a result call during the run
-// desc: being refused.
+// result call, a virtual machine error passing through, and a result call during the run
+// being refused.
 // outline: ValidatorThrowingRuleTest
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;

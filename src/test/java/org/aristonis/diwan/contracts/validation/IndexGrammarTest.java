@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Tests that a rule on a list index runs only for index names made of plain digits that
-// desc: name an existing item, through the reference factory and the counting sample rule.
+// name an existing item, through the reference factory and the counting sample rule.
 // outline: IndexGrammarTest, elevenTags, ruleOn, ImplicitCounting
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;

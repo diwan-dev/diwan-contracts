@@ -451,7 +451,6 @@ final class BrokenRegister {
 
         @Override
         public void validate(String attribute, Object value, Failures fail) {
-            // checks nothing
         }
 
         @Override

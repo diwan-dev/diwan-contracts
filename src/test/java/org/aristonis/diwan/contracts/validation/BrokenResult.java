@@ -1,11 +1,11 @@
 // --- about start ---
 // desc: Test-only broken validators for the message, validated(), order, read-only, leak checks.
-// outline: BrokenResult, cases, RewritesText, BagInDifferentOrder, BagKeepsDuplicates
-// outline: RewritesAndKeepsDuplicates, DuplicatingBag, ValidatedVariant, KeepsAllInput
-// outline: DropsNull, OrderDependentMerge, KeepsUncheckedChildren, ReturnsPartial
-// outline: ListBecomesMap, SortsKeys, CopiesRule, DedupsByEquals, ReturnsLiveMap
-// outline: ReturnsArraysAsList, ReturnsLiveList, MessageHoldsInput, ToStringPrintsInput
-// outline: PrintsInputError
+// outline: BrokenResult, cases, RewritesText, BagInDifferentOrder, BagKeepsDuplicates,
+// RewritesAndKeepsDuplicates, DuplicatingBag, ValidatedVariant, KeepsAllInput,
+// DropsNull, OrderDependentMerge, KeepsUncheckedChildren, ReturnsPartial,
+// ListBecomesMap, SortsKeys, CopiesRule, DedupsByEquals, ReturnsLiveMap,
+// ReturnsArraysAsList, ReturnsLiveList, MessageHoldsInput, ToStringPrintsInput,
+// PrintsInputError
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 

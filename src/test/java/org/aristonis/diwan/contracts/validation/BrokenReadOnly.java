@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Test-only broken validators with a leak in the exception chain or a half read-only result.
-// outline: BrokenReadOnly, cases, LeaksThroughCause, LeaksThroughSuppressed, WritableEntries
-// outline: EntryWritableMap, SortMutates, SortableList, MutableNested
+// outline: BrokenReadOnly, cases, LeaksThroughCause, LeaksThroughSuppressed, WritableEntries,
+// EntryWritableMap, SortMutates, SortableList, MutableNested
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 

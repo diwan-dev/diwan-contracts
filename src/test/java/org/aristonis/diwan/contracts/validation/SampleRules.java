@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Small rule classes that the validation contract tests use as stand-in rules, with
-// desc: failure texts that are finished sentences naming the field and never the value.
+// failure texts that are finished sentences naming the field and never the value.
 // outline: Required, MaxLength, TextOnly, Counting, AwareProbe, CrossField, AfterMatch, Throwing,
 // ReentrantProbe, Never, Failing
 // --- about end ---
