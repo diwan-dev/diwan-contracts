@@ -2,7 +2,7 @@
 // desc: Generic assertion helpers shared by the check groups of the kit, including the coded
 // exception check, the same-object throw check and the factory null guard; a failure is an
 // AssertionError.
-// outline: fail, isTrue, noProblems, same, expectNpe, expectCoded, expectSame, built,
+// outline: failure, fail, isTrue, noProblems, same, expectNpe, expectCoded, expectSame, built,
 // valueFree, entries
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
@@ -32,13 +32,24 @@ final class Verify {
     private Verify() {}
 
     /**
+     * Builds the failure of the current check without throwing it, so a caller can write
+     * {@code throw Verify.failure(...)} and the compiler sees the path end.
+     *
+     * @param message the reason, naming what was checked
+     * @return the failure to throw; never null
+     */
+    static AssertionError failure(String message) {
+        return new AssertionError(message);
+    }
+
+    /**
      * Fails the current check.
      *
      * @param message the reason, naming what was checked
      * @throws AssertionError always
      */
     static void fail(String message) {
-        throw new AssertionError(message);
+        throw failure(message);
     }
 
     /**

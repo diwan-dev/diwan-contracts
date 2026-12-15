@@ -46,3 +46,30 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 56 named checks for a
   `Factory` and the `Validator` it builds, under the `validator.<group>.<name>` names. Run them
   with `new ValidatorContract(MyFactory::new).verifyAll()`. Check names do not change once shipped.
+- New `Jsonable` in the `support` package. `toJson()` returns one compact RFC 8259 value as a
+  `String`. It never returns null and throws `JsonEncodingException` when the object cannot be
+  written. The default method `toJson(JsonEncoder)` returns `toJson()`, and an encoder calls
+  `value.toJson(this)` for each nested value so the caller's encoder reaches every level. The
+  text is trusted code output, placed as it is and never validated. It is not HTML-safe. A type
+  that is both `Jsonable` and `Arrayable` is written from `toJson()`.
+- New `JsonEncoder` in the `support` package, with `encode` and `encodePretty`. It is the
+  extension point for JSON: a caller passes an encoder on each call, and there is no
+  registration. An encoder is thread-safe (its only state is a per-thread depth count), works
+  on a fixed value model, and fixes the meaning of the output, not its exact bytes. `JsonEncoder.MAX_DEPTH` is 512. The type order
+  is fixed: `Jsonable`, `Arrayable`, `Map`, `List`, then `null`, `String`, `Boolean` and the
+  numbers. An exception from a user `toJson()` or `toMap()` passes through unchanged, a `null`
+  result is `JSON_UNSUPPORTED_TYPE`, and an unexpected library failure in an adapter is the shared
+  `UNKNOWN` code with the class name only, never the message or cause.
+- New `JsonEncodingException` in the `support` package, a final class. Its factories are
+  `unsupportedType`, `notFinite`, `keyNotString(type)`, `keyNotString()`, `tooDeep` and
+  `invalidText`. It never carries the value that failed and never has a cause.
+- Five error codes in `DiwanContractsErrorCode`, all of the `USAGE` kind: `JSON_UNSUPPORTED_TYPE`
+  (context key `type`), `JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING` (context key `type`),
+  `JSON_TOO_DEEP` (context key `depth`) and `JSON_INVALID_TEXT`.
+- New `JsonEncoderContract` in the `diwan-contracts-testing` kit. It runs 64 named checks in
+  nine groups for a `JsonEncoder`. Value, text, number and safety rules run in compact and pretty
+  mode and at nested places, and a missing depth limit is reported as the named failure `no depth
+  limit`. `verifyAll()` skips the locale check, so run that one alone from `checks()`. Check
+  names do not change once shipped.
+- New `JsonableContract` in the `diwan-contracts-testing` kit. It takes a factory and the
+  expected value, and runs five named checks for a `Jsonable` type.

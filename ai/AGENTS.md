@@ -9,7 +9,9 @@ holds the validation package (`ValidationRule`, `Failures`, `Validator`, `Factor
 `ValidationErrors`, `ValidationException`, `ValidatesWhenResolved`, `DataAwareRule`,
 `ValidatorAwareRule`, `UncompromisedVerifier`) and the support types `MessageBag` and
 `MessageProvider`, with test kits for message bags (`MessageBagContract`), for verifiers
-(`UncompromisedVerifierContract`) and for validators (`ValidatorContract`).
+(`UncompromisedVerifierContract`) and for validators (`ValidatorContract`). It also holds the JSON
+types `Jsonable` and `JsonEncoder` and the exception `JsonEncodingException` (all in the `support`
+package), with the test kits `JsonEncoderContract` and `JsonableContract`.
 
 ## Entry point
 

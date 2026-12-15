@@ -1,7 +1,7 @@
 // --- about start ---
-// desc: Tests that every shipped stable kit check name (source, repository, pin, bag, verifier
-// and validator kits) is still listed by the kits, and that no stable name is missing from the pin
-// file.
+// desc: Tests that every shipped stable kit check name (source, repository, pin, bag, verifier,
+// validator, encoder and Jsonable kits) is still listed by the kits, and that no stable name is
+// missing from the pin file.
 // outline: KitCheckNamesPinTest
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
@@ -27,6 +27,8 @@ import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
 import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.ErrorCodePin;
+import org.aristonis.diwan.contracts.testing.JsonEncoderContract;
+import org.aristonis.diwan.contracts.testing.JsonableContract;
 import org.aristonis.diwan.contracts.testing.MessageBagContract;
 import org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract;
 import org.aristonis.diwan.contracts.testing.ValidatorContract;
@@ -208,6 +210,48 @@ class KitCheckNamesPinTest {
     void everyStableValidatorNameIsPinned() throws IOException {
         // Arrange
         Set<String> names = stableNames(new ValidatorContract(() -> null).checks());
+
+        // Act
+        names.removeAll(readPinned());
+
+        // Assert
+        assertTrue(names.isEmpty(),
+                "append these new stable names to kit-check-names.txt: " + names);
+    }
+
+    @Test
+    void encoderKitHoldsExactlyThePinnedNamesInOrder() throws IOException {
+        // Arrange
+        List<String> pinned = new ArrayList<>(pinnedWithPrefix("encoder."));
+
+        // Act
+        List<String> actual =
+                new ArrayList<>(stableNames(new JsonEncoderContract(() -> null).checks()));
+
+        // Assert
+        assertEquals(64, pinned.size());
+        assertEquals(pinned, actual, "an encoder kit check name was renamed, added or moved");
+    }
+
+    @Test
+    void jsonableKitHoldsExactlyThePinnedNamesInOrder() throws IOException {
+        // Arrange
+        List<String> pinned = new ArrayList<>(pinnedWithPrefix("jsonable."));
+
+        // Act
+        List<String> actual =
+                new ArrayList<>(stableNames(new JsonableContract(() -> null, null).checks()));
+
+        // Assert
+        assertEquals(5, pinned.size());
+        assertEquals(pinned, actual, "a Jsonable kit check name was renamed, added or moved");
+    }
+
+    @Test
+    void everyStableEncoderAndJsonableNameIsPinned() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(new JsonEncoderContract(() -> null).checks());
+        names.addAll(stableNames(new JsonableContract(() -> null, null).checks()));
 
         // Act
         names.removeAll(readPinned());

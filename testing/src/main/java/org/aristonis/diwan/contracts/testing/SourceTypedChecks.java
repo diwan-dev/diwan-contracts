@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: The stable typed-read checks of the source contract: numbers, booleans, enums, durations.
+// desc: The stable typed-read checks of the source contract: numbers, booleans, enums, durations;
+// the Turkish-locale check runs through KitLocale.
 // outline: SourceTypedChecks, of, read, accepts, rejects, Speed, Clash, Level, Kilo, Body
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
@@ -32,9 +33,9 @@ import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
  * {@code SourceGrammarChecks}, which reuses the read helpers of this class.
  *
  * <p>One check, {@code source.typed.enumTurkishLocale}, changes the default locale of the whole
- * process to Turkish and restores it in a {@code finally} block. It is the only check that does so,
- * and no check that runs threads shares it, but a client must still not run it in parallel with
- * tests that depend on the default locale.
+ * process to Turkish through {@code KitLocale}, which restores it in a {@code finally} block. It
+ * is the only check that does so, and no check that runs threads shares it, but a client must
+ * still not run it in parallel with tests that depend on the default locale.
  */
 final class SourceTypedChecks {
 
@@ -200,11 +201,7 @@ final class SourceTypedChecks {
 
     private static void enumTurkishLocale(
             Function<Map<String, String>, ? extends ConfigSource> factory) {
-        Locale saved = Locale.getDefault();
-        Locale savedDisplay = Locale.getDefault(Locale.Category.DISPLAY);
-        Locale savedFormat = Locale.getDefault(Locale.Category.FORMAT);
-        try {
-            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        KitLocale.with(Locale.forLanguageTag("tr-TR"), () -> {
             accepts(factory, Level.class, new Object[][] {
                 {"INFO", Level.INFO}, {"info", Level.INFO}, {"Info", Level.INFO}});
             rejects(factory, Level.class, "\u0131nfo", "\u0130NFO", "\u0130nfo");
@@ -213,11 +210,7 @@ final class SourceTypedChecks {
             accepts(factory, Speed.class, new Object[][] {{"FAST", Speed.FAST}});
             accepts(factory, boolean.class, new Object[][] {{"TRUE", true}, {"False", false}});
             rejects(factory, boolean.class, "fal\u017Fe");
-        } finally {
-            Locale.setDefault(saved);
-            Locale.setDefault(Locale.Category.DISPLAY, savedDisplay);
-            Locale.setDefault(Locale.Category.FORMAT, savedFormat);
-        }
+        });
     }
 
     private static void enumCaseOnlyClash(

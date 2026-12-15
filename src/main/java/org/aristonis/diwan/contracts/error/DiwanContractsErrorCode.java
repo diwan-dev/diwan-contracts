@@ -4,7 +4,8 @@
 // CONFIG_UNSUPPORTED_TYPE, CONFIG_UNSUPPORTED_VALUE, CONFIG_KEY_MALFORMED, CONFIG_KEYS_CLASH,
 // CONFIG_ENUM_AMBIGUOUS, CONFIG_ENUM_UNAVAILABLE, VALIDATION_FAILED, VALIDATION_ALREADY_RUN,
 // VALIDATION_VERIFIER_UNAVAILABLE, MESSAGE_EMPTY,
-// VALIDATION_RUN_IN_PROGRESS
+// VALIDATION_RUN_IN_PROGRESS, JSON_UNSUPPORTED_TYPE, JSON_NOT_FINITE, JSON_KEY_NOT_STRING,
+// JSON_TOO_DEEP, JSON_INVALID_TEXT
 // --- about end ---
 package org.aristonis.diwan.contracts.error;
 
@@ -16,11 +17,11 @@ import java.util.Set;
 /**
  * The error codes of the contracts package, in the {@code diwan.contracts} namespace.
  *
- * <p>The area word is part of each constant name, here {@code CONFIG_}, {@code VALIDATION_} and
- * {@code MESSAGE_}, because later areas append their own codes to this enum. A shipped code
- * changes or is removed only on purpose, as a BREAKING change, and a removed code is never
- * reused; new constants go last. Context keys name what a context entry holds; they never carry
- * a value.
+ * <p>The area word is part of each constant name, here {@code CONFIG_}, {@code VALIDATION_},
+ * {@code MESSAGE_} and {@code JSON_}, because later areas append their own codes to this enum.
+ * A shipped code changes or is removed only on purpose, as a BREAKING change, and a removed code
+ * is never reused; new constants go last. Context keys name what a context entry holds; they
+ * never carry a value.
  */
 public enum DiwanContractsErrorCode implements ErrorCode {
 
@@ -132,7 +133,40 @@ public enum DiwanContractsErrorCode implements ErrorCode {
     /**
      * A result call was made while the validation run is in progress.
      */
-    VALIDATION_RUN_IN_PROGRESS(ErrorKind.USAGE);
+    VALIDATION_RUN_IN_PROGRESS(ErrorKind.USAGE),
+
+    /**
+     * A value given to the JSON encoder has a type it cannot write.
+     *
+     * <p>The context key {@code type} holds the class name of that value.
+     */
+    JSON_UNSUPPORTED_TYPE(ErrorKind.USAGE, "type"),
+
+    /**
+     * A floating-point value given to the JSON encoder is NaN or infinite, which JSON cannot hold.
+     */
+    JSON_NOT_FINITE(ErrorKind.USAGE),
+
+    /**
+     * A map given to the JSON encoder has a key that is not a string.
+     *
+     * <p>The context key {@code type} holds the class name of that key.
+     */
+    JSON_KEY_NOT_STRING(ErrorKind.USAGE, "type"),
+
+    /**
+     * A value given to the JSON encoder nests deeper than the limit of 512 levels.
+     *
+     * <p>The context key {@code depth} holds the nesting level of the first refused level, so at
+     * least {@code MAX_DEPTH + 1}.
+     */
+    JSON_TOO_DEEP(ErrorKind.USAGE, "depth"),
+
+    /**
+     * A string or map key given to the JSON encoder holds a lone or reversed UTF-16 surrogate,
+     * which JSON text cannot carry; nothing is substituted.
+     */
+    JSON_INVALID_TEXT(ErrorKind.USAGE);
 
     private static final String NAMESPACE = "diwan.contracts";
 

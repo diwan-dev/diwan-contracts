@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Runs every rule of the ConfigSource contract against an implementation, as plain checks.
+// desc: Runs every rule of the ConfigSource contract against an implementation, as plain checks;
+// verifyAll skips the locale checks through KitLocale.
 // outline: ConfigSourceContract, checks, verifyAll
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
@@ -121,12 +122,6 @@ public final class ConfigSourceContract {
      * @return a new list in the same order without the locale checks; never null
      */
     static List<ContractCheck> withoutLocaleChecks(List<ContractCheck> checks) {
-        List<ContractCheck> kept = new ArrayList<>();
-        for (ContractCheck check : checks) {
-            if (!LOCALE_CHECKS.contains(check.name())) {
-                kept.add(check);
-            }
-        }
-        return kept;
+        return KitLocale.without(checks, LOCALE_CHECKS);
     }
 }

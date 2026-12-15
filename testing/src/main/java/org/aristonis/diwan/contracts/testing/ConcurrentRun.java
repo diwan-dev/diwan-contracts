@@ -32,10 +32,19 @@ final class ConcurrentRun {
     /** The longest wait, in seconds, for all threads to finish once released. */
     static final long JOIN_WAIT_SECONDS = 120;
 
+    /**
+     * The stack size, in bytes, of every pool thread: 16 MiB. The deep and re-entrant JSON checks
+     * nest hundreds of encoder calls on one thread, and an adapter adds several frames per level,
+     * so the default stack of a pool thread can end before the check does. The size is a request
+     * to the virtual machine, which may round it or ignore it.
+     */
+    static final long THREAD_STACK_BYTES = 16L * 1024 * 1024;
+
     private ConcurrentRun() {}
 
     /**
-     * Builds a fixed pool whose threads are daemon threads.
+     * Builds a fixed pool whose threads are daemon threads with a large stack of
+     * {@link #THREAD_STACK_BYTES} bytes.
      *
      * @param size the number of threads
      * @param threadName the name given to every thread
@@ -43,7 +52,7 @@ final class ConcurrentRun {
      */
     static ExecutorService daemonPool(int size, String threadName) {
         return Executors.newFixedThreadPool(size, task -> {
-            Thread thread = new Thread(task, threadName);
+            Thread thread = new Thread(null, task, threadName, THREAD_STACK_BYTES);
             thread.setDaemon(true);
             return thread;
         });

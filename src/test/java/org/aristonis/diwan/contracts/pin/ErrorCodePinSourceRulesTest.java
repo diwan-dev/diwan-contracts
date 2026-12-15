@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Text scans of the pin kit sources: banned APIs, test imports, case folding.
+// desc: Text scans of the pin kit sources: banned APIs, test imports, case folding, and the
+// default-locale change allowed only in KitLocale.
 // outline: ErrorCodePinSourceRulesTest, kitFiles, pinTestFiles
 // --- about end ---
 package org.aristonis.diwan.contracts.pin;
@@ -38,8 +39,8 @@ class ErrorCodePinSourceRulesTest {
             "ErrorCodePin.java", "PinSpec.java", "PinLine.java", "PinFile.java",
             "PinConstant.java", "PinFileChecks.java", "PinEnumChecks.java");
 
-    /** The locale scan skips this kit file: its one check changes the default locale on purpose. */
-    private static final String LOCALE_CHECK_FILE = "SourceTypedChecks.java";
+    /** The locale scan skips this kit file: only it may change the default locale. */
+    private static final String LOCALE_CHECK_FILE = "KitLocale.java";
 
     @Test
     void kitSourcesUseNoBannedApi() throws IOException {

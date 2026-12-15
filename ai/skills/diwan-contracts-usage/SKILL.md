@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch JsonEncodingException, or test with JsonEncoderContract or JsonableContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, JsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value.
 ---
 
 # Use Diwan Contracts
@@ -678,6 +678,136 @@ pattern text gets no priority, and a `*` inside a key is plain text. Use `get(ke
 key `key`). Bag keys are not sanitized. To check your own bag, run the kit `MessageBagContract` in the
 testing artifact with `verifyAll()`; its check names start with `bag.`.
 
+## JSON
+
+`Jsonable` and `JsonEncoder` (package `org.aristonis.diwan.contracts.support`) let a Diwan library
+write JSON without knowing your JSON library. The contracts jar has no JSON writer of its own.
+
+### Jsonable
+
+`String toJson()` returns the object as one JSON text. The default method
+`String toJson(JsonEncoder encoder)` returns `toJson()`; an encoder calls `value.toJson(this)` for
+every nested value, so the caller's encoder reaches each level. A class that writes nested values
+itself calls `toJson(encoder)` on each nested `Jsonable`.
+
+The text is trusted code output: an encoder places it as it is and never validates it. Escape every
+string you write into it, or use a JSON writer; never glue a raw user string into it. This example
+has number fields only:
+
+```java
+import org.aristonis.diwan.contracts.support.Jsonable;
+
+final class Invoice implements Jsonable {
+    @Override
+    public String toJson() {
+        return "{\"number\":1,\"total\":12}";
+    }
+}
+```
+
+- The text is exactly one RFC 8259 value, compact: no text around it, no line end, no extra white
+  space.
+- It is never `null` and never partial. When the data cannot be written, throw
+  `JsonEncodingException`.
+- It is not HTML-safe. Escape it yourself before placing it in a page or a script element, for
+  example by replacing each `<` with the six characters backslash, u, 0, 0, 3, c.
+- Stopping a cycle through nested `toJson()` calls is your job. The contract has no cycle guard.
+- A type that is both `Jsonable` and `Arrayable` is written from `toJson()`, not `toMap()`.
+- Pretty output is not in the contract. A class that offers it names its own `toPrettyJson()`.
+
+### JsonEncoder
+
+`JsonEncoder` has `String encode(Object value)` (compact), `String encodePretty(Object value)`
+(same value, white space for reading) and the constant `MAX_DEPTH` (512 levels).
+
+- An instance is thread-safe: its only state is a per-thread depth count, removed when the
+  outermost call ends. Neither method returns `null`.
+- The result is text, not bytes. The contract fixes the meaning, not the bytes: two encoders may
+  lay out the same value differently.
+- There is no registration or discovery. The caller passes an encoder on each call to the Diwan
+  code that needs one.
+- The value model is closed: `null`, `String`, `Boolean`, `Byte`, `Short`, `Integer`, `Long`,
+  `BigInteger`, `BigDecimal`, `Float`, `Double`, `Map` with `String` keys, `List`, `Jsonable`
+  and `Arrayable`. Any other type fails with `JSON_UNSUPPORTED_TYPE`.
+- The type order is fixed, first match wins: `Jsonable` (through `value.toJson(this)`), then
+  `Arrayable`, then `Map`, then `List`, then `null`, `String`, `Boolean` and the numbers. A
+  `Jsonable` text is placed as it is, not parsed again. An `Arrayable` that is not `Jsonable` is
+  written from `toMap()`. The order holds at the top level and inside a `Map` or `List`. A `List`
+  subclass that is `Jsonable` is written from its `toJson()`.
+- Failure rules: an exception thrown by your `toJson()` or `toMap()` passes through unchanged. A
+  `null` from `toJson()` or `toMap()` is `JSON_UNSUPPORTED_TYPE` with that object's class. An
+  unexpected library failure in an adapter is the shared `UNKNOWN` code with the library
+  exception's class name only, never its message or cause.
+- A `Float` is written from `Float.toString(float)` and never widened to a `Double`.
+- Escape control characters below U+0020, the quote and the backslash, in values and keys.
+
+### Error codes
+
+Every failure is a `JsonEncodingException` (extends `DiwanContractsException`). The codes are in
+`diwan.contracts`, kind `USAGE`. Classify by code, never by message. Each code has one factory.
+
+| Code | Raised when | Context key | Factory |
+|---|---|---|---|
+| `JSON_UNSUPPORTED_TYPE` | type outside the value model | `type` | `unsupportedType(Class)` |
+| `JSON_NOT_FINITE` | `Float` or `Double` is NaN or infinite | none | `notFinite()` |
+| `JSON_KEY_NOT_STRING` | map key is `null` or not a `String` | `type` (`null` for a null key) | `keyNotString(Class)`, `keyNotString()` |
+| `JSON_TOO_DEEP` | nesting deeper than 512 | `depth` (513 or more) | `tooDeep(int)` |
+| `JSON_INVALID_TEXT` | lone or reversed UTF-16 surrogate in a string or key | none | `invalidText()` |
+
+Messages and context hold a class name, a depth or a fixed phrase, never a value. No cause is
+attached.
+
+### Write an adapter
+
+Wrap the JSON library the application already uses. Turn each library failure into the matching
+factory:
+
+```java
+private static String write(LibraryWriter writer, Object value) {
+    try {
+        return writer.write(value);
+    } catch (LibraryTypeException e) {
+        throw JsonEncodingException.unsupportedType(e.type());   // never e.getMessage()
+    } catch (LibraryNumberException e) {
+        throw JsonEncodingException.notFinite();
+    } catch (LibraryDepthException e) {
+        throw JsonEncodingException.tooDeep(e.depth());
+    }
+}
+```
+
+- Never copy the library's message into the Diwan error, never attach it as a cause or a
+  suppressed exception, and never log a value from it. It can hold a value, such as a password
+  inside a map. A type name in an error is a class name.
+- Pre-check the whole value tree before calling the library: some libraries accept a lone
+  surrogate, write NaN as text, or allow more than 512 levels. Throw `JSON_INVALID_TEXT`,
+  `JSON_NOT_FINITE` and `JSON_TOO_DEEP` yourself.
+- Cover the whole value model, the type order, `toJson(this)` for a nested `Jsonable`, the
+  `Float` rule and the depth limit. Keep one shared instance for all callers.
+- Library options (date format, naming) belong to the adapter.
+
+### Test it
+
+The testing artifact `org.aristonis:diwan-contracts-testing` (test scope, same version) has two
+kits:
+
+```java
+new JsonEncoderContract(LibraryEncoder::new).verifyAll();
+
+new JsonableContract(() -> new Invoice(1, 12), expected).verifyAll();
+```
+
+- `JsonEncoderContract` takes an encoder factory and runs 64 checks in nine groups
+  (values 15, shape 8, text 5, number 8, failure 9, depth 10, safety 5, thread 3, locale 1), named
+  `encoder.<group>.<rule>`. Value, text, number and safety rules run in compact and pretty mode and
+  at nested places. A missing depth limit is reported as the named failure `no depth limit`. The check `encoder.locale.numbersAndEscapesIgnoreLocale` changes the
+  JVM default locale, so `verifyAll()` skips it. Run it alone, never in parallel with
+  locale-dependent tests. `checks()` returns every check, that one included.
+- `JsonableContract` takes a factory for a fresh instance and the expected value (`null`,
+  `String`, `Boolean`, number, `Map` with `String` keys, or `List`; numbers compare by value). It
+  runs five checks named `jsonable.<group>.<rule>`. Run one kit per output shape.
+- Duplicate keys in one object are the application's job. The kits do not check them.
+
 ## Config rules
 
 - The accepted value forms are strict and may grow. A form rejected today may be accepted later,
@@ -791,6 +921,7 @@ Never return it in an API response or write it to a shared log.
   `LinkedHashMap` and return it as is or through `Collections.unmodifiableMap`.
 - The package has no runtime dependency. Add it yourself only when your own code implements or
   reads a contract.
+- Copying a JSON library's exception message into a `JsonEncodingException`.
 - Putting row values or user data in an error's context.
 - Reusing a shipped error code for another meaning. Add a new code instead.
 - Catching `RuntimeException` instead of `DiwanException`. Catch `DiwanException` so other failures

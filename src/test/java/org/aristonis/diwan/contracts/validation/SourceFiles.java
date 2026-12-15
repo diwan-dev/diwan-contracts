@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  *
  * <p>The class is a test helper. It holds no state and is never instantiated.
  */
-final class SourceFiles {
+public final class SourceFiles {
 
     static final String SOURCE_DIR = "src/main/java/org/aristonis/diwan/contracts/";
     static final String JAVA_SUFFIX = ".java";
@@ -39,7 +39,7 @@ final class SourceFiles {
      * @throws IllegalStateException when no folder above the working folder holds the source
      *     folder and the root property is not set
      */
-    static Path sourceRoot() {
+    public static Path sourceRoot() {
         String property = System.getProperty(ROOT_PROPERTY);
         if (property != null && !property.isEmpty()) {
             return Path.of(property);
@@ -63,7 +63,7 @@ final class SourceFiles {
      * @return the path of the source file, never null
      * @throws AssertionError when the source file does not exist
      */
-    static Path sourceFile(String relativeName) {
+    public static Path sourceFile(String relativeName) {
         Path root = sourceRoot();
         Path source = root.resolve(SOURCE_DIR + relativeName + JAVA_SUFFIX);
         assertTrue(
@@ -79,7 +79,7 @@ final class SourceFiles {
      * @return the Javadoc block text, or an empty string when none precedes the declaration,
      *     never null
      */
-    static String typeJavadoc(String text) {
+    public static String typeJavadoc(String text) {
         Matcher declaration = TYPE_DECLARATION.matcher(text);
         if (!declaration.find()) {
             return "";
