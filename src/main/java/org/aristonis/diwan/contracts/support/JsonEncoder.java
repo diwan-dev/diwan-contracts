@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Contract for a JSON writer that any package accepts per call, with its value model.
-// outline: MAX_DEPTH, encode, encodePretty
+// outline: DEFAULT_MAX_DEPTH, encode, encodePretty, maxDepth
 // --- about end ---
 package org.aristonis.diwan.contracts.support;
 
@@ -67,9 +67,9 @@ package org.aristonis.diwan.contracts.support;
  *   <li>{@code JSON_UNSUPPORTED_TYPE}: the value has a type outside the value model.
  *   <li>{@code JSON_NOT_FINITE}: a {@code Float} or {@code Double} is NaN or infinite.
  *   <li>{@code JSON_KEY_NOT_STRING}: a map key is {@code null} or is not a {@link String}.
- *   <li>{@code JSON_TOO_DEEP}: the value is nested deeper than {@link #MAX_DEPTH} levels. The
+ *   <li>{@code JSON_TOO_DEEP}: the value is nested deeper than {@link #maxDepth()} levels. The
  *       context depth is the nesting level of the first refused level, so at least {@code
- *       MAX_DEPTH + 1}.
+ *       maxDepth() + 1}; the context limit is the value of {@code maxDepth()}.
  *   <li>{@code JSON_INVALID_TEXT}: a string or key holds a lone or reversed UTF-16 surrogate.
  * </ul>
  *
@@ -81,7 +81,8 @@ package org.aristonis.diwan.contracts.support;
  * exception. The library exception is kept as the cause, as in every {@code DiwanException}, so
  * the message of the error holds no library text.
  *
- * <p>Depth: the limit is {@value #MAX_DEPTH} levels. An encoder counts depth per instance and
+ * <p>Depth: the limit is {@link #maxDepth()} levels, {@value #DEFAULT_MAX_DEPTH} unless an
+ * implementation overrides it. An encoder counts depth per instance and
  * per thread, so a nested call made from {@code toJson()} or {@code toMap()} back into the same
  * encoder continues the same count. It restores the count in a {@code finally} block, so a
  * failed call leaves no depth behind for the next call.
@@ -100,14 +101,17 @@ package org.aristonis.diwan.contracts.support;
 public interface JsonEncoder {
 
     /**
-     * The deepest nesting an encoder writes, counted in levels of {@link java.util.Map}, {@link
-     * java.util.List} and {@link Arrayable} values. A deeper value ends in {@link
+     * The default limit of nested levels, {@value #DEFAULT_MAX_DEPTH}, counted in levels of
+     * {@link java.util.Map}, {@link java.util.List} and {@link Arrayable} values.
+     *
+     * <p>{@link #maxDepth()} returns this value unless an implementation overrides it, so read
+     * the method, not the constant, for the limit in force. A deeper value ends in {@link
      * JsonEncodingException} with the code {@code JSON_TOO_DEEP}.
      *
-     * <p>This is a compile-time constant copied into the class files of its callers, so changing
-     * it is a BREAKING change.
+     * <p>This is a compile-time constant copied into the class files of its callers, so
+     * changing it is a BREAKING change.
      */
-    int MAX_DEPTH = 512;
+    int DEFAULT_MAX_DEPTH = 512;
 
     /**
      * Writes a value as compact JSON text, with no insignificant white space.
@@ -132,4 +136,21 @@ public interface JsonEncoder {
      * @throws JsonEncodingException if the value cannot be written as JSON
      */
     String encodePretty(Object value);
+
+    /**
+     * Returns the nesting limit this encoder really uses.
+     *
+     * <p>The default returns {@link #DEFAULT_MAX_DEPTH}. This method never throws.
+     *
+     * @implSpec An implementation may return another value from its own configuration key,
+     *     read through {@link org.aristonis.diwan.contracts.config.ConfigSource}. The
+     *     implementing package documents the key, never this contract, and reads it at
+     *     construction. The value is at least 1; a bad value fails construction with kind
+     *     {@code CONFIG}, with no fallback. {@code JSON_TOO_DEEP} and every document report this
+     *     value, not the constant.
+     * @return the nesting limit in levels, at least 1
+     */
+    default int maxDepth() {
+        return DEFAULT_MAX_DEPTH;
+    }
 }

@@ -152,7 +152,8 @@ after deserialization); never deserialize untrusted data into it.
 default `toJson(JsonEncoder)` that returns `toJson()`.
 
 `JsonEncoder` has `encode(value)` (compact) and `encodePretty(value)` (indented). It refuses types
-outside its value model and nesting deeper than `JsonEncoder.MAX_DEPTH` (512 levels).
+outside its value model and nesting deeper than `maxDepth()`
+(default `JsonEncoder.DEFAULT_MAX_DEPTH`, 512 levels).
 
 `JsonEncodingException` carries the code of each refusal: `JSON_UNSUPPORTED_TYPE`,
 `JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING`, `JSON_TOO_DEEP` or `JSON_INVALID_TEXT`. Its message never

@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: The checks that one JSON encoder instance is safe to share between threads.
+// desc: The checks that one JSON encoder instance is safe to share between threads, sized to the
+// depth limit it reports.
 // outline: of
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
@@ -40,8 +41,6 @@ final class EncoderThreadChecks {
     private static final String THREADS = "encoder threads";
     private static final String START_TIMEOUT = "the threads did not start in time";
     private static final int POOL_SIZE_PAIR = 2;
-    private static final int BLOCKED_HOPS = 500;
-    private static final int BYSTANDER_DEPTH = 100;
     private static final String SAMPLE_INDEX = "index";
     private static final String SAMPLE_TEXT = "text";
     private static final String SAMPLE_FLAGS = "flags";
@@ -85,13 +84,14 @@ final class EncoderThreadChecks {
     private static void failuresAcrossThreads(Supplier<? extends JsonEncoder> factory) {
         String name = EncoderChecks.name(GROUP, "failuresAcrossThreads");
         JsonEncoder encoder = EncoderChecks.encoder(factory);
+        int limit = EncoderChecks.readLimit(encoder);
         List<ErrorCode> codes = EncoderSamples.failureCodes();
         runAll(thread -> {
             for (int row = 0; row < EncoderChecks.THREAD_SAMPLES; row++) {
                 if ((row + thread) % 2 == 0) {
                     ErrorCode code = codes.get((row / 2 + thread) % codes.size());
                     Verify.expectCoded(JsonEncodingException.class, code,
-                            () -> encoder.encode(EncoderSamples.failureSample(code)));
+                            () -> encoder.encode(EncoderSamples.failureSample(code, limit)));
                 } else {
                     int number = thread * EncoderChecks.THREAD_SAMPLES + row;
                     Object value = sample(number);
@@ -103,27 +103,31 @@ final class EncoderThreadChecks {
     }
 
     /**
-     * Holds one call blocked at depth while another thread writes. An encoder that never calls
-     * {@code toJson}, or that holds a lock for the whole call, makes this check wait
-     * {@code PROBE_WAIT_SECONDS} before it fails.
+     * Holds one call blocked at depth while another thread writes. The blocked call is as deep as
+     * the limit read from the encoder and the bystander is half of it, at least one level, so
+     * the two together are over the limit and each alone is within it, also for a limit of 1.
+     * An encoder that never calls {@code toJson}, or that holds a lock for the whole call, makes
+     * this check wait {@code PROBE_WAIT_SECONDS} before it fails.
      */
     private static void depthIsPerThread(Supplier<? extends JsonEncoder> factory) {
         String name = EncoderChecks.name(GROUP, "depthIsPerThread");
         JsonEncoder encoder = EncoderChecks.encoder(factory);
+        int heldHops = EncoderChecks.readLimit(encoder);
+        int bystanderDepth = Math.max(1, heldHops / 2);
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         ExecutorService pool = ConcurrentRun.daemonPool(POOL_SIZE_PAIR, CHECK_THREAD_PREFIX);
         try {
             Future<Boolean> blocked = pool.submit(() -> {
                 String text = encoder.encode(new EncoderSamples.BlockingJsonable(
-                        encoder, BLOCKED_HOPS, entered, release));
+                        encoder, heldHops, entered, release));
                 Verify.isTrue(text != null, name + ": the blocked call returned no text");
                 return Boolean.TRUE;
             });
             ConcurrentRun.awaitLatch(entered, ConcurrentRun.PROBE_WAIT_SECONDS,
                     name + ": the blocked call never reached its depth", THREADS);
             Future<Boolean> bystander = pool.submit(() -> {
-                List<Object> value = EncoderChecks.deepList(BYSTANDER_DEPTH);
+                List<Object> value = EncoderChecks.deepList(bystanderDepth);
                 EncoderChecks.compare(name + " (bystander)", value,
                         encodeParsed(encoder, name, value));
                 return Boolean.TRUE;

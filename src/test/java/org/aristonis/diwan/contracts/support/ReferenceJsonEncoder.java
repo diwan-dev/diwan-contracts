@@ -2,7 +2,7 @@
 // desc: Test reference JsonEncoder: a small strict writer with escaping options and
 // protected steps that broken variants override.
 // outline: ReferenceJsonEncoder, encode, encodePretty, writeValue, writeNumber, writeString,
-// writeKey, writeMap, writeList, depthEnter, depthLeave
+// writeKey, writeMap, writeList, depthEnter, depthLeave, maxDepth
 // --- about end ---
 package org.aristonis.diwan.contracts.support;
 
@@ -22,7 +22,7 @@ import java.util.Map;
  * back as equal values.
  *
  * <p>Each {@link List}, {@link Map} and {@link Arrayable} level counts one toward
- * {@link JsonEncoder#MAX_DEPTH}; a {@link Jsonable} adds none. The count lives in a
+ * {@link #maxDepth()}; a {@link Jsonable} adds none. The count lives in a
  * thread-local owned by the instance and continues across re-entrant calls made from a
  * {@link Jsonable#toJson(JsonEncoder)}. An exception thrown by a user {@code toJson} or
  * {@code toMap} passes through unchanged and the depth count is restored.
@@ -41,6 +41,7 @@ public class ReferenceJsonEncoder implements JsonEncoder {
     private final boolean escapeSlash;
     private final boolean escapeNonAscii;
     private final boolean plainBigDecimal;
+    private final int maxDepth;
     private final ThreadLocal<Integer> depth = ThreadLocal.withInitial(() -> 0);
 
     /**
@@ -52,6 +53,16 @@ public class ReferenceJsonEncoder implements JsonEncoder {
     }
 
     /**
+     * Creates an encoder with the default output and the given nesting limit.
+     *
+     * @param maxDepth the nesting limit in levels, at least 1
+     * @throws IllegalArgumentException if {@code maxDepth} is below 1
+     */
+    public ReferenceJsonEncoder(int maxDepth) {
+        this(false, false, false, maxDepth);
+    }
+
+    /**
      * Creates an encoder with the given output options.
      *
      * @param escapeSlash whether the slash is written as a backslash and a slash
@@ -60,9 +71,23 @@ public class ReferenceJsonEncoder implements JsonEncoder {
      */
     public ReferenceJsonEncoder(
             boolean escapeSlash, boolean escapeNonAscii, boolean plainBigDecimal) {
+        this(escapeSlash, escapeNonAscii, plainBigDecimal, DEFAULT_MAX_DEPTH);
+    }
+
+    private ReferenceJsonEncoder(
+            boolean escapeSlash, boolean escapeNonAscii, boolean plainBigDecimal, int maxDepth) {
+        if (maxDepth < 1) {
+            throw new IllegalArgumentException("maxDepth must be at least 1: " + maxDepth);
+        }
+        this.maxDepth = maxDepth;
         this.escapeSlash = escapeSlash;
         this.escapeNonAscii = escapeNonAscii;
         this.plainBigDecimal = plainBigDecimal;
+    }
+
+    @Override
+    public int maxDepth() {
+        return maxDepth;
     }
 
     @Override
@@ -248,13 +273,13 @@ public class ReferenceJsonEncoder implements JsonEncoder {
 
     /**
      * Enters one container level; throws when the level is above the limit, with the number
-     * of the first refused level (at least {@code MAX_DEPTH + 1}). A level that is refused
+     * of the first refused level (at least {@code maxDepth() + 1}). A level that is refused
      * is not counted, so the caller needs no {@link #depthLeave()} for it.
      */
     protected void depthEnter() {
         int next = depth.get() + 1;
-        if (next > MAX_DEPTH) {
-            throw JsonEncodingException.tooDeep(next);
+        if (next > maxDepth()) {
+            throw JsonEncodingException.tooDeep(maxDepth(), next);
         }
         depth.set(next);
     }

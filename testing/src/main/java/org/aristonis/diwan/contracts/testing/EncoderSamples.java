@@ -88,11 +88,17 @@ final class EncoderSamples {
      * number has the marker as key, the string with a lone surrogate starts with the marker and
      * the list that is too deep holds the marker at the bottom.
      *
+     * <p>The list that is too deep is nested one level past the limit, so it is refused by an
+     * encoder with that limit.
+     *
      * @param code one of {@link #failureCodes()}
+     * @param limit the depth limit of the encoder under test; the list that is too deep has one
+     *     level more, at least 1
      * @return a new sample each call; never null
-     * @throws IllegalArgumentException if {@code code} has no sample
+     * @throws IllegalArgumentException if {@code code} has no sample, or if {@code limit} is
+     *     below 1 for the list that is too deep
      */
-    static Object failureSample(ErrorCode code) {
+    static Object failureSample(ErrorCode code, int limit) {
         if (code == DiwanContractsErrorCode.JSON_UNSUPPORTED_TYPE) {
             return new MarkerValue();
         }
@@ -110,7 +116,7 @@ final class EncoderSamples {
             return MARKER + EncoderChecks.LONE_HIGH;
         }
         if (code == DiwanContractsErrorCode.JSON_TOO_DEEP) {
-            return EncoderChecks.deepList(EncoderChecks.OVER_LIMIT, MARKER);
+            return EncoderChecks.deepList(limit + 1, MARKER);
         }
         throw new IllegalArgumentException("no failure sample for the given code");
     }

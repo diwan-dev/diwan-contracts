@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: The checks that no failure of a JSON encoder carries a value of the data.
+// desc: The checks that no failure of a JSON encoder carries a value of the data, with the deep
+// sample sized to the limit the encoder reports.
 // outline: of
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
@@ -51,8 +52,10 @@ final class EncoderSafetyChecks {
 
     private static void noValue(Supplier<? extends JsonEncoder> factory, String rule,
             ErrorCode code) {
+        int limit = code == DiwanContractsErrorCode.JSON_TOO_DEEP
+                ? EncoderChecks.readLimit(EncoderChecks.encoder(factory)) : 1;
         EncoderChecks.expectNoValueEverywhere(factory, EncoderChecks.name(GROUP, rule),
-                EncoderSamples.failureSample(code), code);
+                EncoderSamples.failureSample(code, limit), code);
     }
 
     private static void unsupportedTypeNoValue(Supplier<? extends JsonEncoder> factory) {

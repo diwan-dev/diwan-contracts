@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Runs every rule of the JsonEncoder contract against an implementation, as plain checks;
-// verifyAll skips the locale check through KitLocale.
+// verifyAll skips the locale check through KitLocale; the depth checks read maxDepth().
 // outline: JsonEncoderContract, checks, verifyAll
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
@@ -48,6 +48,11 @@ import org.aristonis.diwan.contracts.support.JsonEncoder;
  * check is {@code encoder.locale.numbersAndEscapesIgnoreLocale}. It is part of {@link #checks()}
  * but {@link #verifyAll()} leaves it out, so run it on its own, never in parallel with tests that
  * depend on the default locale.
+ *
+ * <p>The depth checks read the limit from {@link JsonEncoder#maxDepth()} of the encoder under
+ * test, so an encoder with a raised or a lowered limit passes when it refuses exactly the levels
+ * it reports. A limit outside 1 to 1024 fails the depth checks with a fixed message before any
+ * value is built.
  *
  * <p>The kit moves with the contract version. When the rules of a contract grow, the matching
  * checks change in the same release, and the release notes name them, so a new version of the kit

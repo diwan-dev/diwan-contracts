@@ -193,7 +193,8 @@ class EncoderAdapterTest {
                             ? JsonEncodingException.keyNotString()
                             : JsonEncodingException.keyNotString(e.type());
                 case DEEP:
-                    return JsonEncodingException.tooDeep(e.depth());
+                    return JsonEncodingException.tooDeep(
+                            JsonEncoder.DEFAULT_MAX_DEPTH, e.depth());
                 case TEXT:
                     return JsonEncodingException.invalidText();
                 default:
@@ -303,7 +304,7 @@ class EncoderAdapterTest {
         Map<Object, Object> badKey = new LinkedHashMap<>();
         badKey.put(7, "v");
         Object tooDeep = new ArrayList<Object>();
-        for (int i = 0; i <= JsonEncoder.MAX_DEPTH; i++) {
+        for (int i = 0; i <= JsonEncoder.DEFAULT_MAX_DEPTH; i++) {
             tooDeep = new ArrayList<Object>(Arrays.asList(tooDeep));
         }
         Object deepValue = tooDeep;
@@ -319,7 +320,7 @@ class EncoderAdapterTest {
         // Assert
         assertEquals(Object.class.getName(), unsupported.context().get(TYPE_KEY));
         assertEquals(Integer.class.getName(), key.context().get(TYPE_KEY));
-        assertTrue(((Integer) deep.context().get(DEPTH_KEY)) > JsonEncoder.MAX_DEPTH);
+        assertTrue(((Integer) deep.context().get(DEPTH_KEY)) > JsonEncoder.DEFAULT_MAX_DEPTH);
     }
 
     @Test

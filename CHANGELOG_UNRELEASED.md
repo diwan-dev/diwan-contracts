@@ -55,18 +55,18 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New `JsonEncoder` in the `support` package, with `encode` and `encodePretty`. It is the
   extension point for JSON: a caller passes an encoder on each call, and there is no
   registration. An encoder is thread-safe (its only state is a per-thread depth count), works
-  on a fixed value model, and fixes the meaning of the output, not its exact bytes. `JsonEncoder.MAX_DEPTH` is 512. The type order
+  on a fixed value model, and fixes the meaning of the output, not its exact bytes. `JsonEncoder.DEFAULT_MAX_DEPTH` is 512 and `maxDepth()` is the limit in force, which an implementation may change from its own config key. The type order
   is fixed: `Jsonable`, `Arrayable`, `Map`, `List`, then `null`, `String`, `Boolean` and the
   numbers. An exception from a user `toJson()` or `toMap()` passes through unchanged, a `null`
   result is `JSON_UNSUPPORTED_TYPE`, and an unexpected library failure in an adapter is the shared
   `UNKNOWN` code with `causeType` set to the class name, and the library exception is kept as
   the cause.
 - New `JsonEncodingException` in the `support` package, a final class. Its factories are
-  `unsupportedType`, `notFinite`, `keyNotString(type)`, `keyNotString()`, `tooDeep` and
+  `unsupportedType`, `notFinite`, `keyNotString(type)`, `keyNotString()`, `tooDeep(limit, depth)` and
   `invalidText`. It never carries the value that failed and never has a cause.
 - Five error codes in `DiwanContractsErrorCode`, all of the `USAGE` kind: `JSON_UNSUPPORTED_TYPE`
   (context key `type`), `JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING` (context key `type`),
-  `JSON_TOO_DEEP` (context key `depth`) and `JSON_INVALID_TEXT`.
+  `JSON_TOO_DEEP` (context keys `depth` and `limit`) and `JSON_INVALID_TEXT`.
 - New `JsonEncoderContract` in the `diwan-contracts-testing` kit. It runs 64 named checks in
   nine groups for a `JsonEncoder`. Value, text, number and safety rules run in compact and pretty
   mode and at nested places, and a missing depth limit is reported as the named failure `no depth

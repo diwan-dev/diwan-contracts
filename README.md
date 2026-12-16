@@ -249,7 +249,8 @@ escapes every string and never glues raw user text into it. The contract adds no
 `encodePretty(value)` gives indented text that parses to the same value. The encoder writes
 `null`, strings, booleans, numbers, a `Map` with string keys, a `List`, a `Jsonable` and an
 `Arrayable`, and refuses any other type. A `Jsonable` is written first, and its text is placed
-as it is. Nesting deeper than `JsonEncoder.MAX_DEPTH` (512 levels) is refused.
+as it is. Nesting deeper than `maxDepth()` is refused; the default limit is
+`JsonEncoder.DEFAULT_MAX_DEPTH` (512 levels).
 
 `JsonEncodingException` reports the refusal. Its error code is one of `JSON_UNSUPPORTED_TYPE`,
 `JSON_NOT_FINITE` (NaN or infinity), `JSON_KEY_NOT_STRING`, `JSON_TOO_DEEP` and

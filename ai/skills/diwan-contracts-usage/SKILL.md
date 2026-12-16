@@ -804,7 +804,7 @@ final class Invoice implements Jsonable {
 ### JsonEncoder
 
 `JsonEncoder` has `String encode(Object value)` (compact), `String encodePretty(Object value)`
-(same value, white space for reading) and the constant `MAX_DEPTH` (512 levels).
+(same value, white space for reading) the constant `DEFAULT_MAX_DEPTH` (512 levels, the default) and `default int maxDepth()`, the limit in force. An implementation may raise or lower it from its own config key, read through `ConfigSource` at construction (at least 1; a bad value fails with kind `CONFIG`).
 
 - An instance is thread-safe: its only state is a per-thread depth count, removed when the
   outermost call ends. Neither method returns `null`.
@@ -837,7 +837,7 @@ Every failure is a `JsonEncodingException` (extends `DiwanContractsException`). 
 | `JSON_UNSUPPORTED_TYPE` | type outside the value model | `type` | `unsupportedType(Class)` |
 | `JSON_NOT_FINITE` | `Float` or `Double` is NaN or infinite | none | `notFinite()` |
 | `JSON_KEY_NOT_STRING` | map key is `null` or not a `String` | `type` (`null` for a null key) | `keyNotString(Class)`, `keyNotString()` |
-| `JSON_TOO_DEEP` | nesting deeper than 512 | `depth` (513 or more) | `tooDeep(int)` |
+| `JSON_TOO_DEEP` | nesting deeper than `maxDepth()` | `depth` (`limit` + 1 or more), `limit` | `tooDeep(int limit, int depth)` |
 | `JSON_INVALID_TEXT` | lone or reversed UTF-16 surrogate in a string or key | none | `invalidText()` |
 
 Messages and context hold a class name, a depth or a fixed phrase, never a value. The five
@@ -871,7 +871,7 @@ private static String write(LibraryWriter writer, Object value) {
   `originalMessage()` returns the library's text, for local debugging only, because it may hold
   user data. Use your own subclass of the package root exception; contracts has no factory.
 - Pre-check the whole value tree before calling the library: some libraries accept a lone
-  surrogate, write NaN as text, or allow more than 512 levels. Throw `JSON_INVALID_TEXT`,
+  surrogate, write NaN as text, or allow nesting deeper than `maxDepth()`. An adapter that raises the limit overrides `maxDepth()` from its own config key, and its kit run must pass. Throw `JSON_INVALID_TEXT`,
   `JSON_NOT_FINITE` and `JSON_TOO_DEEP` yourself.
 - Cover the whole value model, the type order, `toJson(this)` for a nested `Jsonable`, the
   `Float` rule and the depth limit. Keep one shared instance for all callers.

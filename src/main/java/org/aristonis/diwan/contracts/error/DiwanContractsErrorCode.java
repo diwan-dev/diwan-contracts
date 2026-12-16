@@ -155,12 +155,13 @@ public enum DiwanContractsErrorCode implements ErrorCode {
     JSON_KEY_NOT_STRING(ErrorKind.USAGE, "type"),
 
     /**
-     * A value given to the JSON encoder nests deeper than the limit of 512 levels.
+     * A value given to the JSON encoder nests deeper than the limit of the encoder, its {@code
+     * maxDepth()}, which is {@code DEFAULT_MAX_DEPTH} unless the encoder sets another.
      *
      * <p>The context key {@code depth} holds the nesting level of the first refused level, so at
-     * least {@code MAX_DEPTH + 1}.
+     * least {@code limit + 1}. The context key {@code limit} holds the effective limit.
      */
-    JSON_TOO_DEEP(ErrorKind.USAGE, "depth"),
+    JSON_TOO_DEEP(ErrorKind.USAGE, "depth", "limit"),
 
     /**
      * A string or map key given to the JSON encoder holds a lone or reversed UTF-16 surrogate,

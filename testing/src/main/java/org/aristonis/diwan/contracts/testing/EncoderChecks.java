@@ -1,9 +1,10 @@
 // --- about start ---
-// desc: Shared constants and helpers of the JSON encoder check groups: names, limits, deep lists,
-// lone surrogate samples, the encode and expected-failure calls, and the compare-by-value calls.
-// outline: EncoderChecks, encode, encodePretty, expectFail, expectPrettyFail, failThenWrite,
-// deepList, loneSurrogates, wrap, same, samePretty, samePlaces, sameTop, sameEverywhere, compare,
-// expectNoValueEverywhere
+// desc: Shared constants and helpers of the JSON encoder check groups: names, the depth limit
+// read from the encoder, deep lists, lone surrogate samples, the encode and expected-failure
+// calls, and the compare-by-value calls.
+// outline: EncoderChecks, readLimit, requireLimit, encode, encodePretty, expectFail,
+// expectPrettyFail, failThenWrite, deepList, loneSurrogates, wrap, same, samePretty, samePlaces,
+// sameTop, sameEverywhere, compare, expectNoValueEverywhere
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
 
@@ -38,11 +39,11 @@ final class EncoderChecks {
     /** The name of the thing under test, used in failure texts. */
     static final String ENCODER = "JSON encoder";
 
-    /** The first nesting depth above the limit of the contract. */
-    static final int OVER_LIMIT = JsonEncoder.MAX_DEPTH + 1;
+    /** The deepest limit the depth checks build a value for; a larger limit fails the checks. */
+    static final int MAX_CHECKED_DEPTH = 1024;
 
-    /** The number of nested calls a re-entrant check makes. */
-    static final int REENTRANT_HOPS = 600;
+    /** The nested calls a re-entrant check makes beyond the limit of the encoder under test. */
+    static final int REENTRANT_MARGIN = 100;
 
     /** The number of threads a concurrency check runs. */
     static final int THREAD_COUNT = 8;
@@ -81,6 +82,9 @@ final class EncoderChecks {
     /** The context key under which a too-deep failure holds its depth. */
     static final String DEPTH_KEY = "depth";
 
+    /** The context key under which a too-deep failure holds the limit it was refused at. */
+    static final String LIMIT_KEY = "limit";
+
     private static final String RECOVERY_KEY = "after";
 
     private EncoderChecks() {}
@@ -108,6 +112,33 @@ final class EncoderChecks {
     }
 
     /**
+     * Reads the depth limit the encoder reports, before any value is built.
+     *
+     * @param encoder the encoder under test
+     * @return the limit in levels, from 1 to {@link #MAX_CHECKED_DEPTH}
+     * @throws AssertionError if the limit is below 1 or above {@link #MAX_CHECKED_DEPTH}
+     */
+    static int readLimit(JsonEncoder encoder) {
+        int value = encoder.maxDepth();
+        requireLimit(value);
+        return value;
+    }
+
+    /**
+     * Fails the check when a limit is one the depth checks will not build a value for.
+     *
+     * <p>The message names the range and never the value the encoder returned.
+     *
+     * @param value the limit an encoder reported
+     * @throws AssertionError if {@code value} is below 1 or above {@link #MAX_CHECKED_DEPTH}
+     */
+    static void requireLimit(int value) {
+        Verify.isTrue(value >= 1 && value <= MAX_CHECKED_DEPTH,
+                "maxDepth() is outside 1 to " + MAX_CHECKED_DEPTH
+                        + ", so the depth checks are not run");
+    }
+
+    /**
      * Encodes a value with a fresh encoder and rejects a null text.
      *
      * @param factory the implementation's factory of an encoder
@@ -116,7 +147,19 @@ final class EncoderChecks {
      * @throws AssertionError if the factory or the encoder returns {@code null}
      */
     static String encode(Supplier<? extends JsonEncoder> factory, Object value) {
-        String text = encoder(factory).encode(value);
+        return encode(encoder(factory), value);
+    }
+
+    /**
+     * Encodes a value with a given encoder and rejects a null text.
+     *
+     * @param encoder the encoder to call
+     * @param value the value to encode, possibly {@code null}
+     * @return the compact JSON text; never null
+     * @throws AssertionError if the encoder returns {@code null}
+     */
+    static String encode(JsonEncoder encoder, Object value) {
+        String text = encoder.encode(value);
         Verify.isTrue(text != null, "encode returned null instead of a text");
         return text;
     }
@@ -130,7 +173,19 @@ final class EncoderChecks {
      * @throws AssertionError if the factory or the encoder returns {@code null}
      */
     static String encodePretty(Supplier<? extends JsonEncoder> factory, Object value) {
-        String text = encoder(factory).encodePretty(value);
+        return encodePretty(encoder(factory), value);
+    }
+
+    /**
+     * Encodes a value in the pretty form with a given encoder and rejects a null text.
+     *
+     * @param encoder the encoder to call
+     * @param value the value to encode, possibly {@code null}
+     * @return the pretty JSON text; never null
+     * @throws AssertionError if the encoder returns {@code null}
+     */
+    static String encodePretty(JsonEncoder encoder, Object value) {
+        String text = encoder.encodePretty(value);
         Verify.isTrue(text != null, "encodePretty returned null instead of a text");
         return text;
     }

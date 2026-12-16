@@ -18,6 +18,8 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,9 +51,11 @@ class EncoderBrokenFailureKitTest {
     private static final String NULL_TEXT = "null";
     private static final char REPLACEMENT_CHARACTER = (char) 0xFFFD;
     private static final int HIGHER_LIMIT = 1000;
-    private static final int LIMIT_BELOW_CONTRACT = JsonEncoder.MAX_DEPTH - 1;
+    private static final int LIMIT_BELOW_CONTRACT = JsonEncoder.DEFAULT_MAX_DEPTH - 1;
     private static final String MARKER = "secret-value-42";
     private static final String SAFETY_PREFIX = "encoder.safety.";
+    private static final String DEPTH_PREFIX = "encoder.depth.";
+    private static final int RAISED_LIMIT = 600;
     private static final int SAFETY_CHECK_COUNT = 5;
     private static final String DEPTH_IS_PER_THREAD = "encoder.thread.depthIsPerThread";
     private static final Set<String> SHARED_DEPTH_MAY_FAIL =
@@ -87,7 +91,9 @@ class EncoderBrokenFailureKitTest {
                 row("counts depth per call, not across re-entrant calls", CountsDepthPerCall::new,
                         "encoder.depth.selfJsonable", "encoder.depth.reentrantOverLimitFails",
                         "encoder.depth.restoredAfterFailure"),
-                row("allows a depth limit above the contract limit", HasHigherDepthLimit::new,
+                // The too-deep samples are nested one past the reported limit, so every check
+                // that sends one sees a refusal that comes too late.
+                row("allows a depth limit above the reported limit", HasHigherDepthLimit::new,
                         "encoder.depth.overLimitFails", "encoder.depth.selfJsonable",
                         "encoder.depth.reentrantOverLimitFails",
                         "encoder.depth.restoredAfterFailure", "encoder.depth.prettySameLimit",
@@ -95,6 +101,13 @@ class EncoderBrokenFailureKitTest {
                         "encoder.failure.prettyFailsTheSame",
                         "encoder.failure.usableAfterFailure", "encoder.safety.tooDeepNoValue",
                         "encoder.thread.failuresAcrossThreads"),
+                // The per-thread check holds a call at the limit, so a refusal there fails it too.
+                row("reports a raised limit but refuses at the old one", ClaimsHigherLimit::new,
+                        "encoder.depth.limitWritten", "encoder.depth.overLimitFails",
+                        "encoder.depth.reentrantAtLimitWritten", "encoder.depth.prettySameLimit",
+                        "encoder.depth.arrayableAtLimitWritten",
+                        "encoder.thread.depthIsPerThread"),
+                row("reports a limit of zero", ReportsZeroLimit::new, zeroLimitCheckNames()),
                 row("pretty form has no depth limit", PrettyHasNoDepthLimit::new,
                         "encoder.depth.prettySameLimit", "encoder.depth.restoredAfterFailure",
                         "encoder.failure.prettyFailsTheSame",
@@ -137,16 +150,35 @@ class EncoderBrokenFailureKitTest {
                         "encoder.failure.nullArrayableMapFails"),
                 row("wraps a user exception from toJson or toMap", WrapsUserException::new,
                         "encoder.failure.userExceptionPassesThrough"),
-                // The over-limit context depth is the limit itself, so overLimitFails reads it too.
+                // The over-limit context depth is the limit itself, so overLimitFails reads it too;
+                // the per-thread check holds a call at the limit, so it fails as well.
                 row("refuses the level at the depth limit", RefusesTheLevelAtTheLimit::new,
                         "encoder.depth.limitWritten", "encoder.depth.overLimitFails",
                         "encoder.depth.reentrantAtLimitWritten", "encoder.depth.prettySameLimit",
-                        "encoder.depth.arrayableAtLimitWritten"),
+                        "encoder.depth.arrayableAtLimitWritten",
+                        "encoder.thread.depthIsPerThread"),
                 // The self-referencing map ends in the fixed bound, not in the depth failure.
                 row("does not count depth for a Map", UncountedMapDepth::new,
                         "encoder.depth.selfMap", "encoder.depth.restoredAfterFailure"),
                 row("returns null from encode and encodePretty", ReturnsNull::new,
                         everyCheckName()));
+    }
+
+    /** The name of every depth check, read from the kit itself so none is missed. */
+    private static String[] depthCheckNames() {
+        return BrokenKitTables.allChecks(ReferenceJsonEncoder::new).stream()
+                .map(ContractCheck::name)
+                .filter(name -> name.startsWith(DEPTH_PREFIX))
+                .toArray(String[]::new);
+    }
+
+    /** The depth checks and the other checks that read the limit of the encoder. */
+    private static String[] zeroLimitCheckNames() {
+        List<String> names = new ArrayList<>(Arrays.asList(depthCheckNames()));
+        names.addAll(Arrays.asList("encoder.failure.prettyFailsTheSame",
+                "encoder.failure.usableAfterFailure", "encoder.safety.tooDeepNoValue",
+                "encoder.thread.failuresAcrossThreads", DEPTH_IS_PER_THREAD));
+        return names.toArray(new String[0]);
     }
 
     /** The name of every check of the kit, read from the kit itself so none is missed. */
@@ -323,7 +355,7 @@ class EncoderBrokenFailureKitTest {
         private final ThreadLocal<Integer> ownDepth = ThreadLocal.withInitial(() -> 0);
 
         protected int limit() {
-            return MAX_DEPTH;
+            return maxDepth();
         }
 
         protected int depthCount() {
@@ -338,7 +370,7 @@ class EncoderBrokenFailureKitTest {
         protected void depthEnter() {
             int next = depthCount() + 1;
             if (next > limit()) {
-                throw JsonEncodingException.tooDeep(next);
+                throw JsonEncodingException.tooDeep(limit(), next);
             }
             setDepthCount(next);
         }
@@ -368,6 +400,32 @@ class EncoderBrokenFailureKitTest {
         @Override
         protected int limit() {
             return HIGHER_LIMIT;
+        }
+    }
+
+    /** Reports a limit of 600 levels but refuses at the default limit of 512. */
+    private static class ClaimsHigherLimit extends OwnDepthEncoder {
+        @Override
+        public int maxDepth() {
+            return RAISED_LIMIT;
+        }
+
+        @Override
+        protected int limit() {
+            return DEFAULT_MAX_DEPTH;
+        }
+    }
+
+    /** Reports a limit of zero, which is outside the range the depth checks run for. */
+    private static class ReportsZeroLimit extends OwnDepthEncoder {
+        @Override
+        public int maxDepth() {
+            return 0;
+        }
+
+        @Override
+        protected int limit() {
+            return DEFAULT_MAX_DEPTH;
         }
     }
 
@@ -406,7 +464,7 @@ class EncoderBrokenFailureKitTest {
             int next = depthCount() + 1;
             if (next > limit()) {
                 hasLeaked.set(Boolean.TRUE);
-                throw JsonEncodingException.tooDeep(next);
+                throw JsonEncodingException.tooDeep(limit(), next);
             }
             setDepthCount(next);
         }
@@ -455,9 +513,9 @@ class EncoderBrokenFailureKitTest {
         @Override
         protected void depthEnter() {
             int next = sharedDepth.incrementAndGet();
-            if (next > MAX_DEPTH) {
+            if (next > maxDepth()) {
                 sharedDepth.decrementAndGet();
-                throw JsonEncodingException.tooDeep(next);
+                throw JsonEncodingException.tooDeep(maxDepth(), next);
             }
         }
 

@@ -160,9 +160,10 @@ final class EncoderFailureChecks {
 
     private static void prettyFailsTheSame(Supplier<? extends JsonEncoder> factory) {
         String name = EncoderChecks.name(GROUP, "prettyFailsTheSame");
+        int limit = EncoderChecks.readLimit(EncoderChecks.encoder(factory));
         for (ErrorCode code : EncoderSamples.failureCodes()) {
             JsonEncodingException error = EncoderChecks.expectPrettyFail(factory,
-                    EncoderSamples.failureSample(code), code);
+                    EncoderSamples.failureSample(code, limit), code);
             KitTrace.markerFree(name + " trace", error, EncoderSamples.MARKER);
         }
     }
@@ -170,9 +171,10 @@ final class EncoderFailureChecks {
     private static void usableAfterFailure(Supplier<? extends JsonEncoder> factory) {
         String name = EncoderChecks.name(GROUP, "usableAfterFailure");
         JsonEncoder encoder = EncoderChecks.encoder(factory);
+        int limit = EncoderChecks.readLimit(encoder);
         for (ErrorCode code : EncoderSamples.failureCodes()) {
             EncoderChecks.failThenWrite(encoder, name + " " + code.caseName(),
-                    EncoderSamples.failureSample(code), code);
+                    EncoderSamples.failureSample(code, limit), code);
         }
     }
 

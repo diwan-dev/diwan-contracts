@@ -27,11 +27,12 @@ class JsonContractWordingTest {
     private static final String JSONABLE = "Jsonable";
     private static final String JSON_ENCODER = "JsonEncoder";
     private static final String LINE_JOIN = "\\s*\\n\\s*\\*?\\s*";
-    private static final String DEPTH_LIMIT_TEXT = "{@value #MAX_DEPTH} levels";
+    private static final String DEPTH_LIMIT_TEXT =
+            "{@link #maxDepth()} levels, {@value #DEFAULT_MAX_DEPTH}";
     private static final String JSONABLE_WINS_TEXT =
             "is written from {@link #toJson()}, not from {@link Arrayable#toMap()}";
     private static final String DEPTH_LITERAL = "512";
-    private static final String DEPTH_DECLARATION = "int MAX_DEPTH = 512;";
+    private static final String DEPTH_DECLARATION = "int DEFAULT_MAX_DEPTH = 512;";
     private static final String ENCODE_DECLARATION = "String encode(Object value);";
     private static final String ENCODE_PRETTY_DECLARATION = "String encodePretty(Object value);";
 
@@ -139,7 +140,9 @@ class JsonContractWordingTest {
         assertFalse(
                 javadoc.contains(DEPTH_LITERAL),
                 "JsonEncoder Javadoc writes 512 as a literal");
-        assertTrue(text.contains(DEPTH_DECLARATION), "JsonEncoder lacks the MAX_DEPTH constant");
+        assertTrue(
+                text.contains(DEPTH_DECLARATION),
+                "JsonEncoder lacks the DEFAULT_MAX_DEPTH constant");
     }
 
     @Test
@@ -244,8 +247,11 @@ class JsonContractWordingTest {
                 javadoc.contains("nesting level of the first refused level"),
                 "JsonEncoder lacks: depth is the first refused level");
         assertTrue(
-                javadoc.contains("at least {@code MAX_DEPTH + 1}"),
-                "JsonEncoder lacks: at least MAX_DEPTH + 1");
+                javadoc.contains("at least {@code maxDepth() + 1}"),
+                "JsonEncoder lacks: at least maxDepth() + 1");
+        assertTrue(
+                javadoc.contains("deeper than {@link #maxDepth()} levels"),
+                "JsonEncoder lacks: the failure list names maxDepth()");
     }
 
     @Test

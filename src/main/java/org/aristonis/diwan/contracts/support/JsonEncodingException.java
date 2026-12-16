@@ -29,6 +29,7 @@ public final class JsonEncodingException extends DiwanContractsException {
 
     private static final String TYPE = "type";
     private static final String DEPTH = "depth";
+    private static final String LIMIT = "limit";
     private static final String NULL_TEXT = "null";
 
     private JsonEncodingException(
@@ -87,17 +88,17 @@ public final class JsonEncodingException extends DiwanContractsException {
     }
 
     /**
-     * Creates the error for a value nested deeper than the limit of {@link
-     * JsonEncoder#MAX_DEPTH} levels.
+     * Creates the error for a value nested deeper than the limit of the encoder.
      *
-     * @param depth the nesting level of the first refused level, at least {@code MAX_DEPTH + 1}
-     * @return the error with code {@code JSON_TOO_DEEP}
+     * @param limit the nesting limit the encoder uses, its {@code maxDepth()}
+     * @param depth the nesting level of the first refused level, at least {@code limit + 1}
+     * @return the error with code {@code JSON_TOO_DEEP}, naming the limit and the depth
      */
-    public static JsonEncodingException tooDeep(int depth) {
+    public static JsonEncodingException tooDeep(int limit, int depth) {
         return new JsonEncodingException(
                 DiwanContractsErrorCode.JSON_TOO_DEEP,
-                "A value is nested deeper than the limit of " + JsonEncoder.MAX_DEPTH + " levels",
-                context(DEPTH, depth));
+                "A value is nested deeper than the limit of " + limit + " levels",
+                context(DEPTH, depth, LIMIT, limit));
     }
 
     /**

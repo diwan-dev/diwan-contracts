@@ -5,6 +5,7 @@ package org.aristonis.diwan.contracts.support;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
@@ -15,16 +16,17 @@ import org.junit.jupiter.api.Test;
 
 class JsonEncoderShapeTest {
 
-    private static final int EXPECTED_METHOD_COUNT = 2;
+    private static final int EXPECTED_METHOD_COUNT = 3;
     private static final int EXPECTED_MAX_DEPTH = 512;
 
     @Test
-    void declaresExactlyEncodeAndEncodePretty() {
+    void declaresExactlyEncodeEncodePrettyAndMaxDepth() {
         // Arrange
         Class<?> type = JsonEncoder.class;
 
         // Act
         String[] names = Arrays.stream(type.getDeclaredMethods())
+                .filter(method -> !method.isSynthetic())
                 .map(Method::getName)
                 .sorted()
                 .toArray(String[]::new);
@@ -32,7 +34,7 @@ class JsonEncoderShapeTest {
         // Assert
         assertTrue(type.isInterface());
         assertEquals(EXPECTED_METHOD_COUNT, names.length);
-        assertArrayEquals(new String[] {"encode", "encodePretty"}, names);
+        assertArrayEquals(new String[] {"encode", "encodePretty", "maxDepth"}, names);
     }
 
     @Test
@@ -79,9 +81,9 @@ class JsonEncoderShapeTest {
     }
 
     @Test
-    void maxDepthIsPublicStaticFinalIntOf512() throws ReflectiveOperationException {
+    void defaultMaxDepthIsPublicStaticFinalIntOf512() throws ReflectiveOperationException {
         // Arrange
-        Field maxDepth = JsonEncoder.class.getField("MAX_DEPTH");
+        Field maxDepth = JsonEncoder.class.getField("DEFAULT_MAX_DEPTH");
 
         // Act
         int value = maxDepth.getInt(null);
@@ -93,6 +95,37 @@ class JsonEncoderShapeTest {
         assertTrue(Modifier.isPublic(modifiers));
         assertTrue(Modifier.isStatic(modifiers));
         assertTrue(Modifier.isFinal(modifiers));
+    }
+
+    @Test
+    void noMaxDepthFieldRemains() {
+        // Arrange
+        Class<?> type = JsonEncoder.class;
+
+        // Act and Assert
+        assertThrows(NoSuchFieldException.class, () -> type.getField("MAX_DEPTH"));
+    }
+
+    @Test
+    void maxDepthDefaultReturnsTheDefaultConstant() {
+        // Arrange
+        JsonEncoder encoder = new JsonEncoder() {
+            @Override
+            public String encode(Object value) {
+                return "";
+            }
+
+            @Override
+            public String encodePretty(Object value) {
+                return "";
+            }
+        };
+
+        // Act
+        int limit = encoder.maxDepth();
+
+        // Assert
+        assertEquals(JsonEncoder.DEFAULT_MAX_DEPTH, limit);
     }
 
     private static Method declaredNamed(String name) {

@@ -1,5 +1,6 @@
 // --- about start ---
 // desc: Tests JsonEncodingException: codes, kinds, contexts, messages, shape and serialization.
+// The too-deep error is built with a limit other than the default.
 // --- about end ---
 package org.aristonis.diwan.contracts.support;
 
@@ -21,7 +22,9 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
@@ -32,7 +35,8 @@ import org.junit.jupiter.api.Test;
 class JsonEncodingExceptionTest {
 
     private static final String TYPE_NAME = "java.lang.Thread";
-    private static final int DEPTH = 512;
+    private static final int LIMIT = 40;
+    private static final int DEPTH = 41;
 
     @Test
     void unsupportedTypeHasItsCodeKindAndTypeContext() {
@@ -84,7 +88,7 @@ class JsonEncodingExceptionTest {
         JsonEncodingException unsupported = JsonEncodingException.unsupportedType(Thread.class);
         JsonEncodingException keyType = JsonEncodingException.keyNotString(Thread.class);
         JsonEncodingException keyNull = JsonEncodingException.keyNotString();
-        JsonEncodingException deep = JsonEncodingException.tooDeep(DEPTH);
+        JsonEncodingException deep = JsonEncodingException.tooDeep(LIMIT, DEPTH);
 
         // Act and Assert
         assertEquals(
@@ -100,7 +104,7 @@ class JsonEncodingExceptionTest {
                 keyNull.getMessage());
         assertEquals(
                 "diwan.contracts.JSON_TOO_DEEP: "
-                        + "A value is nested deeper than the limit of 512 levels",
+                        + "A value is nested deeper than the limit of 40 levels",
                 deep.getMessage());
     }
 
@@ -118,9 +122,9 @@ class JsonEncodingExceptionTest {
     }
 
     @Test
-    void tooDeepHasItsCodeKindAndDepthContext() {
+    void tooDeepNamesTheGivenLimitAndHasDepthAndLimitContext() {
         // Arrange
-        JsonEncodingException error = JsonEncodingException.tooDeep(DEPTH);
+        JsonEncodingException error = JsonEncodingException.tooDeep(LIMIT, DEPTH);
 
         // Act
         DiwanContractsErrorCode code = (DiwanContractsErrorCode) error.errorCode();
@@ -128,8 +132,12 @@ class JsonEncodingExceptionTest {
         // Assert
         assertSame(DiwanContractsErrorCode.JSON_TOO_DEEP, code);
         assertSame(ErrorKind.USAGE, code.kind());
-        assertEquals(Collections.singletonMap("depth", DEPTH), error.context());
-        assertTrue(error.getMessage().contains("512"));
+        Map<String, Object> expected = new LinkedHashMap<>();
+        expected.put("depth", DEPTH);
+        expected.put("limit", LIMIT);
+        assertEquals(expected, error.context());
+        assertTrue(error.getMessage().contains("40"));
+        assertFalse(error.getMessage().contains("512"));
     }
 
     @Test
@@ -174,7 +182,7 @@ class JsonEncodingExceptionTest {
             JsonEncodingException.notFinite(),
             JsonEncodingException.keyNotString(Thread.class),
             JsonEncodingException.keyNotString(),
-            JsonEncodingException.tooDeep(DEPTH),
+            JsonEncodingException.tooDeep(LIMIT, DEPTH),
             JsonEncodingException.invalidText()
         };
 
@@ -198,7 +206,7 @@ class JsonEncodingExceptionTest {
     @Test
     void serializationRoundTripKeepsCodeMessageAndContext() throws Exception {
         // Arrange
-        JsonEncodingException original = JsonEncodingException.tooDeep(DEPTH);
+        JsonEncodingException original = JsonEncodingException.tooDeep(LIMIT, DEPTH);
 
         // Act
         JsonEncodingException copy = roundTrip(original);
