@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: The shared scaffolding of the concurrency checks: daemon pool, start latch, bounded join.
-// outline: ConcurrentRun, daemonPool, awaitStart, awaitLatch, joinAll, spinWait
+// outline: ConcurrentRun, daemonPool, awaitStart, awaitLatch, awaitBlocked, joinAll, spinWait
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
 
@@ -14,8 +14,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * The shared scaffolding of the kit's concurrency checks: a daemon thread pool, a latch that starts
- * all threads together, and a bounded join that maps every thread failure to an
+ * The shared scaffolding of the kit's concurrency checks: a daemon thread pool, a latch that
+ * starts all threads together, and a bounded join that maps every thread failure to an
  * {@link AssertionError}.
  *
  * <p>The pool threads are daemon threads, so an implementation that blocks forever cannot keep the
@@ -26,7 +26,7 @@ final class ConcurrentRun {
     /** The longest wait, in seconds, for all threads to start and be released. */
     static final long START_WAIT_SECONDS = 30;
 
-    /** The longest wait, in seconds, for a probe thread that must finish while the caller waits. */
+    /** The longest wait, in seconds, for a probe thread that must finish meanwhile. */
     static final long PROBE_WAIT_SECONDS = 5;
 
     /** The longest wait, in seconds, for all threads to finish once released. */
@@ -63,7 +63,8 @@ final class ConcurrentRun {
      *
      * @param ready the latch each thread counts down once it runs
      * @param start the latch the controlling thread releases to start all threads together
-     * @param thread the thread's description for the failure message, such as {@code "reader thread"}
+     * @param thread the thread's description for the failure message, such as
+     *     {@code "reader thread"}
      * @throws InterruptedException when the calling thread is interrupted while waiting
      */
     static void awaitStart(CountDownLatch ready, CountDownLatch start, String thread)
@@ -108,6 +109,44 @@ final class ConcurrentRun {
     }
 
     /**
+     * Waits until a thread is parked, waiting or blocked, so a check knows the thread reached the
+     * point it must wait at before the check releases it. Fails the check when the future is
+     * already done, because then the thread never waited, and when the thread is still running
+     * after {@link #PROBE_WAIT_SECONDS} seconds. Once the thread is seen waiting, the method
+     * yields one more round and confirms the future is still not done before it returns.
+     *
+     * <p>The thread state is only a proxy for "waits on the kernel": a waiter that spins and
+     * stays runnable is never seen as waiting, so the check fails for an implementation whose
+     * second caller busy-waits instead of parking.
+     *
+     * @param thread the thread to watch
+     * @param future the future of the task running on the thread
+     * @param what the description of the wait for the failure message, such as
+     *     {@code "the second caller"}
+     */
+    static void awaitBlocked(Thread thread, Future<?> future, String what) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(PROBE_WAIT_SECONDS);
+        while (true) {
+            if (future.isDone()) {
+                Verify.fail(what + " finished instead of waiting");
+            }
+            Thread.State state = thread.getState();
+            if (state == Thread.State.WAITING || state == Thread.State.BLOCKED
+                    || state == Thread.State.TIMED_WAITING) {
+                spinWait();
+                if (future.isDone()) {
+                    Verify.fail(what + " finished instead of waiting");
+                }
+                return;
+            }
+            if (System.nanoTime() - deadline >= 0) {
+                Verify.fail(what + " did not wait within " + PROBE_WAIT_SECONDS + " seconds");
+            }
+            spinWait();
+        }
+    }
+
+    /**
      * Waits for every future within one shared bound and fails the check on the first timeout,
      * thread failure or interrupt.
      *
@@ -117,13 +156,28 @@ final class ConcurrentRun {
      *     {@code "readers"}
      */
     static void joinAll(List<Future<Boolean>> futures, String thread, String threads) {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(JOIN_WAIT_SECONDS);
+        joinAll(futures, JOIN_WAIT_SECONDS, thread, threads);
+    }
+
+    /**
+     * Waits for every future within one shared bound given in seconds and fails the check on the
+     * first timeout, thread failure or interrupt.
+     *
+     * @param futures the futures of the started threads
+     * @param seconds the longest wait, in seconds, shared by all futures
+     * @param thread the thread's description for failure messages, such as {@code "reader thread"}
+     * @param threads the threads' plural description for the interrupt message, such as
+     *     {@code "readers"}
+     */
+    static void joinAll(List<Future<Boolean>> futures, long seconds, String thread,
+            String threads) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
         for (Future<Boolean> future : futures) {
             long left = Math.max(0, deadline - System.nanoTime());
             try {
                 future.get(left, TimeUnit.NANOSECONDS);
             } catch (TimeoutException late) {
-                Verify.fail("a " + thread + " did not finish within " + JOIN_WAIT_SECONDS
+                Verify.fail("a " + thread + " did not finish within " + seconds
                         + " seconds");
             } catch (ExecutionException failed) {
                 Throwable cause = failed.getCause();
@@ -138,9 +192,9 @@ final class ConcurrentRun {
     }
 
     /**
-     * Yields the processor while a reader loop waits for a writer; used only in loops that wait for
-     * another thread. The pause has no fixed length, so the readers keep overlapping the writer on
-     * every operating system.
+     * Yields the processor while a reader loop waits for a writer; used only in loops that wait
+     * for another thread. The pause has no fixed length, so the readers keep overlapping the
+     * writer on every operating system.
      */
     static void spinWait() {
         Thread.yield();

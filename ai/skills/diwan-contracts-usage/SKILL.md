@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch JsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, JsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch JsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, JsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
 ---
 
 # Use Diwan Contracts
@@ -880,6 +880,57 @@ the same failure. An
 implementation may take another value from its own configuration key, read through `ConfigSource`; the
 implementing package documents that key, not this contract. A value below 1 or not a number fails
 bootstrap with kind `CONFIG`, with no fallback.
+
+### Test your kernel
+
+The testing artifact `org.aristonis:diwan-contracts-testing` (test scope, same version) has the
+`KernelContract` kit. Pass it a factory that gets a `KernelFixture` and returns your kernel:
+
+```java
+new KernelContract(fixture -> {
+    MyKernel kernel = new MyKernel();
+    fixture.commands().forEach((name, command) ->
+            kernel.register(name, (arguments, output) -> {
+                try {
+                    return command.run(arguments, output);
+                } catch (RuntimeException | Error e) {
+                    throw e;
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }));
+    fixture.aliases().forEach(kernel::alias);
+    kernel.setDefault(fixture.defaultCommand());
+    kernel.onBootstrap(fixture::bootstrapStep);
+    kernel.onEnd(fixture::endStep);
+    return kernel;
+}).verifyAll();
+```
+
+- The factory registers `fixture.commands()` under their names, `fixture.aliases()` as alternative
+  names, and `fixture.defaultCommand()` as the command an empty argument list runs. It wires
+  `fixture::bootstrapStep` into bootstrap and `fixture::endStep` into terminate.
+- The kit runs 56 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 55 of them and leaves
+  out `kernel.locale.turkishLookup`, which sets the JVM default locale for the whole process. Run
+  that check alone from `checks()`, never in parallel with locale-dependent tests.
+- Each check builds its own kernels from the factory, a new kernel on every call, and a check may
+  call the factory more than once. The factory must not bootstrap the kernel and must not run a
+  command before it returns.
+- `KitCommand.run` declares `throws Exception`. If your command interface does not declare it, adapt
+  it as in the example: rethrow a `RuntimeException` or an `Error` as it is and wrap a checked
+  `Exception`. If your interface declares `throws Exception`, `command::run` works. Pass the
+  bootstrap step as `fixture::bootstrapStep`, never as `fixture.bootstrapStep()`.
+- Clients call `KernelFixture` and do not implement it; members may be added later as default
+  methods.
+- The kit does not pin these rules, so your own tests must cover them:
+  - A bad depth-limit value, which needs the package's own configuration key.
+  - The kernel keeping no reference to the argument list or the writer after a call returns.
+  - A change of the argument list by another thread during the copy.
+  - Leaks inside the implementation, such as thread-locals and caches.
+  - An `Exception` thrown by an end step is reported, and the other end steps still run after it.
+  - A kernel whose waiting callers spin (stay `RUNNABLE`) instead of blocking: the bootstrap checks
+    report it as not waiting.
+  - The process exit and the platform entry, such as a `main` method.
 
 ## Config rules
 

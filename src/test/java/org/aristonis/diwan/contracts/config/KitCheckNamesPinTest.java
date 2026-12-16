@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tests that every shipped stable kit check name (source, repository, pin, bag, verifier,
-// validator, encoder and Jsonable kits) is still listed by the kits, and that no stable name is
-// missing from the pin file.
+// validator, encoder, Jsonable and kernel kits) is still listed by the kits, and that no stable
+// name is missing from the pin file.
 // outline: KitCheckNamesPinTest
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
@@ -29,6 +29,7 @@ import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.ErrorCodePin;
 import org.aristonis.diwan.contracts.testing.JsonEncoderContract;
 import org.aristonis.diwan.contracts.testing.JsonableContract;
+import org.aristonis.diwan.contracts.testing.KernelContract;
 import org.aristonis.diwan.contracts.testing.MessageBagContract;
 import org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract;
 import org.aristonis.diwan.contracts.testing.ValidatorContract;
@@ -252,6 +253,33 @@ class KitCheckNamesPinTest {
         // Arrange
         Set<String> names = stableNames(new JsonEncoderContract(() -> null).checks());
         names.addAll(stableNames(new JsonableContract(() -> null, null).checks()));
+
+        // Act
+        names.removeAll(readPinned());
+
+        // Assert
+        assertTrue(names.isEmpty(),
+                "append these new stable names to kit-check-names.txt: " + names);
+    }
+
+    @Test
+    void kernelKitHoldsExactlyThePinnedNamesInOrder() throws IOException {
+        // Arrange
+        List<String> pinned = new ArrayList<>(pinnedWithPrefix("kernel."));
+
+        // Act
+        List<String> actual =
+                new ArrayList<>(stableNames(new KernelContract(fixture -> null).checks()));
+
+        // Assert
+        assertEquals(56, pinned.size());
+        assertEquals(pinned, actual, "a kernel kit check name was renamed, added or moved");
+    }
+
+    @Test
+    void everyStableKernelNameIsPinned() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(new KernelContract(fixture -> null).checks());
 
         // Act
         names.removeAll(readPinned());

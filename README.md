@@ -18,7 +18,8 @@ the rule and error types that validation libraries share, and the support packag
 `MessageBagException`. The validation package also holds `ValidatesWhenResolved`, `DataAwareRule`,
 `ValidatorAwareRule` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
 checking a message bag, `UncompromisedVerifierContract` for checking a verifier, and
-`ValidatorContract` for checking a validator factory.
+`ValidatorContract` for checking a validator factory, and `KernelContract` for checking a
+`ConsoleKernel`.
 Version 0.4.0 also adds the console package `org.aristonis.diwan.contracts.console` with
 `ConsoleKernel`.
 
@@ -96,6 +97,7 @@ The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, i
 `org.aristonis.diwan.contracts.testing`. It holds `ConfigSourceContract`,
 `ConfigRepositoryContract` (the repository kit takes a supplier of an empty repository),
 `MessageBagContract`, `UncompromisedVerifierContract` (with its `VerifierSource`), `ValidatorContract`,
+`KernelContract` (with its `KernelFixture` and `KitCommand`),
 `ContractCheck` and `ErrorCodePin`. It is not part of the main JAR. Add it to the test classpath in Gradle with:
 
 ```kotlin
@@ -202,6 +204,17 @@ failure.
 
 Run `new ValidatorContract(MyFactory::new).verifyAll()` against a factory to check that its
 validators follow these rules.
+
+Run `new KernelContract(fixture -> kernelBuiltFrom(fixture)).verifyAll()` to check a console kernel.
+The factory wires `fixture::bootstrapStep` and `fixture::endStep` into the kernel. The kit runs 56
+checks, and `verifyAll()` runs 55 of them. The check `kernel.locale.turkishLookup` is left out of
+`verifyAll()` because it changes the JVM default locale; it runs alone from `checks()`. Each check
+builds its own kernels from the factory, a new kernel on every call, and a check may call the
+factory more than once. The factory must not bootstrap the kernel or run a command before it
+returns. `KitCommand.run` declares `throws Exception`: a client command interface that does not
+declare it needs an adapter that rethrows a `RuntimeException` or an `Error` as it is and wraps a
+checked `Exception`. Pass the bootstrap step as `fixture::bootstrapStep`, never as
+`fixture.bootstrapStep()`.
 
 `UncompromisedVerifier` is the interface the application implements when it checks a value
 against a list of known exposed values. The contract only defines the call. The application

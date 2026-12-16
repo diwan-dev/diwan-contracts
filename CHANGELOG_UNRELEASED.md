@@ -100,3 +100,12 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `call` is not followed by `terminate`. The kernel adds no error code.
 - README: a `JSON` section for `Jsonable` and `JsonEncoder`, and a `Console` section for
   `ConsoleKernel` with the entry code pattern.
+- New `KernelContract` in the `diwan-contracts-testing` kit. It runs 56 named checks in 15 groups
+  for a `ConsoleKernel`, under the `kernel.<group>.<rule>` names. `verifyAll()` runs 55 of them;
+  `kernel.locale.turkishLookup` sets the JVM default locale, so it runs only from `checks()`. Run
+  them with a factory that builds the kernel from a `KernelFixture` and call `verifyAll()`. A
+  kernel that does nothing fails every group. Check names do not change once shipped.
+- New `KernelFixture` in the kit. It describes the application under test: its commands, aliases,
+  default command, bootstrap step and end step.
+- New `KitCommand` in the kit. A fixture registers it as a command, and its `run(List<String>,
+  PrintWriter)` method returns the status and may throw `Exception`.

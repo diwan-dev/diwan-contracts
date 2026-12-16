@@ -12,7 +12,7 @@ holds the validation package (`ValidationRule`, `Failures`, `Validator`, `Factor
 (`UncompromisedVerifierContract`) and for validators (`ValidatorContract`). It also holds the JSON
 types `Jsonable` and `JsonEncoder` and the exception `JsonEncodingException` (all in the `support`
 package), with the test kits `JsonEncoderContract` and `JsonableContract`. It also holds the
-console package (`ConsoleKernel`).
+console package (`ConsoleKernel`), with the test kit `KernelContract`.
 
 ## Entry point
 
@@ -118,6 +118,16 @@ count; it also throws `VerifierSource.Unreachable` and `VerifierSource.ErrorAnsw
 verifier must turn each into `ValidationException.verifierUnavailable()` with no cause. Check
 names are `verifier.<group>.<rule>`.
 
+To test your own `ConsoleKernel`, run `new KernelContract(fixture -> buildKernelFrom(fixture)).verifyAll()`.
+The kit runs 56 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 55 of them and leaves out `kernel.locale.turkishLookup`, which sets the JVM default locale for the whole
+process; run that check on its own, from `checks()`. The factory gets a `KernelFixture` with the
+kit commands, their aliases, the default command and two lifecycle steps. Each check builds its
+own kernels from the factory, a new kernel on every call, and a check may call the factory more
+than once. The factory must not bootstrap the kernel or run a command before it returns.
+`KitCommand.run` declares `throws Exception`; adapt it for a client interface that does not
+declare it by rethrowing a `RuntimeException` or an `Error` as it is and wrapping a checked
+`Exception`. Wire the bootstrap step as `fixture::bootstrapStep`, never `fixture.bootstrapStep()`.
+
 Field paths and bag keys are not sanitized. The `toString` of every error and result type prints
 counts only, never a field name, key or value. Do not log or serialize `errors()`: `input()`
 always returns the raw value, and masking sensitive input is the application's job. Encode field
@@ -180,6 +190,7 @@ Always:
 - Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, and `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`.
 - Run `MessageBagContract.verifyAll()` against every `MessageBag` you write.
 - Run `ValidatorContract.verifyAll()` against every `Factory` you write.
+- Run `KernelContract.verifyAll()` against every `ConsoleKernel` you write.
 - Build every `ValidationErrors` implementation immutable.
 - Fail closed in an `UncompromisedVerifier`: when you cannot get an answer, throw
   `ValidationException.verifierUnavailable()`, never return `true`.

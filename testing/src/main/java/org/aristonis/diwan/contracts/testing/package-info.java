@@ -1,12 +1,13 @@
 // --- about start ---
 // desc: Package doc: the contract test kit of the config contracts, the message bag contract, the
-// uncompromised verifier contract, the validator contract, the JSON encoder and jsonable contracts
-// and the error-code pin kit, shipped in the testing artifact.
+// uncompromised verifier contract, the validator contract, the JSON encoder and jsonable
+// contracts, the console kernel contract and the error-code pin kit, shipped in the testing
+// artifact.
 // --- about end ---
 /**
  * The contract test kit for the config contracts, the message bag contract, the uncompromised
- * verifier contract, the validator contract, the JSON encoder and jsonable contracts and the
- * error-code pin kit.
+ * verifier contract, the validator contract, the JSON encoder and jsonable contracts, the console
+ * kernel contract and the error-code pin kit.
  *
  * <p>This package holds {@link org.aristonis.diwan.contracts.testing.ConfigSourceContract}, which
  * runs every rule of the source contract against an implementation, and {@link
@@ -21,6 +22,11 @@
  * org.aristonis.diwan.contracts.testing.JsonEncoderContract} does the same for the JSON encoder,
  * and {@link org.aristonis.diwan.contracts.testing.JsonableContract} does the same for a
  * Jsonable, given a factory for it and the expected value. {@link
+ * org.aristonis.diwan.contracts.testing.KernelContract} does the same for the console kernel,
+ * given a factory that builds a kernel from a {@link
+ * org.aristonis.diwan.contracts.testing.KernelFixture}, which carries the commands, aliases and
+ * steps the kernel must register, each command a {@link
+ * org.aristonis.diwan.contracts.testing.KitCommand}. {@link
  * org.aristonis.diwan.contracts.testing.ErrorCodePin} checks the error-code enums of one package
  * against that package's pin file, rule by rule. Each rule of every kit is one {@link
  * org.aristonis.diwan.contracts.testing.ContractCheck}, a named rule that throws a plain {@link
@@ -38,6 +44,8 @@
  * {@code validator.} checks of {@code ValidatorContract} are all run by {@code verifyAll()}, and
  * the validator kit has no locale check. {@code JsonEncoderContract} runs every check with {@code
  * verifyAll()} except its locale check, and {@code JsonableContract} runs all its checks with
- * {@code verifyAll()}.
+ * {@code verifyAll()}. {@code KernelContract} has 56 checks named {@code kernel.<group>.<rule>};
+ * {@code verifyAll()} runs 55 of them, and {@code kernel.locale.turkishLookup}, which sets the
+ * JVM default locale, runs on its own from {@code checks()}.
  */
 package org.aristonis.diwan.contracts.testing;

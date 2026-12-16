@@ -1,5 +1,6 @@
-# Every stable check name of the source, repository, pin, bag, verifier, validator, encoder and
-# Jsonable kits, without the source.grammar. group. A shipped name never changes or goes away.
+# Every stable check name of the source, repository, pin, bag, verifier, validator, encoder,
+# Jsonable and kernel kits, without the source.grammar. group. A shipped name never changes or goes
+# away.
 # Add new names at the end.
 source.read.missingIsEmpty
 source.read.emptyStringIsValue
@@ -297,3 +298,60 @@ jsonable.content.matchesExpected
 jsonable.text.compact
 jsonable.text.noLeadingOrTrailingText
 jsonable.repeat.sameValueEachCall
+# ConsoleKernel contract checks (kernel group), in KernelContract.checks() order.
+kernel.lookup.exactNameRuns
+kernel.lookup.aliasRunsSameBody
+kernel.lookup.prefixIsUnknown
+kernel.lookup.caseAndFoldIsUnknown
+kernel.lookup.paddedNameIsUnknown
+kernel.lookup.patternNameIsUnknown
+kernel.args.tokensAfterNameInOrder
+kernel.args.emptyListReachesTheCommand
+kernel.args.emptyHandleRunsDefault
+kernel.args.callerListChangeIsNotSeen
+kernel.nulls.callRejectsNull
+kernel.nulls.handleRejectsNull
+kernel.nulls.nullRefusedBeforeAnyWork
+kernel.writer.outputGoesToCallersWriter
+kernel.writer.flushedBeforeReturn
+kernel.writer.neverClosed
+kernel.writer.errorStateKeepsStatus
+kernel.status.passesThroughInRange
+kernel.status.outOfRangeIsOne
+kernel.status.terminateGetsHandleStatus
+kernel.throwable.handleTurnsExceptionIntoOne
+kernel.throwable.handleWritesOneFailureLine
+kernel.throwable.callKeepsDiwanExceptionSame
+kernel.throwable.callWrapsOtherAsUnknown
+kernel.throwable.errorPropagates
+kernel.throwable.interruptFlagIsKept
+kernel.unknown.callThrowsUsageWithoutForeignCause
+kernel.unknown.handleReturnsOneWithOneLine
+kernel.privacy.failingCommandKeepsArgumentOut
+kernel.privacy.unknownCommandKeepsArgumentOut
+kernel.privacy.foreignExceptionKeepsMessageOut
+kernel.terminate.noUnitDoesNothing
+kernel.terminate.handleUnitEndsOncePerRun
+kernel.terminate.neverAfterCall
+kernel.terminate.endStepExceptionStaysInside
+kernel.terminate.endStepErrorPropagates
+kernel.bootstrap.runsOnce
+kernel.bootstrap.failureIsFinal
+kernel.bootstrap.secondCallerWaits
+kernel.bootstrap.failureReleasesWaiters
+kernel.bootstrap.reentryIsUsage
+kernel.depth.limitRunsNLevels
+kernel.depth.handleCountsAsNested
+kernel.depth.restoredAfterFailure
+kernel.depth.limitBeforeBootstrap
+kernel.depth.isPerThread
+kernel.depth.handoffStartsAtLevelOne
+kernel.depth.nestedStaysInOuterUnit
+kernel.units.bootstrapOnceOverManyUnits
+kernel.units.concurrentUnitsKeepOwnWriters
+kernel.global.unitChangesNoGlobalState
+kernel.names.exactSet
+kernel.names.compareToOrder
+kernel.names.readOnly
+kernel.names.snapshot
+kernel.locale.turkishLookup
