@@ -109,3 +109,18 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   default command, bootstrap step and end step.
 - New `KitCommand` in the kit. A fixture registers it as a command, and its `run(List<String>,
   PrintWriter)` method returns the status and may throw `Exception`.
+- New `ConfigFile` in the `config` package, the definition of one package's configuration. It has
+  `key()`, the top key prefix, and `values(ConfigSource)`, a nested map of the package's keys with
+  their defaults. A package ships one `ConfigFile` class and reads its configuration only from
+  the map it returns.
+- `ConfigValues.copyTree(tree)` and `copyTree(tree, maxDepth)` copy a nested configuration map in
+  one pass. The copy checks every key and value and returns an unmodifiable map with sorted keys.
+  `DEFAULT_MAX_TREE_DEPTH` is 32, and a `maxDepth` below 3 is refused.
+- New `ConfigFileContract` in the `diwan-contracts-testing` kit. It runs named checks for a
+  `ConfigFile`: `configFile.key.oneSegment`, `configFile.values.neverNull`,
+  `configFile.values.passesCopyTree` and `configFile.values.sameOnTwoCalls`. Check names do not
+  change once shipped.
+
+### Changed
+- `ConfigSource.get` Javadoc now agrees with `keys()`: a key that has only child keys has no text
+  of its own, and `keys` still lists those children.

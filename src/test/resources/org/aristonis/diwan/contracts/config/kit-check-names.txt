@@ -1,6 +1,6 @@
 # Every stable check name of the source, repository, pin, bag, verifier, validator, encoder,
-# Jsonable and kernel kits, without the source.grammar. group. A shipped name never changes or goes
-# away.
+# Jsonable, kernel and configFile kits, without the source.grammar. group. A shipped name
+# never changes or goes away.
 # Add new names at the end.
 source.read.missingIsEmpty
 source.read.emptyStringIsValue
@@ -355,3 +355,8 @@ kernel.names.compareToOrder
 kernel.names.readOnly
 kernel.names.snapshot
 kernel.locale.turkishLookup
+# ConfigFileContract kit
+configFile.key.oneSegment
+configFile.values.neverNull
+configFile.values.passesCopyTree
+configFile.values.sameOnTwoCalls

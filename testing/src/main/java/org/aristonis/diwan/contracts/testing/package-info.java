@@ -12,8 +12,10 @@
  * <p>This package holds {@link org.aristonis.diwan.contracts.testing.ConfigSourceContract}, which
  * runs every rule of the source contract against an implementation, and {@link
  * org.aristonis.diwan.contracts.testing.ConfigRepositoryContract}, which does the same for the
- * repository contract. {@link org.aristonis.diwan.contracts.testing.MessageBagContract} does the
- * same for the message bag, and {@link
+ * repository contract. {@link org.aristonis.diwan.contracts.testing.ConfigFileContract} does the
+ * same for the {@code ConfigFile} of a package. {@link
+ * org.aristonis.diwan.contracts.testing.MessageBagContract} does the same for the message bag, and
+ * {@link
  * org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract} does the same for the
  * verifier, handing the verifier under test a {@link
  * org.aristonis.diwan.contracts.testing.VerifierSource} that the kit controls. {@link
@@ -44,7 +46,9 @@
  * {@code validator.} checks of {@code ValidatorContract} are all run by {@code verifyAll()}, and
  * the validator kit has no locale check. {@code JsonEncoderContract} runs every check with {@code
  * verifyAll()} except its locale check, and {@code JsonableContract} runs all its checks with
- * {@code verifyAll()}. {@code KernelContract} has 56 checks named {@code kernel.<group>.<rule>};
+ * {@code verifyAll()}. The {@code configFile.} checks of {@code ConfigFileContract} are all run by
+ * {@code verifyAll()}, and the config file kit has no locale check. {@code KernelContract} has 56
+ * checks named {@code kernel.<group>.<rule>};
  * {@code verifyAll()} runs 55 of them, and {@code kernel.locale.turkishLookup}, which sets the
  * JVM default locale, runs on its own from {@code checks()}.
  */

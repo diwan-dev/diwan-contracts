@@ -48,6 +48,18 @@ can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()
 supplier of an empty repository). A repository calls `ConfigValues.copyForSet` or
 `ConfigValues.checkElement` before its lock, and `ConfigValues.nativeText` for the text view.
 
+A package that reads config ships one public, non-final `<Package>ConfigFile` class that implements
+`ConfigFile`, in the `config` folder of its package root. `key()` returns the package prefix, one
+plain name such as `database`. `values(ConfigSource env)` builds one nested map of every key with
+its literal default, for example `env.getInt("DB_PORT").orElse(5432)`; no value comes from a
+constant, a limit included. A key with no default is left out. Env names are lookups only, and a
+correct `ConfigFile` never calls `env.require()`. The consuming package checks `key()` against its
+prefix and runs `ConfigValues.copyTree(file.values(env))` once, never reading `env` directly.
+`copyTree` allows depth `DEFAULT_MAX_TREE_DEPTH` (32); `copyTree(tree, maxDepth)` sets another depth,
+and a depth below 3 is refused. Apps override a config class by copying it. Test it with
+`new ConfigFileContract(MyConfigFile::new).verifyAll()` (artifact `diwan-contracts-testing`), or in
+Kotlin `ConfigFileContract(::MyConfigFile).verifyAll()`.
+
 ## Validation entry point
 
 `org.aristonis.diwan.contracts.validation.ValidationRule` is one check on one attribute. Implement
@@ -187,7 +199,7 @@ Always:
 - Read an exact decimal (money, rates) with `getString` and convert it yourself. `getDouble` is
   approximate.
 - Treat a stored `null` as empty, the same as a missing key.
-- Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, and `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`.
+- Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`, and `ConfigFileContract.verifyAll()` against every `ConfigFile` you write.
 - Run `MessageBagContract.verifyAll()` against every `MessageBag` you write.
 - Run `ValidatorContract.verifyAll()` against every `Factory` you write.
 - Run `KernelContract.verifyAll()` against every `ConsoleKernel` you write.
@@ -215,6 +227,9 @@ Never:
 - Call a result method from inside a rule. It throws `VALIDATION_RUN_IN_PROGRESS`.
 - Copy the data map in a `DataAwareRule`, or share one rule instance between validators.
 - Rely on `errors()` of a deserialized `ValidationException`. It is empty after deserialization.
+- Put a second default for a config value in consuming-package code (no `orElse(DEFAULT)` when the package reads the copied map). The default lives in the `ConfigFile` only.
+- Call `env.require()` in a `ConfigFile`; a required key fails in the consuming package's `from()`.
+- Read `env` directly in a consuming package once its `ConfigFile` copy is in use.
 - Return or log `originalMessage()`. It can hold row values or personal data, so use it for local
   debugging only.
 

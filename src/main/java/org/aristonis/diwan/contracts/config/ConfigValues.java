@@ -1,7 +1,8 @@
 // --- about start ---
-// desc: The value rules every repository calls: check and copy a written value, and its native
-// text.
-// outline: copyForSet, checkElement, nativeText
+// desc: The value rules every repository calls: check and copy a written value or a whole tree,
+// and its native text.
+// outline: copyForSet, checkElement, nativeText, copyTree, checkAndSeal, checkKey,
+// checkAndSealValue
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -9,7 +10,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 
 /**
  * Checks and copies the values a repository accepts and gives the native text of a scalar.
@@ -28,10 +31,17 @@ import java.util.Objects;
  * <p>The text of a {@link Double} is {@link Double#toString(double)} of the running JDK. The value
  * {@code 2.0E23} prints differently before and after JDK 19, and the number reads back the same.
  *
+ * <p>{@link #copyTree(Map)} does the same for a whole nested map: it copies the tree once into
+ * sorted, unmodifiable maps and lists and stops at a depth limit.
+ *
  * <p>The class holds no state and every method is safe to call from any thread.
  */
 public final class ConfigValues {
 
+    /** The depth {@link #copyTree(Map)} allows when the caller gives no limit. */
+    public static final int DEFAULT_MAX_TREE_DEPTH = 32;
+
+    private static final int MIN_TREE_DEPTH = 3;
     private static final String KEY = "key";
     private static final String NULL_TYPE = "null";
 
@@ -111,6 +121,119 @@ public final class ConfigValues {
             return constant.name();
         }
         return scalar.toString();
+    }
+
+    /**
+     * Copies a nested map once, with the default depth limit.
+     *
+     * @param tree the nested map to copy
+     * @return an unmodifiable copy whose maps and lists are unmodifiable too
+     * @throws NullPointerException if {@code tree} or a key in it is {@code null}
+     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is empty or holds a
+     *     dot; with code {@code CONFIG_UNSUPPORTED_VALUE} if the tree is deeper than {@link
+     *     #DEFAULT_MAX_TREE_DEPTH}, holds itself, has a key that is not a string, or has a value
+     *     outside the accepted forms
+     * @see #copyTree(Map, int)
+     */
+    public static Map<String, Object> copyTree(Map<String, ?> tree) {
+        return copyTree(tree, DEFAULT_MAX_TREE_DEPTH);
+    }
+
+    /**
+     * Copies a nested map once and returns the copy, sorted and unmodifiable at every level.
+     *
+     * <p>The caller's map is read once and never changed, so a change made to it after the call, or
+     * by another thread during it, does not reach the result. Every key is a single segment and
+     * every value is a scalar the repositories accept, a list of them, a map or {@code null}. Every
+     * map in the result iterates in the natural {@link String} order of its keys, whatever the
+     * locale. A list stays a list and a map stays a map, even a map with the keys {@code 0} and
+     * {@code 1}. An empty map, an empty list and a {@code null} leaf are kept, and a number keeps
+     * its type. An error names the full dotted key and a type name, never a value. The order in
+     * which several errors are found is not specified. Call it before taking your lock, because the
+     * caller's collections are foreign code.
+     *
+     * @apiNote A {@code maxDepth} in the thousands lets a map that holds itself use that many stack
+     *     frames before it is refused.
+     * @param tree the nested map to copy; the root counts as level 1 and a list adds no level
+     * @param maxDepth the deepest level of a map that is accepted; at least 3
+     * @return an unmodifiable copy whose maps and lists are unmodifiable too
+     * @throws NullPointerException if {@code tree} or a key in it is {@code null}
+     * @throws IllegalArgumentException if {@code maxDepth} is below 3
+     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is empty or holds a
+     *     dot, naming the full dotted path; with code {@code CONFIG_UNSUPPORTED_VALUE} if a map is
+     *     deeper than {@code maxDepth}, a map holds itself, a key is not a string, or a value is
+     *     outside the accepted forms (a list element that is {@code null}, a list or a map
+     *     included); the order of several errors is not specified
+     */
+    public static Map<String, Object> copyTree(Map<String, ?> tree, int maxDepth) {
+        if (maxDepth < MIN_TREE_DEPTH) {
+            throw new IllegalArgumentException(
+                    "maxDepth is below the smallest allowed depth of " + MIN_TREE_DEPTH);
+        }
+        Objects.requireNonNull(tree, "tree");
+        Map<String, Object> snapshot = snapshotMap(tree, "", 1, maxDepth);
+        return checkAndSeal(snapshot, "");
+    }
+
+    private static Map<String, Object> snapshotMap(
+            Map<?, ?> source, String path, int level, int maxDepth) {
+        Map<String, Object> copy = new TreeMap<>();
+        for (Map.Entry<?, ?> entry : source.entrySet()) {
+            Object rawKey = Objects.requireNonNull(entry.getKey(), "key");
+            if (!(rawKey instanceof String name)) {
+                throw ConfigException.unsupportedValue(path, rawKey.getClass().getName());
+            }
+            String fullKey = path.isEmpty() ? name : path + "." + name;
+            Object value = entry.getValue();
+            if (value instanceof Map<?, ?> child) {
+                if (level + 1 > maxDepth) {
+                    throw ConfigException.unsupportedValue(fullKey, child.getClass().getName());
+                }
+                copy.put(name, snapshotMap(child, fullKey, level + 1, maxDepth));
+            } else if (value instanceof List<?> list) {
+                copy.put(name, new ArrayList<>(list));
+            } else {
+                copy.put(name, value);
+            }
+        }
+        return copy;
+    }
+
+    // The second pass walks the private snapshot in sorted order, so the first error is the same
+    // on every run.
+    private static Map<String, Object> checkAndSeal(Map<String, Object> snapshot, String path) {
+        for (Map.Entry<String, Object> entry : snapshot.entrySet()) {
+            String fullKey = path.isEmpty() ? entry.getKey() : path + "." + entry.getKey();
+            checkKey(entry.getKey(), fullKey);
+            entry.setValue(checkAndSealValue(fullKey, entry.getValue()));
+        }
+        return Collections.unmodifiableMap(snapshot);
+    }
+
+    private static void checkKey(String name, String fullKey) {
+        ConfigKeys.requireKey(fullKey);
+        if (ConfigKeys.segments(name).size() != 1) {
+            throw ConfigException.keyMalformed(fullKey);
+        }
+    }
+
+    private static Object checkAndSealValue(String fullKey, Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Map<?, ?>) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> child = (Map<String, Object>) value;
+            return checkAndSeal(child, fullKey);
+        }
+        if (value instanceof List<?> list) {
+            for (Object element : list) {
+                validateElement(fullKey, element);
+            }
+            return Collections.unmodifiableList(list);
+        }
+        validateScalar(fullKey, value);
+        return value;
     }
 
     private static void validateElement(String key, Object value) {

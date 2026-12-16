@@ -85,17 +85,20 @@ List-shaped types do not implement `Arrayable`. A `java.util.List` is already pl
 
 ### Config
 
-The config package holds five types. `ConfigSource` reads values by key: `get`, `require`, the
+The config package holds six types. `ConfigSource` reads values by key: `get`, `require`, the
 typed reads such as `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum` and `getDuration`,
 and `getStringList` for indexed lists. `ConfigRepository` adds `set`, `setAll`, `prepend`, `push`
-and `has`, and it is an `Arrayable<String, Object>`. `ConfigKeys` checks key syntax,
-`ConfigValues` checks and renders the values a repository stores, and `ConfigException` is the
-error type. The config package needs version 0.3.0 or later. Each error carries a code such as
-`CONFIG_KEY_MISSING` and names the key and the type, never the value.
+and `has`, and it is an `Arrayable<String, Object>`. `ConfigFile` is a package's config
+definition: its top key and one nested map of every key the package reads, with the default of
+each. `ConfigKeys` checks key syntax, `ConfigValues` checks and renders the values a repository
+stores, and `ConfigValues.copyTree` copies and checks a whole nested map in one call, and
+`ConfigException` is the error type. The config package needs version 0.3.0 or later. Each error
+carries a code such as `CONFIG_KEY_MISSING` and names the key and the type, never the value.
 
 The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, in the package
 `org.aristonis.diwan.contracts.testing`. It holds `ConfigSourceContract`,
 `ConfigRepositoryContract` (the repository kit takes a supplier of an empty repository),
+`ConfigFileContract` (the config definition kit takes a supplier of a `ConfigFile`),
 `MessageBagContract`, `UncompromisedVerifierContract` (with its `VerifierSource`), `ValidatorContract`,
 `KernelContract` (with its `KernelFixture` and `KitCommand`),
 `ContractCheck` and `ErrorCodePin`. It is not part of the main JAR. Add it to the test classpath in Gradle with:
@@ -116,7 +119,8 @@ or in Maven with:
 ```
 
 Run `new ConfigSourceContract(MySource::new).verifyAll()` against a source and
-`new ConfigRepositoryContract(MyRepository::new).verifyAll()` against a repository.
+`new ConfigRepositoryContract(MyRepository::new).verifyAll()` against a repository, and
+`new ConfigFileContract(MyConfigFile::new).verifyAll()` against a config definition.
 
 A library reads a typed value from any `ConfigSource`:
 

@@ -1,6 +1,7 @@
 // --- about start ---
-// desc: Tests the compiled config and error-root classes and the pin kit for Java 17 class-file
-// version and no reflection or service loading, and the pin kit for no process, file or path API.
+// desc: Tests the compiled config and error-root classes and the config and pin kits for Java 17
+// class-file version and no reflection or service loading, and the pin kit for no process,
+// file or path API.
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -26,6 +27,7 @@ class ConfigClassFileTest {
             CONFIG_DIR + "ConfigConversions$Target",
             CONFIG_DIR + "ConfigException",
             CONFIG_DIR + "ConfigValues",
+            CONFIG_DIR + "ConfigFile",
             ERROR_DIR + "DiwanContractsException",
             ERROR_DIR + "DiwanContractsErrorCode");
     private static final String KIT_DIR = "org/aristonis/diwan/contracts/testing/";
@@ -38,6 +40,10 @@ class ConfigClassFileTest {
             KIT_DIR + "PinConstant",
             KIT_DIR + "PinFileChecks",
             KIT_DIR + "PinEnumChecks");
+    private static final List<String> CONFIG_KIT_NAMES = List.of(
+            KIT_DIR + "ConfigFileContract",
+            KIT_DIR + "ConfigFileChecks",
+            KIT_DIR + "EmptyConfigEnv");
     private static final List<String> FORBIDDEN_EXACT = List.of(
             "java/lang/ProcessBuilder", "java/lang/Runtime", "java/io/File");
     private static final List<String> FORBIDDEN_FILE_PARTS = List.of(
@@ -76,6 +82,26 @@ class ConfigClassFileTest {
     }
 
     @Test
+    void everyConfigKitClassHasJava17MajorVersion() throws IOException {
+        // Arrange
+        Map<String, byte[]> found = loadClasses(CONFIG_KIT_NAMES);
+
+        // Act and Assert
+        assertEquals(CONFIG_KIT_NAMES.size(), found.size());
+        ClassFiles.assertJava17(found);
+    }
+
+    @Test
+    void noConfigKitClassReferencesReflectionOrServiceLoading() throws IOException {
+        // Arrange
+        Map<String, byte[]> found = loadClasses(CONFIG_KIT_NAMES);
+
+        // Act and Assert
+        assertEquals(CONFIG_KIT_NAMES.size(), found.size());
+        ClassFiles.assertNoReflection(found);
+    }
+
+    @Test
     void noClassReferencesReflectionOrServiceLoading() throws IOException {
         // Arrange
         Map<String, byte[]> found = loadClasses();
@@ -103,7 +129,8 @@ class ConfigClassFileTest {
         assertEquals(PIN_KIT_NAMES.size(), found.size());
         for (Map.Entry<String, byte[]> entry : found.entrySet()) {
             for (String text : ClassFiles.readUtf8Constants(entry.getValue())) {
-                assertFalse(FORBIDDEN_EXACT.contains(text), entry.getKey() + " references " + text);
+                assertFalse(FORBIDDEN_EXACT.contains(text),
+                        entry.getKey() + " references " + text);
                 for (String part : FORBIDDEN_FILE_PARTS) {
                     assertFalse(text.contains(part), entry.getKey() + " references " + part);
                 }

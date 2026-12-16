@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tests that every shipped stable kit check name (source, repository, pin, bag, verifier,
-// validator, encoder, Jsonable and kernel kits) is still listed by the kits, and that no stable
-// name is missing from the pin file.
+// validator, encoder, Jsonable, kernel and configFile kits) is still listed by the kits, and that
+// no stable name is missing from the pin file.
 // outline: KitCheckNamesPinTest
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Set;
 import org.aristonis.diwan.contracts.error.DiwanCoreErrorCode;
 import org.aristonis.diwan.contracts.support.InMemoryMessageBag;
+import org.aristonis.diwan.contracts.testing.ConfigFileContract;
 import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
 import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
@@ -280,6 +281,33 @@ class KitCheckNamesPinTest {
     void everyStableKernelNameIsPinned() throws IOException {
         // Arrange
         Set<String> names = stableNames(new KernelContract(fixture -> null).checks());
+
+        // Act
+        names.removeAll(readPinned());
+
+        // Assert
+        assertTrue(names.isEmpty(),
+                "append these new stable names to kit-check-names.txt: " + names);
+    }
+
+    @Test
+    void configFileKitHoldsExactlyThePinnedNamesInOrder() throws IOException {
+        // Arrange
+        List<String> pinned = new ArrayList<>(pinnedWithPrefix("configFile."));
+
+        // Act
+        List<String> actual = new ArrayList<>(
+                stableNames(new ConfigFileContract(ConfigFileFixtures::good).checks()));
+
+        // Assert
+        assertEquals(4, pinned.size());
+        assertEquals(pinned, actual, "a configFile kit check name was renamed, added or moved");
+    }
+
+    @Test
+    void everyStableConfigFileNameIsPinned() throws IOException {
+        // Arrange
+        Set<String> names = stableNames(new ConfigFileContract(ConfigFileFixtures::good).checks());
 
         // Act
         names.removeAll(readPinned());

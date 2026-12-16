@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: A read-only source of configuration values addressed by dot-separated keys.
-// outline: get, keys, require, get(Class), getString, getInt, getLong, getDouble, getBoolean,
-// getEnum, getDuration, getStringList
+// outline: get, keys, require, get(String, Class), getString, getInt, getLong, getDouble,
+// getBoolean, getEnum, getDuration, getStringList
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -56,7 +56,8 @@ public interface ConfigSource {
      *
      * <p>A key with no value, and a key whose stored value is {@code null}, gives an empty result,
      * never {@code null} and never an error. An empty string is a value, so it is returned as
-     * {@code Optional.of("")}. The text of a key that has children is empty.
+     * {@code Optional.of("")}. A key that has only children and no value of its own is empty, and
+     * {@link #keys(String)} still lists those children.
      *
      * @param key the full dot-separated key; never {@code null}
      * @return the text exactly as stored, or empty when the key has no value

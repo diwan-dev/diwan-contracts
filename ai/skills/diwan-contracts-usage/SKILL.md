@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch JsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, JsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, write a ConfigFile (a package's config keys and defaults), check one with ConfigValues.copyTree, test it with ConfigFileContract, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch JsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or ConfigFile, ConfigFileContract or ConfigValues.copyTree, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, JsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
 ---
 
 # Use Diwan Contracts
@@ -291,6 +291,92 @@ repository.push("app.servers", "c")
 repository.setAll(mapOf("db.host" to "localhost", "db.port" to 5432))
 val present: Boolean = repository.has("db.host")
 ```
+
+## Write a ConfigFile
+
+A `ConfigFile` (package `org.aristonis.diwan.contracts.config`) is the config definition of one
+package: `key()` is the package prefix and `values(ConfigSource env)` builds one nested map of every
+key the package reads, each with its default. Write one public, non-final class per package, in the
+`config` folder of the package root. Build the map inside `values`; the map has the shape of
+`ConfigRepository.toMap()` (a branch is a nested map, a list is a `List`, leaves are the types a
+repository accepts). The default is a literal written in the class: the one place it lives. No value
+comes from a constant, a limit included: write `orElse(512)`, never `orElse(DEFAULT_MAX_DEPTH)`. A key with no default is left
+out of the map (`Map.of` cannot hold `null`), or put as `null` in a `LinkedHashMap`; a left-out key
+means not set. Read the environment only through the typed getters of `ConfigSource`.
+
+Java:
+
+```java
+import java.util.Map;
+import org.aristonis.diwan.contracts.config.ConfigFile;
+import org.aristonis.diwan.contracts.config.ConfigSource;
+
+public class DatabaseConfigFile implements ConfigFile {
+    @Override
+    public String key() {
+        return "database";
+    }
+
+    @Override
+    public Map<String, Object> values(ConfigSource env) {
+        return Map.of(
+            "host", env.getString("DB_HOST").orElse("localhost"),
+            "port", env.getInt("DB_PORT").orElse(5432),
+            "pool", Map.of("max", env.getInt("DB_POOL_MAX").orElse(10)),
+            "maxRows", env.getInt("DB_MAX_ROWS").orElse(1000));
+    }
+}
+```
+
+Kotlin:
+
+```kotlin
+class DatabaseConfigFile : ConfigFile {
+    override fun key(): String = "database"
+
+    override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+        "host" to env.getString("DB_HOST").orElse("localhost"),
+        "port" to env.getInt("DB_PORT").orElse(5432),
+        "pool" to mapOf("max" to env.getInt("DB_POOL_MAX").orElse(10)),
+        "maxRows" to env.getInt("DB_MAX_ROWS").orElse(1000),
+    )
+}
+```
+
+The env names (`DB_PORT`) are lookups, not config keys. A correct `ConfigFile` never throws on an
+empty env: it never calls `env.require()`. A required key fails in the consuming package's `from()`,
+not in the file.
+
+The package that takes a `ConfigFile` does two things. It checks `file.key()` against its own prefix,
+and it runs `ConfigValues.copyTree(file.values(env))` once, then reads only the copy; it never reads
+`env` directly. `copyTree` allows depth `ConfigValues.DEFAULT_MAX_TREE_DEPTH` (32);
+`copyTree(tree, maxDepth)` sets another depth, and `maxDepth` below 3 throws
+`IllegalArgumentException`. It throws a `ConfigException` with `CONFIG_KEY_MALFORMED` (an empty key
+or one with a dot) or `CONFIG_UNSUPPORTED_VALUE` (too deep, a map that holds itself, a non-string
+key, a value of an unsupported type). The error names the full dotted key and never the value.
+
+To override a config class, copy it into the application's own config folder and edit the copy.
+There is no merge and no extension point.
+
+Test it with `ConfigFileContract` (package `org.aristonis.diwan.contracts.testing`, artifact
+`diwan-contracts-testing`). It takes a `Supplier<ConfigFile>` and calls `values` with an env that
+holds no name at all.
+
+Java:
+
+```java
+new ConfigFileContract(DatabaseConfigFile::new).verifyAll();
+```
+
+Kotlin:
+
+```kotlin
+ConfigFileContract(::DatabaseConfigFile).verifyAll()
+```
+
+The four checks are `configFile.key.oneSegment`, `configFile.values.neverNull`,
+`configFile.values.passesCopyTree` and `configFile.values.sameOnTwoCalls`. Check names never change
+once shipped. Use `checks()` for one test case per rule.
 
 ## Run the kit
 
@@ -949,6 +1035,12 @@ new KernelContract(fixture -> {
   `CONFIG_ENUM_UNAVAILABLE`.
 - `set` and `setAll` copy the caller's list. `setAll` is all or nothing.
 - A source that can change must override `getStringList` to read one snapshot.
+- A `ConfigFile` holds the one default of each key, as a literal; no value comes from a constant,
+  a limit included. Consuming code never adds a second default (no `orElse(DEFAULT)` on the copied map).
+- A `ConfigFile` never calls `env.require()`; a required key fails in the consuming package's
+  `from()`. A consuming package never reads `env` directly once it has the copy.
+- Run `ConfigValues.copyTree(file.values(env))` once; `maxDepth` is at least 3. Errors name the full
+  dotted key, never the value.
 
 ## Errors
 
