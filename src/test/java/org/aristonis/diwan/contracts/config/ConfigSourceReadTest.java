@@ -400,7 +400,7 @@ class ConfigSourceReadTest {
     }
 
     @Test
-    void theTestSourceDeclaresOnlyTheTwoReadsAndToString() {
+    void theTestSourceDeclaresOnlyTheTwoReadsTheLimitAndToString() {
         // Arrange
         List<String> names = new ArrayList<>();
 
@@ -414,6 +414,6 @@ class ConfigSourceReadTest {
         names.sort(String::compareTo);
 
         // Assert
-        assertEquals(List.of("get", "keys", "toString"), names);
+        assertEquals(List.of("get", "keys", "maxKeyDepth", "toString"), names);
     }
 }

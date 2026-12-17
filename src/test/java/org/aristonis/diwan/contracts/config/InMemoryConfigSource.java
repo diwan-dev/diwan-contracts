@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: A map-backed ConfigSource for tests; other test sources extend it to break one rule.
-// outline: InMemoryConfigSource, get, keys, toString
+// outline: InMemoryConfigSource, maxKeyDepth, get, keys, toString
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -22,6 +22,7 @@ import java.util.TreeSet;
 class InMemoryConfigSource implements ConfigSource {
 
     private final Map<String, String> entries;
+    private final int maxKeyDepth;
 
     /**
      * Creates a source from flat dot keys.
@@ -29,18 +30,38 @@ class InMemoryConfigSource implements ConfigSource {
      * @param entries the flat dot keys and their values; copied, so later changes are not seen
      */
     InMemoryConfigSource(Map<String, String> entries) {
+        this(entries, DEFAULT_MAX_KEY_DEPTH);
+    }
+
+    /**
+     * Creates a source from flat dot keys with its own key depth limit.
+     *
+     * @param entries the flat dot keys and their values; copied, so later changes are not seen
+     * @param maxKeyDepth the most segments a key may have, from 3 to 1024
+     * @throws IllegalArgumentException if {@code maxKeyDepth} is below 3 or above 1024
+     */
+    InMemoryConfigSource(Map<String, String> entries, int maxKeyDepth) {
+        if (maxKeyDepth < 3 || maxKeyDepth > 1024) {
+            throw new IllegalArgumentException("maxKeyDepth must be 3..1024: " + maxKeyDepth);
+        }
         this.entries = Collections.unmodifiableMap(new HashMap<>(entries));
+        this.maxKeyDepth = maxKeyDepth;
+    }
+
+    @Override
+    public int maxKeyDepth() {
+        return maxKeyDepth;
     }
 
     @Override
     public Optional<String> get(String key) {
-        ConfigKeys.requireKey(key);
+        ConfigKeys.requireKey(key, maxKeyDepth());
         return Optional.ofNullable(entries.get(key));
     }
 
     @Override
     public Set<String> keys(String prefix) {
-        ConfigKeys.requirePrefix(prefix);
+        ConfigKeys.requirePrefix(prefix, maxKeyDepth());
         List<String> head = prefix.isEmpty() ? List.of() : ConfigKeys.segments(prefix);
         int depth = head.size();
         Set<String> names = new TreeSet<>();

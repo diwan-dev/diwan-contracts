@@ -5,7 +5,7 @@
 // CONFIG_ENUM_AMBIGUOUS, CONFIG_ENUM_UNAVAILABLE, VALIDATION_FAILED, VALIDATION_ALREADY_RUN,
 // VALIDATION_VERIFIER_UNAVAILABLE, MESSAGE_EMPTY,
 // VALIDATION_RUN_IN_PROGRESS, JSON_UNSUPPORTED_TYPE, JSON_NOT_FINITE, JSON_KEY_NOT_STRING,
-// JSON_TOO_DEEP, JSON_INVALID_TEXT
+// JSON_TOO_DEEP, JSON_INVALID_TEXT, CONFIG_KEY_TOO_DEEP
 // --- about end ---
 package org.aristonis.diwan.contracts.error;
 
@@ -168,7 +168,20 @@ public enum DiwanContractsErrorCode implements ErrorCode {
      * A string or map key given to the JSON encoder holds a lone or reversed UTF-16 surrogate,
      * which JSON text cannot carry; nothing is substituted.
      */
-    JSON_INVALID_TEXT(ErrorKind.USAGE);
+    JSON_INVALID_TEXT(ErrorKind.USAGE),
+
+    /**
+     * A config key or prefix has more dot segments than the limit of the source or repository,
+     * its {@code maxKeyDepth()}, which is {@code DEFAULT_MAX_KEY_DEPTH} (32) unless the
+     * implementation sets another. {@code ConfigValues.copyTree} raises it too for a tree nested
+     * deeper than its limit, where a list counts as one level.
+     *
+     * <p>The context key {@code depth} holds the segment count of the refused key, or for
+     * {@code copyTree} the level of the first refused level. The context key {@code limit}
+     * holds the limit in force. The key itself is not in the context, because a refused key can
+     * be very long.
+     */
+    CONFIG_KEY_TOO_DEEP(ErrorKind.USAGE, "depth", "limit");
 
     private static final String NAMESPACE = "diwan.contracts";
 

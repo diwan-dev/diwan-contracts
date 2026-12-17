@@ -32,7 +32,7 @@ final class EmptyConfigEnv implements ConfigSource {
      */
     @Override
     public Optional<String> get(String key) {
-        ConfigKeys.requireKey(key);
+        ConfigKeys.requireKey(key, maxKeyDepth());
         return Optional.empty();
     }
 
@@ -47,7 +47,7 @@ final class EmptyConfigEnv implements ConfigSource {
      */
     @Override
     public Set<String> keys(String prefix) {
-        ConfigKeys.requirePrefix(prefix);
+        ConfigKeys.requirePrefix(prefix, maxKeyDepth());
         return Collections.emptySet();
     }
 

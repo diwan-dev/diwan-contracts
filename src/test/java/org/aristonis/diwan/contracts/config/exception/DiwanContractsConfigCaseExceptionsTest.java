@@ -150,7 +150,19 @@ class DiwanContractsConfigCaseExceptionsTest {
                         DiwanContractsConfigEnumUnavailableException.class,
                         () -> new DiwanContractsConfigEnumUnavailableException(Sample.class),
                         DiwanContractsErrorCode.CONFIG_ENUM_UNAVAILABLE, ErrorKind.CONFIG,
-                        ctx("type", sampleName), sampleName));
+                        ctx("type", sampleName), sampleName),
+                new Case("keyTooDeep",
+                        DiwanContractsConfigKeyTooDeepException.class,
+                        () -> new DiwanContractsConfigKeyTooDeepException(32, 33),
+                        DiwanContractsErrorCode.CONFIG_KEY_TOO_DEEP, ErrorKind.USAGE,
+                        depthContext(33, 32), "limit of 32"));
+    }
+
+    private static Map<String, Object> depthContext(int depth, int limit) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("depth", depth);
+        map.put("limit", limit);
+        return map;
     }
 
     static Stream<Supplier<DiwanContractsConfigException>> nullCalls() {

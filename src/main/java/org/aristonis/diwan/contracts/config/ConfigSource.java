@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: A read-only source of configuration values addressed by dot-separated keys.
-// outline: get, keys, require, get(String, Class), getString, getInt, getLong, getDouble,
-// getBoolean, getEnum, getDuration, getStringList
+// outline: DEFAULT_MAX_KEY_DEPTH, maxKeyDepth, get, keys, require, get(String, Class), getString,
+// getInt, getLong, getDouble, getBoolean, getEnum, getDuration, getStringList
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -15,6 +15,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMissingException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotAListException;
 
 /**
@@ -23,7 +24,9 @@ import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotALi
  * <p>Keys look like {@code database.connections.main.host}. The dot is the only separator and a
  * segment never contains one. A key with dots is always walked as segments, one lookup per
  * segment, and is never taken as a flat literal key; an empty segment is rejected. This is a
- * deliberate rule of this contract, and {@link ConfigKeys} holds the checks.
+ * deliberate rule of this contract, and {@link ConfigKeys} holds the checks. A key or prefix has at
+ * most {@link #maxKeyDepth()} segments, {@value #DEFAULT_MAX_KEY_DEPTH} unless an implementation
+ * overrides it; a deeper one fails with code {@code CONFIG_KEY_TOO_DEEP}.
  *
  * <p>Each call reads one snapshot of the source. Two calls in a row may see different states only
  * when the implementation can change, which a built source never does.
@@ -34,8 +37,9 @@ import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotALi
  *       <li>No method returns {@code null}: a missing value is an empty result and no children is
  *           an empty set. A {@code null} key or prefix is refused at once with a {@link
  *           NullPointerException}.
- *       <li>Both abstract methods call {@link ConfigKeys#requireKey(String)} or {@link
- *           ConfigKeys#requirePrefix(String)} first, so a malformed key is one error everywhere.
+ *       <li>Both abstract methods call {@link ConfigKeys#requireKey(String, int)} or {@link
+ *           ConfigKeys#requirePrefix(String, int)} first, with {@link #maxKeyDepth()} as the
+ *           limit, so a malformed or too deep key is one error everywhere.
  *       <li>The instance is safe for concurrent reads without locking by the caller, and a built
  *           source never changes under a reader.
  *       <li>{@code toString} never contains a configuration value: the type name and at most key
@@ -55,6 +59,32 @@ import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotALi
 public interface ConfigSource {
 
     /**
+     * The default limit of key segments, {@value #DEFAULT_MAX_KEY_DEPTH}.
+     *
+     * <p>{@link #maxKeyDepth()} returns this value unless an implementation overrides it, so read
+     * the method, not the constant, for the limit in force.
+     *
+     * <p>This is a compile-time constant copied into the class files of its callers, so
+     * changing it is a BREAKING change.
+     */
+    int DEFAULT_MAX_KEY_DEPTH = 32;
+
+    /**
+     * Returns the most dot segments a key or a prefix may have in this source.
+     *
+     * <p>A key or prefix with more segments is refused with code {@code CONFIG_KEY_TOO_DEEP}. A
+     * list element key such as {@code key.0} counts its index as a segment, so a list sits only
+     * where its element keys fit. An implementation may override the value from its own
+     * configuration and checks it once, where that configuration is read.
+     *
+     * @implSpec The value is from 3 to 1024. The default returns {@link #DEFAULT_MAX_KEY_DEPTH}.
+     * @return the limit of segments, from 3 to 1024; never throws
+     */
+    default int maxKeyDepth() {
+        return DEFAULT_MAX_KEY_DEPTH;
+    }
+
+    /**
      * Returns the text stored under a key.
      *
      * <p>A key with no value, and a key whose stored value is {@code null}, gives an empty result,
@@ -67,6 +97,8 @@ public interface ConfigSource {
      * @throws NullPointerException if {@code key} is {@code null}
      * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
      *     {@code key} is empty or has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     Optional<String> get(String key);
 
@@ -94,6 +126,8 @@ public interface ConfigSource {
      * @throws NullPointerException if {@code prefix} is {@code null}
      * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
      *     {@code prefix} is not empty and has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code prefix} has more segments than {@link #maxKeyDepth()}
      */
     Set<String> keys(String prefix);
 
@@ -112,6 +146,8 @@ public interface ConfigSource {
      * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MISSING} if the key has no
      *     value, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty
      *     segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     default String require(String key) {
         return get(key).orElseThrow(() -> new DiwanContractsConfigKeyMissingException(key));
@@ -141,12 +177,14 @@ public interface ConfigSource {
      *     constants whose names differ only by ASCII letter case, with code {@code
      *     CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty segment, or with code
      *     {@code CONFIG_VALUE_INVALID} if the stored text cannot be converted
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     default <T> Optional<T> get(String key, Class<T> type) {
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(type, "type");
         ConfigConversions.Target target = ConfigConversions.targetOf(type);
-        ConfigKeys.requireKey(key);
+        ConfigKeys.requireKey(key, maxKeyDepth());
         Optional<String> text = get(key);
         if (!text.isPresent()) {
             return Optional.empty();
@@ -165,6 +203,8 @@ public interface ConfigSource {
      * @throws NullPointerException if {@code key} is {@code null}
      * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
      *     {@code key} is empty or has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     default Optional<String> getString(String key) {
         return get(key, String.class);
@@ -184,6 +224,8 @@ public interface ConfigSource {
      * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text is
      *     not an {@code int}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or
      *     has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     default Optional<Integer> getInt(String key) {
         return get(key, int.class);
@@ -201,6 +243,8 @@ public interface ConfigSource {
      * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text is
      *     not a {@code long}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or
      *     has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     default Optional<Long> getLong(String key) {
         return get(key, long.class);
@@ -220,6 +264,8 @@ public interface ConfigSource {
      * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text is
      *     not a finite {@code double}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is
      *     empty or has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     default Optional<Double> getDouble(String key) {
         return get(key, double.class);
@@ -238,6 +284,8 @@ public interface ConfigSource {
      * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text is
      *     not a boolean, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
      *     an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     default Optional<Boolean> getBoolean(String key) {
         return get(key, boolean.class);
@@ -258,6 +306,8 @@ public interface ConfigSource {
      *     names no constant, with code {@code CONFIG_ENUM_AMBIGUOUS} if {@code type} has two
      *     constants whose names differ only by ASCII letter case, or with code {@code
      *     CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     default <E extends Enum<E>> Optional<E> getEnum(String key, Class<E> type) {
         return get(key, type);
@@ -277,6 +327,8 @@ public interface ConfigSource {
      * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text is
      *     not an accepted duration, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is
      *     empty or has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     default Optional<Duration> getDuration(String key) {
         return get(key, Duration.class);
@@ -312,9 +364,11 @@ public interface ConfigSource {
      *     single value or its children are not exactly the indexes {@code 0} to {@code n-1} with a
      *     text each, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an
      *     empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     default List<String> getStringList(String key) {
-        ConfigKeys.requireKey(key);
+        ConfigKeys.requireKey(key, maxKeyDepth());
         if (get(key).isPresent()) {
             throw new DiwanContractsConfigNotAListException(key);
         }

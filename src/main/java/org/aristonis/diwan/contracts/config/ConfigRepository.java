@@ -7,6 +7,7 @@ package org.aristonis.diwan.contracts.config;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException;
 import org.aristonis.diwan.contracts.support.Arrayable;
 
 /**
@@ -16,7 +17,8 @@ import org.aristonis.diwan.contracts.support.Arrayable;
  * #set(String, Object)}, {@link #setAll(Map)}, {@link #prepend(String, Object)} and {@link
  * #push(String, Object)} change the content, and {@link #has(String)} tells whether a key holds
  * anything. Its content is also available as plain data through {@link #toMap()}. A plain
- * {@link ConfigSource} is not an {@link Arrayable}; only a repository is.
+ * {@link ConfigSource} is not an {@link Arrayable}; only a repository is. A repository inherits
+ * {@link #maxKeyDepth()} from its source, and {@link #toMap()} never holds a deeper path.
  *
  * <p>The values a repository accepts are these, for {@code set}, {@code setAll}, {@code prepend}
  * and {@code push} alike unless a method says otherwise:
@@ -80,9 +82,10 @@ import org.aristonis.diwan.contracts.support.Arrayable;
  *       <li>The text view and the typed views agree, as described above.
  *       <li>Both of the methods that read more than one element, {@link #getStringList(String)}
  *           and {@link #toMap()}, read one snapshot.
- *       <li>Every method calls {@link ConfigKeys#requireKey(String)} or {@link
- *           ConfigKeys#requirePrefix(String)} first, as for a {@link ConfigSource}, and a {@code
- *           null} key is refused at once with a {@link NullPointerException}.
+ *       <li>Every method calls {@link ConfigKeys#requireKey(String, int)} or {@link
+ *           ConfigKeys#requirePrefix(String, int)} first, with {@link #maxKeyDepth()} as the
+ *           limit, as for a {@link ConfigSource}, and a {@code null} key is refused at once with a
+ *           {@link NullPointerException}.
  *     </ol>
  *
  * @implNote The reference approach is an immutable nested tree behind a {@code volatile}
@@ -105,6 +108,8 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * @throws NullPointerException if {@code key} is {@code null}
      * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
      *     {@code key} is empty or has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     boolean has(String key);
 
@@ -134,6 +139,10 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      *     value} is outside the accepted forms (a list element that is {@code null} reports the
      *     type {@code null}), or with code {@code CONFIG_SET_CONFLICT} if the key lies below a
      *     single value, a stored {@code null} or a stored list, or has children
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}.
+     *     A list value is refused the same way when its key already has {@link #maxKeyDepth()}
+     *     segments, because its element keys would be one deeper.
      */
     void set(String key, Object value);
 
@@ -146,10 +155,10 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * {@code null}.
      *
      * <p>The checks run in three fixed phases, and nothing is applied unless all of them pass:
-     * first every entry's key and value (a malformed key, an unsupported value), then the clashes
-     * inside the map, then the conflicts with the stored state. When several entries fail in one
-     * phase, which one is reported is not specified. One swap then applies the whole map, so a
-     * concurrent read sees none of the entries or all of them.
+     * first every entry's key and value (a malformed or too deep key, an unsupported value), then
+     * the clashes inside the map, then the conflicts with the stored state. When several entries
+     * fail in one phase, which one is reported is not specified. One swap then applies the whole
+     * map, so a concurrent read sees none of the entries or all of them.
      *
      * @param values the keys and their values; never {@code null}, with no {@code null} key
      * @throws NullPointerException if {@code values} is {@code null} or holds a {@code null} key
@@ -158,6 +167,10 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      *     outside the accepted forms, with code {@code CONFIG_KEYS_CLASH} if two keys of the map
      *     lie on one path ({@code a} and {@code a.b}), or with code {@code CONFIG_SET_CONFLICT} if
      *     an entry conflicts with the stored state as described for {@link #set(String, Object)}
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if a key has more segments than {@link #maxKeyDepth()}.
+     *     A list value is refused the same way when its key already has {@link #maxKeyDepth()}
+     *     segments; the first phase checks the depth of every entry, so nothing is applied.
      */
     void setAll(Map<String, ?> values);
 
@@ -185,6 +198,8 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      *     map (a key with children that are not the indexes of a list), or with code {@code
      *     CONFIG_SET_CONFLICT} if a single value or a stored {@code null} above the key blocks its
      *     path
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     void prepend(String key, Object value);
 
@@ -208,6 +223,8 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      *     {@code CONFIG_NOT_A_LIST} if the key holds a stored {@code null}, a single value or a
      *     map, or with code {@code CONFIG_SET_CONFLICT} if a single value or a stored {@code null}
      *     above the key blocks its path
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     void push(String key, Object value);
 
@@ -228,6 +245,8 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      *     single value or its children are not exactly the indexes {@code 0} to {@code n-1} with a
      *     text each, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an
      *     empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
+     *     if {@code key} has more segments than {@link #maxKeyDepth()}
      */
     @Override
     List<String> getStringList(String key);

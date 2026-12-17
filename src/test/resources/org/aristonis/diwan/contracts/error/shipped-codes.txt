@@ -23,3 +23,4 @@ diwan.contracts.JSON_NOT_FINITE USAGE -
 diwan.contracts.JSON_KEY_NOT_STRING USAGE type
 diwan.contracts.JSON_TOO_DEEP USAGE depth,limit
 diwan.contracts.JSON_INVALID_TEXT USAGE -
+diwan.contracts.CONFIG_KEY_TOO_DEEP USAGE depth,limit

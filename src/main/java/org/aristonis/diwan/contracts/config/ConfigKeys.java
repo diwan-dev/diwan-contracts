@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Key and list-shape rules every config implementation calls: key checks and segments.
-// outline: requireKey, requirePrefix, segments, listSize
+// desc: Key and list-shape rules every config implementation calls: key checks, depth, segments.
+// outline: requireKey, requirePrefix, segments, listSize, countSegments
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException;
 
 /**
  * Checks configuration keys and prefixes and tests whether child names form a list.
@@ -20,7 +21,10 @@ import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMal
  * segments, one lookup per segment, and is never taken as a flat literal key. An empty segment is
  * rejected: the empty key, {@code a..b}, {@code .a} and {@code a.} are all malformed, and so is a
  * lone {@code .}, which holds two empty segments. A prefix follows the same rule, except that the
- * empty prefix is valid and names the top level.
+ * empty prefix is valid and names the top level. A key or prefix also has a depth limit, the most
+ * segments it may have: {@link ConfigSource#DEFAULT_MAX_KEY_DEPTH} for the one-argument checks and
+ * the limit given for the two-argument checks. A key that is both malformed and too deep is
+ * reported as malformed.
  *
  * <p>The class holds no state and every method is safe to call from any thread.
  */
@@ -30,38 +34,96 @@ public final class ConfigKeys {
     private static final String KEY = "key";
     private static final String PREFIX = "prefix";
     private static final String CHILD_NAMES = "childNames";
+    private static final String MAX_DEPTH = "maxDepth";
+
+    /** The smallest limit of key segments a source may use; shared with {@link ConfigValues}. */
+    static final int MIN_KEY_DEPTH = 3;
+
+    /** The largest limit of key segments a source may use; shared with {@link ConfigValues}. */
+    static final int MAX_KEY_DEPTH = 1024;
 
     private ConfigKeys() {
     }
 
     /**
-     * Checks that a key is not empty and has no empty segment.
+     * Checks that a key is not empty, has no empty segment and is at most
+     * {@link ConfigSource#DEFAULT_MAX_KEY_DEPTH} segments deep.
      *
      * @param key the key to check
      * @return the same {@code key}, unchanged
      * @throws NullPointerException if {@code key} is {@code null}
      * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
      *     {@code key} is empty or has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP} if
+     *     {@code key} has more segments than {@link ConfigSource#DEFAULT_MAX_KEY_DEPTH}
      */
     public static String requireKey(String key) {
+        return requireKey(key, ConfigSource.DEFAULT_MAX_KEY_DEPTH);
+    }
+
+    /**
+     * Checks that a key is not empty, has no empty segment and has at most {@code maxDepth}
+     * segments.
+     *
+     * <p>One pass over the key refuses an empty segment and counts the segments without building
+     * a list. The whole key is scanned for an empty segment before its depth is judged, so a key
+     * that is both malformed and too deep is reported as malformed.
+     *
+     * @param key the key to check
+     * @param maxDepth the most segments the key may have, from 3 to 1024
+     * @return the same {@code key}, unchanged
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws IllegalArgumentException if {@code maxDepth} is below 3 or above 1024
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
+     *     {@code key} is empty or has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP} if
+     *     {@code key} has more segments than {@code maxDepth}
+     */
+    public static String requireKey(String key, int maxDepth) {
         Objects.requireNonNull(key, KEY);
-        split(key);
+        requireDepthLimit(maxDepth);
+        requireDepth(countSegments(key), maxDepth);
         return key;
     }
 
     /**
-     * Checks that a prefix is either empty or a key without an empty segment.
+     * Checks that a prefix is either empty or a key without an empty segment and at most
+     * {@link ConfigSource#DEFAULT_MAX_KEY_DEPTH} segments deep.
      *
      * @param prefix the prefix to check; the empty prefix names the top level
      * @return the same {@code prefix}, unchanged
      * @throws NullPointerException if {@code prefix} is {@code null}
      * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
      *     {@code prefix} is not empty and has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP} if
+     *     {@code prefix} has more segments than {@link ConfigSource#DEFAULT_MAX_KEY_DEPTH}
      */
     public static String requirePrefix(String prefix) {
+        return requirePrefix(prefix, ConfigSource.DEFAULT_MAX_KEY_DEPTH);
+    }
+
+    /**
+     * Checks that a prefix is either empty or a key without an empty segment and with at most
+     * {@code maxDepth} segments.
+     *
+     * <p>The rules are those of {@link #requireKey(String, int)}, except that the empty prefix is
+     * valid.
+     *
+     * @param prefix the prefix to check; the empty prefix names the top level
+     * @param maxDepth the most segments the prefix may have, from 3 to 1024
+     * @return the same {@code prefix}, unchanged
+     * @throws NullPointerException if {@code prefix} is {@code null}
+     * @throws IllegalArgumentException if {@code maxDepth} is below 3 or above 1024
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
+     *     {@code prefix} is not empty and has an empty segment
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP} if
+     *     {@code prefix} has more segments than {@code maxDepth}
+     */
+    public static String requirePrefix(String prefix, int maxDepth) {
         Objects.requireNonNull(prefix, PREFIX);
+        requireDepthLimit(maxDepth);
         if (!prefix.isEmpty()) {
-            split(prefix);
+            requireDepth(countSegments(prefix), maxDepth);
         }
         return prefix;
     }
@@ -102,6 +164,39 @@ public final class ConfigKeys {
             }
         }
         return OptionalInt.of(size);
+    }
+
+    private static void requireDepthLimit(int maxDepth) {
+        if (maxDepth < MIN_KEY_DEPTH || maxDepth > MAX_KEY_DEPTH) {
+            throw new IllegalArgumentException(
+                    MAX_DEPTH + " must be from " + MIN_KEY_DEPTH + " to " + MAX_KEY_DEPTH);
+        }
+    }
+
+    private static void requireDepth(int segments, int maxDepth) {
+        if (segments > maxDepth) {
+            throw new DiwanContractsConfigKeyTooDeepException(maxDepth, segments);
+        }
+    }
+
+    private static int countSegments(String key) {
+        if (key.isEmpty()) {
+            throw new DiwanContractsConfigKeyMalformedException(key);
+        }
+        int count = 0;
+        int start = 0;
+        while (true) {
+            int separator = key.indexOf(SEPARATOR, start);
+            int end = separator < 0 ? key.length() : separator;
+            if (end == start) {
+                throw new DiwanContractsConfigKeyMalformedException(key);
+            }
+            count++;
+            if (separator < 0) {
+                return count;
+            }
+            start = separator + 1;
+        }
     }
 
     private static List<String> split(String key) {

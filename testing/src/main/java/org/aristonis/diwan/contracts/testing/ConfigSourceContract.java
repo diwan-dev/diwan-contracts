@@ -40,6 +40,11 @@ import org.aristonis.diwan.contracts.config.ConfigSource;
  *       it.run() } }}.
  * </ul>
  *
+ * <p>The {@code source.depth.} group reads {@link ConfigSource#maxKeyDepth()} and builds keys of
+ * exactly that many segments, and of one more. The other groups use keys of up to 4 segments, so a
+ * source whose {@code maxKeyDepth()} is below 4 fails some checks of the other groups; run the
+ * depth group on its own for such a source, by filtering {@link #checks()} on that prefix.
+ *
  * <p>The kit is published as the separate testing artifact {@code
  * org.aristonis:diwan-contracts-testing:<version>}, in the same version as the contracts jar. Add
  * it in test scope. The runtime jar never holds the kit.
@@ -94,6 +99,7 @@ public final class ConfigSourceContract {
         all.addAll(SourceGrammarChecks.of(factory));
         all.addAll(SourceListChecks.of(factory));
         all.addAll(SourceSafetyChecks.of(factory));
+        all.addAll(SourceDepthChecks.of(factory));
         all.addAll(SourceShapeChecks.of(factory));
         return Collections.unmodifiableList(all);
     }

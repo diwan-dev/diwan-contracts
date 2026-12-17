@@ -94,6 +94,8 @@ each. `ConfigKeys` checks key syntax, `ConfigValues` checks and renders the valu
 stores, and `ConfigValues.copyTree` copies and checks a whole nested map in one call, and
 `DiwanContractsConfigException` is the error type. The config package needs version 0.3.0 or later. Each error
 carries a code such as `CONFIG_KEY_MISSING` and names the key and the type, never the value.
+A key or prefix may have at most `maxKeyDepth()` segments (`DEFAULT_MAX_KEY_DEPTH`, 32); a deeper one
+is refused with `CONFIG_KEY_TOO_DEEP`.
 
 The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, in the package
 `org.aristonis.diwan.contracts.testing`. It holds `ConfigSourceContract`,

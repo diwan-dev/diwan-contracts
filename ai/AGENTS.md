@@ -55,8 +55,9 @@ its literal default, for example `env.getInt("DB_PORT").orElse(5432)`; no value 
 constant, a limit included. A key with no default is left out. Env names are lookups only, and a
 correct `ConfigFile` never calls `env.require()`. The consuming package checks `key()` against its
 prefix and runs `ConfigValues.copyTree(file.values(env))` once, never reading `env` directly.
-`copyTree` allows depth `DEFAULT_MAX_TREE_DEPTH` (32); `copyTree(tree, maxDepth)` sets another depth,
-and a depth below 3 is refused. Apps override a config class by copying it. Test it with
+`copyTree` allows depth `ConfigSource.DEFAULT_MAX_KEY_DEPTH` (32), read through `maxKeyDepth()`; a list
+counts one level, and a tree deeper than the limit fails with `CONFIG_KEY_TOO_DEEP`. `copyTree(tree, maxDepth)`
+sets another depth, and a depth outside 3 to 1024 is refused. Apps override a config class by copying it. Test it with
 `new ConfigFileContract(MyConfigFile::new).verifyAll()` (artifact `diwan-contracts-testing`), or in
 Kotlin `ConfigFileContract(::MyConfigFile).verifyAll()`.
 
@@ -188,8 +189,9 @@ Always:
 - Build the map with a `LinkedHashMap` (wrapped read-only if needed) when a value can be `null`.
   `Map.of` and `Map.copyOf` reject `null` values.
 - Catch `DiwanException` for a Diwan error, not `RuntimeException`.
-- Call `ConfigKeys.requireKey` or `ConfigKeys.requirePrefix` first inside `get` and `keys` of a
-  `ConfigSource`, so a bad key is one error everywhere.
+- Call `ConfigKeys.requireKey(key, maxKeyDepth())` or `ConfigKeys.requirePrefix(prefix, maxKeyDepth())`
+  first inside `get` and `keys` of a `ConfigSource`, so a bad key is one error everywhere. The one-argument
+  forms apply 32 segments.
 - Read config through the named getters. From Kotlin call `getInt`, never
   `get(key, Int::class.java)`.
 - Override `getStringList` in a source that can change, also one that wraps a repository, so one

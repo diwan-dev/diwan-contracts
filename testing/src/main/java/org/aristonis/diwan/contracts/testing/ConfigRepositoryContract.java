@@ -64,10 +64,13 @@ public final class ConfigRepositoryContract {
      *
      * <p>The source rules come first and keep their {@code source.<group>.<rule>} names; each
      * runs against a repository that the kit fills with {@code setAll}. The repository rules
-     * follow, named {@code repository.<group>.<rule>}. A name outside the {@code source.grammar.}
-     * group never changes or disappears once shipped. The checks of the {@code source.grammar.}
-     * group hold the rejections a later release may accept, so their names may change in a minor
-     * release, and a client that wants only the stable rules can filter them out by that prefix.
+     * follow, named {@code repository.<group>.<rule>}; the {@code source.depth.} and
+     * {@code repository.depth.} groups read {@code maxKeyDepth()} of the implementation, so a
+     * limit outside 3 to 1024 fails every check of both. A name outside the
+     * {@code source.grammar.} group never changes or disappears once shipped. The checks of the
+     * {@code source.grammar.} group hold the rejections a later release may accept, so their
+     * names may change in a minor release, and a client that wants only the stable rules can
+     * filter them out by that prefix.
      * The list includes {@code source.typed.enumTurkishLocale}, which sets the JVM default locale.
      * Every call builds the list again; the checks hold no state of their own.
      *
@@ -82,10 +85,12 @@ public final class ConfigRepositoryContract {
         all.addAll(SourceGrammarChecks.of(filled));
         all.addAll(SourceListChecks.of(filled));
         all.addAll(SourceSafetyChecks.of(filled));
+        all.addAll(SourceDepthChecks.of(filled));
         all.addAll(RepositoryWriteChecks.of(factory));
         all.addAll(RepositoryListChecks.of(factory));
         all.addAll(RepositoryViewChecks.of(factory));
         all.addAll(RepositoryConcurrencyChecks.of(factory));
+        all.addAll(RepositoryDepthChecks.of(factory));
         return Collections.unmodifiableList(all);
     }
 

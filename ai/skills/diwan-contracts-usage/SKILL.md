@@ -152,8 +152,8 @@ The typed reads are `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`,
 
 ## Implement a source
 
-Write only `get(String)` and `keys(String)`. Call `ConfigKeys.requireKey(key)` in `get` and
-`ConfigKeys.requirePrefix(prefix)` in `keys` first, so a malformed key is one error everywhere. Never
+Write only `get(String)` and `keys(String)`. Call `ConfigKeys.requireKey(key, maxKeyDepth())` in `get` and
+`ConfigKeys.requirePrefix(prefix, maxKeyDepth())` in `keys` first, so a malformed key is one error everywhere. Never
 return `null`: a missing value is `Optional.empty()` and no children is an empty set.
 
 A source built from flat keys keeps both a key's value and its child keys (`a` and `a.b`); a repository refuses that shape.
@@ -179,13 +179,13 @@ public final class MapSource implements ConfigSource {
 
     @Override
     public Optional<String> get(String key) {
-        ConfigKeys.requireKey(key);
+        ConfigKeys.requireKey(key, maxKeyDepth());
         return Optional.ofNullable(values.get(key));
     }
 
     @Override
     public Set<String> keys(String prefix) {
-        ConfigKeys.requirePrefix(prefix);
+        ConfigKeys.requirePrefix(prefix, maxKeyDepth());
         String start = prefix.isEmpty() ? "" : prefix + ".";
         Set<String> names = new TreeSet<>();
         for (String full : values.keySet()) {
@@ -213,12 +213,12 @@ class MapSource(values: Map<String, String?>) : ConfigSource {
     private val values: Map<String, String?> = LinkedHashMap(values)
 
     override fun get(key: String): Optional<String> {
-        ConfigKeys.requireKey(key)
+        ConfigKeys.requireKey(key, maxKeyDepth())
         return Optional.ofNullable(values[key])
     }
 
     override fun keys(prefix: String): Set<String> {
-        ConfigKeys.requirePrefix(prefix)
+        ConfigKeys.requirePrefix(prefix, maxKeyDepth())
         val start = if (prefix.isEmpty()) "" else "$prefix."
         val names = TreeSet<String>()
         for (full in values.keys) {
@@ -349,10 +349,11 @@ not in the file.
 
 The package that takes a `ConfigFile` does two things. It checks `file.key()` against its own prefix,
 and it runs `ConfigValues.copyTree(file.values(env))` once, then reads only the copy; it never reads
-`env` directly. `copyTree` allows depth `ConfigValues.DEFAULT_MAX_TREE_DEPTH` (32);
-`copyTree(tree, maxDepth)` sets another depth, and `maxDepth` below 3 throws
+`env` directly. `copyTree` allows depth `ConfigSource.DEFAULT_MAX_KEY_DEPTH` (32), read through `maxKeyDepth()`; a list
+counts one level. `copyTree(tree, maxDepth)` sets another depth, and `maxDepth` outside 3 to 1024 throws
 `IllegalArgumentException`. It throws `DiwanContractsConfigKeyMalformedException` (code `CONFIG_KEY_MALFORMED`, an empty key
-or one with a dot) or `CONFIG_UNSUPPORTED_VALUE` (too deep, a map that holds itself, a non-string
+or one with a dot), `DiwanContractsConfigKeyTooDeepException` (code `CONFIG_KEY_TOO_DEEP`, a tree deeper than
+the limit) or `CONFIG_UNSUPPORTED_VALUE` (a map that holds itself, a non-string
 key, a value of an unsupported type). The error names the full dotted key and never the value.
 
 To override a config class, copy it into the application's own config folder and edit the copy.
@@ -1040,7 +1041,7 @@ new KernelContract(fixture -> {
   a limit included. Consuming code never adds a second default (no `orElse(DEFAULT)` on the copied map).
 - A `ConfigFile` never calls `env.require()`; a required key fails in the consuming package's
   `from()`. A consuming package never reads `env` directly once it has the copy.
-- Run `ConfigValues.copyTree(file.values(env))` once; `maxDepth` is at least 3. Errors name the full
+- Run `ConfigValues.copyTree(file.values(env))` once; `maxDepth` is 3 to 1024, default 32. Errors name the full
   dotted key, never the value.
 
 ## Errors

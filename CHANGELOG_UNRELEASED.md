@@ -119,13 +119,30 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   the map it returns.
 - `ConfigValues.copyTree(tree)` and `copyTree(tree, maxDepth)` copy a nested configuration map in
   one pass. The copy checks every key and value and returns an unmodifiable map with sorted keys.
-  `DEFAULT_MAX_TREE_DEPTH` is 32, and a `maxDepth` below 3 is refused.
+  The default depth is `ConfigSource.DEFAULT_MAX_KEY_DEPTH` (32), a list counts one level, and a
+  `maxDepth` outside 3 to 1024 is refused. A tree deeper than the limit fails with
+  `CONFIG_KEY_TOO_DEEP`.
+- New error code `CONFIG_KEY_TOO_DEEP` (kind USAGE, context `depth` and `limit`), raised as
+  `DiwanContractsConfigKeyTooDeepException(int limit, int depth)`. A key or prefix with more
+  segments than the limit is refused with it, on every read and write of a `ConfigSource` and
+  `ConfigRepository`. A key of exactly the limit works, and a list index counts as a segment.
+- New `ConfigSource.DEFAULT_MAX_KEY_DEPTH` (32) and `maxKeyDepth()`, which `ConfigRepository`
+  inherits. An implementation may override `maxKeyDepth()` with a value from its own
+  configuration; the value must be 3 to 1024.
+- New two-argument forms `ConfigKeys.requireKey(key, maxDepth)` and
+  `ConfigKeys.requirePrefix(prefix, maxDepth)`. The one-argument forms apply 32. A `maxDepth`
+  outside 3 to 1024 is refused with `IllegalArgumentException`.
+- New check groups `source.depth` and `repository.depth` in the `diwan-contracts-testing` kit.
+  They read `maxKeyDepth()`.
 - New `ConfigFileContract` in the `diwan-contracts-testing` kit. It runs named checks for a
   `ConfigFile`: `configFile.key.oneSegment`, `configFile.values.neverNull`,
   `configFile.values.passesCopyTree` and `configFile.values.sameOnTwoCalls`. Check names do not
   change once shipped.
 
 ### Changed
+- BREAKING: `ConfigKeys.requireKey(String)` and `ConfigKeys.requirePrefix(String)`, released in
+  0.3.0, now refuse a key or prefix of more than 32 segments with `CONFIG_KEY_TOO_DEEP`. Pass
+  `maxKeyDepth()` with the two-argument forms to use another limit.
 - BREAKING: the four family bases are renamed, stay in their own packages and are abstract:
   `ConfigException` is now `DiwanContractsConfigException`, `JsonEncodingException` is now
   `DiwanContractsJsonEncodingException`, `ValidationException` is now

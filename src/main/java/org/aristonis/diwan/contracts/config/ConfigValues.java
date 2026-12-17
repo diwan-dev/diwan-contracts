@@ -1,8 +1,8 @@
 // --- about start ---
 // desc: The value rules every repository calls: check and copy a written value or a whole tree,
 // and its native text.
-// outline: copyForSet, checkElement, nativeText, copyTree, checkAndSeal, checkKey,
-// checkAndSealValue
+// outline: copyForSet, checkElement, nativeText, copyTree, requireLevel, checkAndSeal,
+// checkKey, checkAndSealValue
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedValueException;
 
 /**
@@ -35,16 +36,14 @@ import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupp
  * {@code 2.0E23} prints differently before and after JDK 19, and the number reads back the same.
  *
  * <p>{@link #copyTree(Map)} does the same for a whole nested map: it copies the tree once into
- * sorted, unmodifiable maps and lists and stops at a depth limit.
+ * sorted, unmodifiable maps and lists and stops at the key depth limit, the same rule the
+ * repositories apply to a key: a map at level {@code n} holds keys of {@code n} segments, and
+ * the elements of a list count as one more level.
  *
  * <p>The class holds no state and every method is safe to call from any thread.
  */
 public final class ConfigValues {
 
-    /** The depth {@link #copyTree(Map)} allows when the caller gives no limit. */
-    public static final int DEFAULT_MAX_TREE_DEPTH = 32;
-
-    private static final int MIN_TREE_DEPTH = 3;
     private static final String KEY = "key";
     private static final String NULL_TYPE = "null";
 
@@ -128,19 +127,21 @@ public final class ConfigValues {
     }
 
     /**
-     * Copies a nested map once, with the default depth limit.
+     * Copies a nested map once, with the default depth limit {@link
+     * ConfigSource#DEFAULT_MAX_KEY_DEPTH}.
      *
      * @param tree the nested map to copy
      * @return an unmodifiable copy whose maps and lists are unmodifiable too
      * @throws NullPointerException if {@code tree} or a key in it is {@code null}
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP} if
+     *     the tree is deeper than the default limit, or holds itself
      * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is
-     *     empty or holds a dot; with code {@code CONFIG_UNSUPPORTED_VALUE} if the tree is deeper
-     *     than {@link #DEFAULT_MAX_TREE_DEPTH}, holds itself, has a key that is not a string, or
-     *     has a value outside the accepted forms
+     *     empty or holds a dot; with code {@code CONFIG_UNSUPPORTED_VALUE} if a key is not a
+     *     string or a value is outside the accepted forms
      * @see #copyTree(Map, int)
      */
     public static Map<String, Object> copyTree(Map<String, ?> tree) {
-        return copyTree(tree, DEFAULT_MAX_TREE_DEPTH);
+        return copyTree(tree, ConfigSource.DEFAULT_MAX_KEY_DEPTH);
     }
 
     /**
@@ -156,27 +157,33 @@ public final class ConfigValues {
      * which several errors are found is not specified. Call it before taking your lock, because the
      * caller's collections are foreign code.
      *
-     * @apiNote A {@code maxDepth} in the thousands lets a map that holds itself use that many stack
-     *     frames before it is refused.
-     * @param tree the nested map to copy; the root counts as level 1 and a list adds no level
-     * @param maxDepth the deepest level of a map that is accepted; at least 3
+     * @apiNote A map that holds itself is refused as too deep, after at most {@code maxDepth}
+     *     stack frames, and {@code maxDepth} is at most 1024.
+     * @param tree the nested map to copy; the root counts as level 1, and the elements of a list
+     *     held by a map at level {@code n} count as level {@code n + 1}
+     * @param maxDepth the deepest level that is accepted, from 3 to 1024
      * @return an unmodifiable copy whose maps and lists are unmodifiable too
      * @throws NullPointerException if {@code tree} or a key in it is {@code null}
-     * @throws IllegalArgumentException if {@code maxDepth} is below 3
+     * @throws IllegalArgumentException if {@code maxDepth} is below 3 or above 1024; checked
+     *     before {@code tree}
+     * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP} if a
+     *     map, or the elements of a list, would sit below level {@code maxDepth}, or a map holds
+     *     itself; the context {@code depth} is the first refused level
      * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is
      *     empty or holds a dot, naming the full dotted path; with code {@code
-     *     CONFIG_UNSUPPORTED_VALUE} if a map is deeper than {@code maxDepth}, a map holds itself,
-     *     a key is not a string, or a value is outside the accepted forms (a list element that is
-     *     {@code null}, a list or a map included); the order of several errors is not specified
+     *     CONFIG_UNSUPPORTED_VALUE} if a key is not a string or a value is outside the accepted
+     *     forms (a list element that is {@code null}, a list or a map included); the order of
+     *     several errors is not specified
      */
     public static Map<String, Object> copyTree(Map<String, ?> tree, int maxDepth) {
-        if (maxDepth < MIN_TREE_DEPTH) {
+        if (maxDepth < ConfigKeys.MIN_KEY_DEPTH || maxDepth > ConfigKeys.MAX_KEY_DEPTH) {
             throw new IllegalArgumentException(
-                    "maxDepth is below the smallest allowed depth of " + MIN_TREE_DEPTH);
+                    "maxDepth must be from " + ConfigKeys.MIN_KEY_DEPTH + " to "
+                            + ConfigKeys.MAX_KEY_DEPTH);
         }
         Objects.requireNonNull(tree, "tree");
         Map<String, Object> snapshot = snapshotMap(tree, "", 1, maxDepth);
-        return checkAndSeal(snapshot, "");
+        return checkAndSeal(snapshot, "", maxDepth);
     }
 
     private static Map<String, Object> snapshotMap(
@@ -191,12 +198,10 @@ public final class ConfigValues {
             String fullKey = path.isEmpty() ? name : path + "." + name;
             Object value = entry.getValue();
             if (value instanceof Map<?, ?> child) {
-                if (level + 1 > maxDepth) {
-                    throw new DiwanContractsConfigUnsupportedValueException(
-                            fullKey, child.getClass().getName());
-                }
+                requireLevel(level + 1, maxDepth);
                 copy.put(name, snapshotMap(child, fullKey, level + 1, maxDepth));
             } else if (value instanceof List<?> list) {
+                requireLevel(level + 1, maxDepth);
                 copy.put(name, new ArrayList<>(list));
             } else {
                 copy.put(name, value);
@@ -205,32 +210,41 @@ public final class ConfigValues {
         return copy;
     }
 
+    private static void requireLevel(int level, int maxDepth) {
+        if (level > maxDepth) {
+            throw new DiwanContractsConfigKeyTooDeepException(maxDepth, level);
+        }
+    }
+
     // The second pass walks the private snapshot in sorted order, so the first error is the same
     // on every run.
-    private static Map<String, Object> checkAndSeal(Map<String, Object> snapshot, String path) {
+    private static Map<String, Object> checkAndSeal(
+            Map<String, Object> snapshot, String path, int maxDepth) {
         for (Map.Entry<String, Object> entry : snapshot.entrySet()) {
             String fullKey = path.isEmpty() ? entry.getKey() : path + "." + entry.getKey();
-            checkKey(entry.getKey(), fullKey);
-            entry.setValue(checkAndSealValue(fullKey, entry.getValue()));
+            checkKey(entry.getKey(), fullKey, maxDepth);
+            entry.setValue(checkAndSealValue(fullKey, entry.getValue(), maxDepth));
         }
         return Collections.unmodifiableMap(snapshot);
     }
 
-    private static void checkKey(String name, String fullKey) {
-        ConfigKeys.requireKey(fullKey);
-        if (ConfigKeys.segments(name).size() != 1) {
+    // The name is checked before the full key, so a name holding a dot at the deepest level is
+    // reported as malformed and not as too deep.
+    private static void checkKey(String name, String fullKey, int maxDepth) {
+        if (name.isEmpty() || name.indexOf('.') >= 0) {
             throw new DiwanContractsConfigKeyMalformedException(fullKey);
         }
+        ConfigKeys.requireKey(fullKey, maxDepth);
     }
 
-    private static Object checkAndSealValue(String fullKey, Object value) {
+    private static Object checkAndSealValue(String fullKey, Object value, int maxDepth) {
         if (value == null) {
             return null;
         }
         if (value instanceof Map<?, ?>) {
             @SuppressWarnings("unchecked")
             Map<String, Object> child = (Map<String, Object>) value;
-            return checkAndSeal(child, fullKey);
+            return checkAndSeal(child, fullKey, maxDepth);
         }
         if (value instanceof List<?> list) {
             for (Object element : list) {

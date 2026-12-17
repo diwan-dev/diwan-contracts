@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Config-specific assertion helpers of the config kit: error code check, leak check, source
 // build.
-// outline: expectConfig, neverContains, source
+// outline: expectConfig, expectTooDeep, neverContains, source
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
 
@@ -11,6 +11,8 @@ import java.util.Objects;
 import java.util.function.Function;
 import org.aristonis.diwan.contracts.config.ConfigSource;
 import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException;
+import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorCode;
 
 /**
@@ -40,6 +42,27 @@ final class ConfigVerify {
     static <E extends DiwanContractsConfigException> E expectConfig(
             Class<E> type, ErrorCode code, Runnable action) {
         return Verify.expectCoded(type, code, action);
+    }
+
+    /**
+     * Runs an action that must be refused as too deep, with the segment count and the limit in
+     * the error context.
+     *
+     * @param action the action expected to throw
+     * @param depth the segment count the context key {@code depth} must hold, as an {@code Integer}
+     * @param limit the limit the context key {@code limit} must hold, as an {@code Integer}
+     * @throws AssertionError if the action does not throw the too-deep error with code
+     *     {@code CONFIG_KEY_TOO_DEEP}, or a context value is missing, is not an {@code Integer}
+     *     or differs
+     */
+    static void expectTooDeep(Runnable action, int depth, int limit) {
+        DiwanContractsConfigKeyTooDeepException error = expectConfig(
+                DiwanContractsConfigKeyTooDeepException.class,
+                DiwanContractsErrorCode.CONFIG_KEY_TOO_DEEP, action);
+        Verify.isTrue(Integer.valueOf(depth).equals(error.context().get("depth")),
+                "the error context depth is not the segment count of the refused key");
+        Verify.isTrue(Integer.valueOf(limit).equals(error.context().get("limit")),
+                "the error context limit is not maxKeyDepth()");
     }
 
     /**

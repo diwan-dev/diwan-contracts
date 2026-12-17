@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: A tree-backed ConfigRepository for tests; the reference implementation of the contract.
-// outline: InMemoryConfigRepository, get, keys, getStringList, has, set, setAll, prepend, push,
-// toMap, toString
+// outline: InMemoryConfigRepository, maxKeyDepth, get, keys, getStringList, has, set, setAll,
+// prepend, push, toMap, toString
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeysClashException;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotAListException;
 
@@ -30,24 +31,48 @@ import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotALi
 class InMemoryConfigRepository implements ConfigRepository {
 
     private final Object writeLock = new Object();
+    private final int maxKeyDepth;
     private volatile ConfigTree root = ConfigTree.EMPTY;
+
+    /** Creates a repository with the default key depth limit. */
+    InMemoryConfigRepository() {
+        this(DEFAULT_MAX_KEY_DEPTH);
+    }
+
+    /**
+     * Creates a repository with its own key depth limit.
+     *
+     * @param maxKeyDepth the most segments a key may have, from 3 to 1024
+     * @throws IllegalArgumentException if {@code maxKeyDepth} is below 3 or above 1024
+     */
+    InMemoryConfigRepository(int maxKeyDepth) {
+        if (maxKeyDepth < 3 || maxKeyDepth > 1024) {
+            throw new IllegalArgumentException("maxKeyDepth must be 3..1024: " + maxKeyDepth);
+        }
+        this.maxKeyDepth = maxKeyDepth;
+    }
+
+    @Override
+    public int maxKeyDepth() {
+        return maxKeyDepth;
+    }
 
     @Override
     public Optional<String> get(String key) {
-        ConfigKeys.requireKey(key);
+        ConfigKeys.requireKey(key, maxKeyDepth());
         return root.textAt(ConfigKeys.segments(key));
     }
 
     @Override
     public Set<String> keys(String prefix) {
-        ConfigKeys.requirePrefix(prefix);
+        ConfigKeys.requirePrefix(prefix, maxKeyDepth());
         List<String> head = prefix.isEmpty() ? List.of() : ConfigKeys.segments(prefix);
         return root.childNames(head);
     }
 
     @Override
     public List<String> getStringList(String key) {
-        ConfigKeys.requireKey(key);
+        ConfigKeys.requireKey(key, maxKeyDepth());
         // One snapshot: every read below uses this reference, never the field.
         ConfigTree snapshot = root;
         List<String> segments = ConfigKeys.segments(key);
@@ -76,14 +101,14 @@ class InMemoryConfigRepository implements ConfigRepository {
 
     @Override
     public boolean has(String key) {
-        ConfigKeys.requireKey(key);
+        ConfigKeys.requireKey(key, maxKeyDepth());
         return root.has(ConfigKeys.segments(key));
     }
 
     @Override
     public void set(String key, Object value) {
         Objects.requireNonNull(key, "key");
-        List<String> segments = ConfigKeys.segments(key);
+        List<String> segments = checkedPath(key, value);
         Object copy = ConfigValues.copyForSet(key, value);
         synchronized (writeLock) {
             root = root.with(segments, copy);
@@ -100,7 +125,7 @@ class InMemoryConfigRepository implements ConfigRepository {
         // every check runs before the one swap, so a refused call stores nothing.
         for (Map.Entry<String, Object> entry : copy.entrySet()) {
             String key = entry.getKey();
-            paths.put(key, ConfigKeys.segments(key));
+            paths.put(key, checkedPath(key, entry.getValue()));
             stored.put(key, ConfigValues.copyForSet(key, entry.getValue()));
         }
         requireNoClash(paths);
@@ -135,7 +160,8 @@ class InMemoryConfigRepository implements ConfigRepository {
 
     private void change(String key, Object value, boolean isFirst) {
         Objects.requireNonNull(key, "key");
-        List<String> segments = ConfigKeys.segments(key);
+        // The stored element sits one level below the key, so a key at the limit cannot take it.
+        List<String> segments = checkedPath(key, List.of());
         Object element = ConfigValues.checkElement(key, value);
         synchronized (writeLock) {
             ConfigTree current = root;
@@ -152,6 +178,16 @@ class InMemoryConfigRepository implements ConfigRepository {
             elements.add(isFirst ? 0 : elements.size(), element);
             root = current.withList(segments, Collections.unmodifiableList(elements));
         }
+    }
+
+    private List<String> checkedPath(String key, Object value) {
+        ConfigKeys.requireKey(key, maxKeyDepth());
+        List<String> segments = ConfigKeys.segments(key);
+        if (value instanceof List && segments.size() >= maxKeyDepth()) {
+            throw new DiwanContractsConfigKeyTooDeepException(
+                    maxKeyDepth(), segments.size() + 1);
+        }
+        return segments;
     }
 
     private static void requireNoClash(Map<String, List<String>> paths) {
