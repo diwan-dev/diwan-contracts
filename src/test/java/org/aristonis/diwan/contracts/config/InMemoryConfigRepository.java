@@ -121,8 +121,9 @@ class InMemoryConfigRepository implements ConfigRepository {
         Map<String, Object> copy = new LinkedHashMap<>(values);
         Map<String, List<String>> paths = new LinkedHashMap<>();
         Map<String, Object> stored = new LinkedHashMap<>();
-        // Entry values first, then clashes inside the map, then conflicts with the stored state:
-        // every check runs before the one swap, so a refused call stores nothing.
+        // Entry values first, then clashes inside the map, then the entries in order against the
+        // state: each one is shaped as a single set would be, on a working tree, and one swap
+        // follows, so a refused call stores nothing.
         for (Map.Entry<String, Object> entry : copy.entrySet()) {
             String key = entry.getKey();
             paths.put(key, checkedPath(key, entry.getValue()));
@@ -130,11 +131,11 @@ class InMemoryConfigRepository implements ConfigRepository {
         }
         requireNoClash(paths);
         synchronized (writeLock) {
-            ConfigTree next = root;
+            ConfigTree working = root;
             for (Map.Entry<String, List<String>> path : paths.entrySet()) {
-                next = next.with(path.getValue(), stored.get(path.getKey()));
+                working = working.with(path.getValue(), stored.get(path.getKey()));
             }
-            root = next;
+            root = working;
         }
     }
 

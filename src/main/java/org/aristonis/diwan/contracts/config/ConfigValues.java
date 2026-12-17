@@ -9,10 +9,10 @@ package org.aristonis.diwan.contracts.config;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.TreeMap;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedValueException;
@@ -36,9 +36,9 @@ import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupp
  * {@code 2.0E23} prints differently before and after JDK 19, and the number reads back the same.
  *
  * <p>{@link #copyTree(Map)} does the same for a whole nested map: it copies the tree once into
- * sorted, unmodifiable maps and lists and stops at the key depth limit, the same rule the
- * repositories apply to a key: a map at level {@code n} holds keys of {@code n} segments, and
- * the elements of a list count as one more level.
+ * unmodifiable maps and lists that keep the iteration order of the source and stops at the key
+ * depth limit, the same rule the repositories apply to a key: a map at level {@code n} holds keys
+ * of {@code n} segments, and the elements of a list count as one more level.
  *
  * <p>The class holds no state and every method is safe to call from any thread.
  */
@@ -145,16 +145,17 @@ public final class ConfigValues {
     }
 
     /**
-     * Copies a nested map once and returns the copy, sorted and unmodifiable at every level.
+     * Copies a nested map once and returns the copy, unmodifiable at every level.
      *
      * <p>The caller's map is read once and never changed, so a change made to it after the call, or
      * by another thread during it, does not reach the result. Every key is a single segment and
      * every value is a scalar the repositories accept, a list of them, a map or {@code null}. Every
-     * map in the result iterates in the natural {@link String} order of its keys, whatever the
-     * locale. A list stays a list and a map stays a map, even a map with the keys {@code 0} and
-     * {@code 1}. An empty map, an empty list and a {@code null} leaf are kept, and a number keeps
-     * its type. An error names the full dotted key and a type name, never a value. The order in
-     * which several errors are found is not specified. Call it before taking your lock, because the
+     * map in the result iterates in the order of the source map at that level; a source without a
+     * defined order, such as a {@code HashMap} or {@code Map.of}, gives no defined order. A list
+     * stays a list and a map stays a map, even a map with the keys {@code 0} and {@code 1}.
+     * An empty map, an empty list and a {@code null} leaf are kept, and a number keeps its type.
+     * An error names the full dotted key and a type name, never a value. The order in which
+     * several errors are found is not specified. Call it before taking your lock, because the
      * caller's collections are foreign code.
      *
      * @apiNote A map that holds itself is refused as too deep, after at most {@code maxDepth}
@@ -188,7 +189,7 @@ public final class ConfigValues {
 
     private static Map<String, Object> snapshotMap(
             Map<?, ?> source, String path, int level, int maxDepth) {
-        Map<String, Object> copy = new TreeMap<>();
+        Map<String, Object> copy = new LinkedHashMap<>();
         for (Map.Entry<?, ?> entry : source.entrySet()) {
             Object rawKey = Objects.requireNonNull(entry.getKey(), "key");
             if (!(rawKey instanceof String name)) {
@@ -216,8 +217,8 @@ public final class ConfigValues {
         }
     }
 
-    // The second pass walks the private snapshot in sorted order, so the first error is the same
-    // on every run.
+    // The second pass walks the private snapshot in the order of the source, so for an ordered
+    // source the first error is the same on every run.
     private static Map<String, Object> checkAndSeal(
             Map<String, Object> snapshot, String path, int maxDepth) {
         for (Map.Entry<String, Object> entry : snapshot.entrySet()) {

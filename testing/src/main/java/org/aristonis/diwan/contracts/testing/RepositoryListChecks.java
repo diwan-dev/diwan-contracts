@@ -1,6 +1,9 @@
 // --- about start ---
 // desc: The list-write rules of a repository: prepend, push and the list reads.
-// outline: RepositoryListChecks, of
+// outline: RepositoryListChecks, of, existingList, missingKeyStartsList, indexedChildren,
+// outOfOrderIndexMapBecomesList, nonIndexMapNotAList, replacesNotEdits, storedNullNotAList,
+// singleValueNotAList, mapKeyNotAList, blockedPathConflicts, nullElementUnsupported,
+// unsupportedElement, scalarElements, readsAreNumericAndUnmodifiable
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
 
@@ -74,10 +77,13 @@ final class RepositoryListChecks {
         checks.add(check("existingList", () -> existingList(factory)));
         checks.add(check("missingKeyStartsList", () -> missingKeyStartsList(factory)));
         checks.add(check("indexedChildren", () -> indexedChildren(factory)));
+        checks.add(check("outOfOrderIndexMapBecomesList",
+                () -> outOfOrderIndexMapBecomesList(factory)));
         checks.add(check("replacesNotEdits", () -> replacesNotEdits(factory)));
         checks.add(check("storedNullNotAList", () -> storedNullNotAList(factory)));
         checks.add(check("singleValueNotAList", () -> singleValueNotAList(factory)));
         checks.add(check("mapKeyNotAList", () -> mapKeyNotAList(factory)));
+        checks.add(check("nonIndexMapNotAList", () -> nonIndexMapNotAList(factory)));
         checks.add(check("blockedPathConflicts", () -> blockedPathConflicts(factory)));
         checks.add(check("nullElementUnsupported", () -> nullElementUnsupported(factory)));
         checks.add(check("unsupportedElement", () -> unsupportedElement(factory)));
@@ -126,10 +132,54 @@ final class RepositoryListChecks {
 
             write.apply(repository, LIST, "a");
 
+            List<String> expected = write.expected(Arrays.asList("b", "c"), "a");
             Verify.isTrue(
-                    repository.getStringList(LIST).equals(
-                            write.expected(Arrays.asList("b", "c"), "a")),
+                    expected.equals(repository.getStringList(LIST)),
                     write.label + " on indexed children put the value in the wrong place");
+            Verify.isTrue(expected.equals(repository.toMap().get(LIST)),
+                    write.label + " on indexed children did not store a list");
+        }
+    }
+
+    private static void outOfOrderIndexMapBecomesList(
+            Supplier<? extends ConfigRepository> factory) {
+        for (Write write : Write.values()) {
+            ConfigRepository repository = factory.get();
+            repository.set(LIST + ".1", "b");
+            repository.set(LIST + ".0", "a");
+            Verify.isTrue(repository.toMap().get(LIST) instanceof Map,
+                    write.label + " check setup: keys 1 then 0 did not make a map");
+
+            write.apply(repository, LIST, "z");
+
+            List<String> expected = write.expected(Arrays.asList("a", "b"), "z");
+            Verify.isTrue(expected.equals(repository.getStringList(LIST)),
+                    write.label + " on a map of the keys 0 and 1 put the value wrongly");
+            Verify.isTrue(expected.equals(repository.toMap().get(LIST)),
+                    write.label + " on a map of the keys 0 and 1 did not store a list");
+        }
+    }
+
+    private static void nonIndexMapNotAList(Supplier<? extends ConfigRepository> factory) {
+        List<List<String>> maps = Arrays.asList(
+                Arrays.asList(".a", ".b"),
+                Arrays.asList(".2", ".0"),
+                Collections.singletonList(".1"));
+        for (Write write : Write.values()) {
+            for (int shape = 0; shape < maps.size(); shape++) {
+                ConfigRepository repository = factory.get();
+                for (String suffix : maps.get(shape)) {
+                    repository.set(LIST + suffix, "x");
+                }
+                Map<String, Object> before = repository.toMap();
+                String what = write.label + " on a map that is not 0 to n-1, shape " + shape;
+
+                ConfigVerify.expectConfig(DiwanContractsConfigNotAListException.class,
+                        DiwanContractsErrorCode.CONFIG_NOT_A_LIST,
+                        () -> write.apply(repository, LIST, "z"));
+
+                requireUnchanged(repository, before, what);
+            }
         }
     }
 

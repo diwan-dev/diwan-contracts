@@ -40,8 +40,8 @@ natural string order); every other method is a default built on those two. A sou
 `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum`, `getDuration` and
 `getStringList`, plus `require` for a text that must exist. `ConfigRepository` is a source that
 can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()`).
-`ConfigKeys` holds the key and prefix checks. A list is stored as indexed children
-(`key.0`, `key.1`, ...). To test your own source, add the artifact `org.aristonis:diwan-contracts-testing` (package
+`ConfigKeys` holds the key and prefix checks. A list reads as indexed children
+(`key.0`, `key.1`, ...); a repository stores a list as a `List`, and `toMap()` keeps write order. To test your own source, add the artifact `org.aristonis:diwan-contracts-testing` (package
 `org.aristonis.diwan.contracts.testing`) as a test dependency and run
 `new ConfigSourceContract(MySource::new).verifyAll()`. For a repository run
 `new ConfigRepositoryContract(MyRepository::new).verifyAll()` (the repository kit takes a

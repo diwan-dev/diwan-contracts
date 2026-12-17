@@ -122,14 +122,41 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * repository. The write order is fixed: the value is copied once, the copy is validated, then
      * the lock is taken and a fresh unmodifiable tree is swapped in.
      *
-     * <p>To store a whole list, call {@code set(key, List)}, or call {@link #setAll(Map)} with the
-     * keys {@code key.0} to {@code key.n-1}: that is one call and costs O(n), where a loop of
-     * {@code set} calls costs O(n²).
+     * <p>An index write copies the list, so it costs time in proportion to the list length. To
+     * store many elements, call {@code set(key, List)}: one call for the whole list.
      *
-     * <p>Two cases are a conflict and change nothing: setting a key below a key that holds a single
-     * value (after {@code a} is {@code 1}, the key {@code a.b}), below a stored {@code null} or
-     * below a stored list, and setting a key that has children (after {@code a.b} is {@code 1},
-     * the key {@code a}). A key whose own value is a stored list can be replaced by another value.
+     * <p>Setting a key that has children replaces the whole branch, whether the branch holds a map
+     * or a list: after {@code a.b} is {@code 1}, {@code set("a", 2)} leaves {@code a} as the
+     * single value {@code 2}. A key whose own value is a stored list is replaced the same way.
+     *
+     * <p>A key below a stored list is an index write. With a stored list under {@code k}, the key
+     * {@code k.i} replaces the element when {@code i} is from {@code 0} to {@code size-1}, and
+     * appends the value when {@code i} equals {@code size}. A larger index, a negative index, a
+     * segment that is not an index, and a bad index form ({@code 01}, {@code +1}, a number too
+     * long to be an index, or a digit outside ASCII) are a conflict. The value is
+     * checked first as a list element, so {@code null}, a list and a map fail with code {@code
+     * CONFIG_UNSUPPORTED_VALUE}, not with a conflict.
+     *
+     * <p>A list never holds a map, however it is written, so a key below a list index is refused
+     * with code {@code CONFIG_UNSUPPORTED_VALUE} and nothing changes. That covers a key below an
+     * index of a stored list ({@code s.0.a}, and {@code s.2.a} at the append position of a list
+     * of size 2), and a key whose write would create a list at that index: on a missing
+     * {@code redis}, the key {@code redis.0.host} is refused, because index {@code 0} on a
+     * created node makes a list. The key {@code redis.1.host} on a missing {@code redis} makes a
+     * map, because keys that do not start at {@code 0} make a map, and is allowed. The value
+     * written at index {@code 0} of a created node is checked as a list element, so
+     * {@code set("s.0", null)} on a missing {@code s} fails with {@code
+     * CONFIG_UNSUPPORTED_VALUE}. Below a stored list, a segment in index form with more segments
+     * after it is refused this way even past the end ({@code s.5.a}), before any index conflict;
+     * a segment that is not an index ({@code s.x.a}) is a conflict.
+     *
+     * <p>The other conflict is a key below a key that holds a single value (after {@code a} is
+     * {@code 1}, the key {@code a.b}) or below a stored {@code null}. A conflict changes nothing.
+     *
+     * <p>A node that a write creates is a list when its keys arrive as {@code 0}, {@code 1} to
+     * {@code n-1} in write order, and is otherwise a map that keeps the write order: the keys
+     * {@code 1} then {@code 0} give a map. Once {@code 0} has made a list, the next index must be
+     * {@code 1}: {@code 0} then {@code 2} is a conflict.
      *
      * @param key the full dot-separated key; never {@code null}
      * @param value the value to store; {@code null} stores a {@code null}
@@ -137,8 +164,10 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key}
      *     is empty or has an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if {@code
      *     value} is outside the accepted forms (a list element that is {@code null} reports the
-     *     type {@code null}), or with code {@code CONFIG_SET_CONFLICT} if the key lies below a
-     *     single value, a stored {@code null} or a stored list, or has children
+     *     type {@code null}) or {@code key} lies below a list index, or with code {@code
+     *     CONFIG_SET_CONFLICT} if the key lies below a single value or a stored {@code null}, or
+     *     is a list index that is negative, not an index, in a bad form or larger than the size of
+     *     the stored list
      * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
      *     if {@code key} has more segments than {@link #maxKeyDepth()}.
      *     A list value is refused the same way when its key already has {@link #maxKeyDepth()}
@@ -154,9 +183,22 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * argument map is copied once and is never changed. A {@code null} value in the map stores a
      * {@code null}.
      *
+     * <p>The entries are applied in the iteration order of the given map, with no sort: the order
+     * of the keys decides which nodes become lists and the write order of the stored maps, as
+     * described for {@link #set(String, Object)}. A map that gives its keys in order, such as one
+     * that keeps insertion order, makes a list from the keys {@code key.0} to {@code key.n-1}.
+     * A map without a defined order, such as a hash map, gives no defined order or shape.
+     * {@code setAll} is the same as calling {@code set} for each entry in that order, all or
+     * nothing: if one entry fails, the repository is unchanged. So {@code setAll} with {@code
+     * w.0} then {@code w.2} fails with {@code CONFIG_SET_CONFLICT} ({@code w.0} makes a list and
+     * {@code w.2} is past its end), and {@code w.1} then {@code w.0} makes a map in the order 1,
+     * 0. It gives no cheaper way to build a list: to store a whole list in one call, use {@code
+     * set(key, List)}.
+     *
      * <p>The checks run in three fixed phases, and nothing is applied unless all of them pass:
      * first every entry's key and value (a malformed or too deep key, an unsupported value), then
-     * the clashes inside the map, then the conflicts with the stored state. When several entries
+     * the clashes inside the map, then the entries in order against the stored state and the
+     * earlier entries (a conflict, or a key below a list index). When several entries
      * fail in one phase, which one is reported is not specified. One swap then applies the whole
      * map, so a concurrent read sees none of the entries or all of them.
      *
@@ -164,9 +206,12 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * @throws NullPointerException if {@code values} is {@code null} or holds a {@code null} key
      * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is
      *     empty or has an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if a value is
-     *     outside the accepted forms, with code {@code CONFIG_KEYS_CLASH} if two keys of the map
+     *     outside the accepted forms or a key lies below a list index, with code {@code
+     *     CONFIG_KEYS_CLASH} if two keys of the map
      *     lie on one path ({@code a} and {@code a.b}), or with code {@code CONFIG_SET_CONFLICT} if
-     *     an entry conflicts with the stored state as described for {@link #set(String, Object)}
+     *     an entry conflicts with the stored state as described for {@link #set(String, Object)},
+     *     including a list index write that is larger than the stored size or past the end of a
+     *     list that an earlier entry made
      * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
      *     if a key has more segments than {@link #maxKeyDepth()}.
      *     A list value is refused the same way when its key already has {@link #maxKeyDepth()}
@@ -177,16 +222,20 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
     /**
      * Puts a value first in the list under a key.
      *
-     * <p>A list is whatever reads as a list: a stored list, or indexed children written through
-     * {@link #setAll(Map)}. When the key is missing, a new list holding only the value is stored.
-     * The stored list is replaced and never edited in place, so a list returned earlier by {@link
-     * #toMap()} does not change. The value is one scalar of the accepted forms; {@code null} and a
-     * list are not accepted here.
+     * <p>A list is whatever reads as a list: a stored list, or a map whose keys are exactly {@code
+     * 0} to {@code n-1} in any order, read by index. The result is always stored as a list. Any
+     * other map is not a list. When the key is missing, a new list holding only the value is
+     * stored. The stored list is replaced and never edited in place, so a list returned earlier
+     * by {@link #toMap()} does not change. The value is one scalar of the accepted forms;
+     * {@code null} and a list are not accepted here.
      *
-     * <p>The list is copied, so the call costs time in proportion to the list length (O(n)). To
-     * store a whole list, call {@link #set(String, Object)} with a list, or {@link #setAll(Map)}
-     * with the keys {@code key.0} to {@code key.n-1}: one call, O(n), where a loop of
-     * {@code prepend} calls is O(n²).
+     * <p>The list is copied, so the call costs time in proportion to the list length. To store a
+     * whole list, call {@link #set(String, Object)} with a list: one call.
+     *
+     * <p>A key below a list index is refused with code {@code CONFIG_UNSUPPORTED_VALUE} and
+     * nothing changes, as described for {@link #set(String, Object)}. So is a key that is an
+     * index of a stored list ({@code servers.2}): the new list would be an element, and a list
+     * holds no list. {@code prepend} and {@code push} never write by index.
      *
      * @param key the full dot-separated key of the list; never {@code null}
      * @param value the scalar to put first; never {@code null}
@@ -195,7 +244,7 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      *     is empty or has an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if {@code
      *     value} is {@code null}, a list or otherwise outside the accepted scalars, with code
      *     {@code CONFIG_NOT_A_LIST} if the key holds a stored {@code null}, a single value or a
-     *     map (a key with children that are not the indexes of a list), or with code {@code
+     *     map whose keys are not exactly the indexes {@code 0} to {@code n-1}, or with code {@code
      *     CONFIG_SET_CONFLICT} if a single value or a stored {@code null} above the key blocks its
      *     path
      * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
@@ -210,9 +259,7 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * list. Concurrent pushes to one key are applied one after the other and none is lost.
      *
      * <p>Like {@code prepend}, it copies the list, so it costs time in proportion to the list
-     * length (O(n)); building a long list by repeated {@code push} is O(n²). To store a whole list,
-     * call {@link #set(String, Object)} with a list, or {@link #setAll(Map)} with the keys
-     * {@code key.0} to {@code key.n-1}: one call, O(n).
+     * length. To store a whole list, call {@link #set(String, Object)} with a list: one call.
      *
      * @param key the full dot-separated key of the list; never {@code null}
      * @param value the scalar to put last; never {@code null}
@@ -221,7 +268,8 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      *     is empty or has an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if {@code
      *     value} is {@code null}, a list or otherwise outside the accepted scalars, with code
      *     {@code CONFIG_NOT_A_LIST} if the key holds a stored {@code null}, a single value or a
-     *     map, or with code {@code CONFIG_SET_CONFLICT} if a single value or a stored {@code null}
+     *     map whose keys are not exactly the indexes {@code 0} to {@code n-1}, or with code {@code
+     *     CONFIG_SET_CONFLICT} if a single value or a stored {@code null}
      *     above the key blocks its path
      * @throws DiwanContractsConfigKeyTooDeepException with code {@code CONFIG_KEY_TOO_DEEP}
      *     if {@code key} has more segments than {@link #maxKeyDepth()}
@@ -255,22 +303,23 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * Returns the stored content as a nested, unmodifiable snapshot.
      *
      * <p>The keys are the first segments, and a branch is a nested unmodifiable {@link Map} of the
-     * same shape. A stored list is an unmodifiable {@link List}, and a list written through
-     * indexed keys appears as a branch with the keys {@code "0"}, {@code "1"} and so on; both read
-     * the same through the text view and {@link #getStringList(String)}. A scalar is returned as
+     * same shape. A stored list is an unmodifiable {@link List}, and so is a node whose keys were
+     * written as {@code 0} to {@code n-1} in that order; a map with index keys in another order
+     * stays a map, and both read the same through the text view and {@link
+     * #getStringList(String)}. A scalar is returned as
      * stored: a {@link String}, an {@link Integer}, a {@link Long}, a {@link Double}, a {@link
      * Boolean}, an enum constant or a {@link java.time.Duration}. A stored {@code null} is present
      * with the value {@code null}.
      *
-     * <p>The keys of every map are iterated in sorted order, the natural {@link String} order. The
-     * result is never {@code null} and has no {@code null} key. Each call returns one snapshot, and
-     * a later write never changes a map already returned; a sequence of calls is not atomic, so two
-     * calls may see two states. Callers must not modify the result, and any attempt to do so fails.
+     * <p>The keys of every map are iterated in write order. An input without a defined order, such
+     * as a hash map, gives no defined order in the result. The result is never {@code null} and
+     * has no {@code null} key. Each call returns one snapshot, and a later write never changes a
+     * map already returned; a sequence of calls is not atomic, so two calls may see two states.
+     * Callers must not modify the result, and any attempt to do so fails.
      *
-     * @implSpec An implementation builds the result without {@code Map.copyOf} and {@code Map.of},
-     *     which refuse a {@code null} value and give no defined order. It may return its immutable
-     *     internal tree when that tree is never changed after a write, because that is already a
-     *     valid snapshot.
+     * @implSpec An implementation builds the result so that a {@code null} value is kept and every
+     *     map iterates in write order. It may return its immutable internal tree when that tree is
+     *     never changed after a write, because that is already a valid snapshot.
      * @return the nested snapshot of the stored content; never {@code null}, empty for an empty
      *     repository
      */

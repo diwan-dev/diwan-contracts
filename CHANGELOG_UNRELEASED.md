@@ -118,7 +118,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   their defaults. A package ships one `ConfigFile` class and reads its configuration only from
   the map it returns.
 - `ConfigValues.copyTree(tree)` and `copyTree(tree, maxDepth)` copy a nested configuration map in
-  one pass. The copy checks every key and value and returns an unmodifiable map with sorted keys.
+  one pass. The copy checks every key and value and returns an unmodifiable map that keeps the
+  source key order.
   The default depth is `ConfigSource.DEFAULT_MAX_KEY_DEPTH` (32), a list counts one level, and a
   `maxDepth` outside 3 to 1024 is refused. A tree deeper than the limit fails with
   `CONFIG_KEY_TOO_DEEP`.
@@ -158,5 +159,29 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - BREAKING: an exception serialized under an old class name (`ConfigException`,
   `JsonEncodingException`, `ValidationException` or `MessageBagException`) does not deserialize
   into the new class.
+- BREAKING: `ConfigRepository.set` on a key that has child keys now replaces the whole branch,
+  a list branch too. It used to fail with `CONFIG_SET_CONFLICT`.
+- BREAKING: `ConfigRepository.set` below a stored `List` writes by index. An index from 0 to the
+  list size replaces an item, and the list size appends one. A larger, negative or malformed index
+  fails with `CONFIG_SET_CONFLICT`. A `null`, `List` or `Map` value fails with
+  `CONFIG_UNSUPPORTED_VALUE`.
+- BREAKING: keys written as indexes 0 to n-1, in write order, make a `List` in `toMap()`.
+- BREAKING: `ConfigRepository.toMap()` keeps the write order of every map. It no longer sorts keys.
+  The order of an unordered input map, such as a `HashMap`, is not defined.
+- BREAKING: a key below a list index (`redis.0.host`, `s.0.a`) is refused with
+  `CONFIG_UNSUPPORTED_VALUE` by `set`, `setAll`, `prepend` and `push`. Before, `setAll(redis.0.host)`
+  stored a map with the key `0`. Use a name like `redis.primary.host`.
+- BREAKING: `ConfigRepository.setAll` is the same as calling `set` for each entry in the map's
+  order, all or nothing: `setAll(w.0, w.2)` now fails with `CONFIG_SET_CONFLICT`, and
+  `setAll(w.1, w.0)` makes a map. It is no cheaper way to build a list; use `set(key, List)` to
+  store a whole list. An index write copies the list, so its cost grows with the list length.
+- BREAKING: `prepend` and `push` accept a map whose keys are exactly 0 to n-1, in any order, as a
+  list, and store the result as a `List`.
+- BREAKING: in the repository kit, `setOnKeyWithChildrenConflicts` is replaced by
+  `setOnKeyWithChildrenReplacesBranch`, `setBelowStoredListConflicts` by
+  `setBelowStoredListWritesByIndex` and `toMapIsSorted` by `toMapKeepsWriteOrder`;
+  `branchReadsLikeList` now expects a `List` in `toMap()`. New repository kit checks:
+  `keyBelowListIndexRefused`, `setAllWritesInOrder`, `createdNodeShapeFollowsWriteOrder`,
+  `keysStaySorted`, `outOfOrderIndexMapBecomesList` and `nonIndexMapNotAList`.
 - `ConfigSource.get` Javadoc now agrees with `keys()`: a key that has only child keys has no text
   of its own, and `keys` still lists those children.

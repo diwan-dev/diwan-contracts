@@ -1,5 +1,7 @@
 // --- about start ---
-// desc: Tests the has, set and setAll rules of the in-memory repository, stored nulls included.
+// desc: Tests the has, set, setAll, push and prepend rules of the in-memory repository, stored
+// nulls included; index writes and created-node shapes are in ConfigRepositoryIndexWriteTest.
+// outline: ConfigRepositoryWriteTest
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -39,6 +41,14 @@ class ConfigRepositoryWriteTest {
             DiwanContractsErrorCode code, ErrorKind kind, DiwanContractsConfigException e) {
         assertSame(code, e.errorCode());
         assertSame(kind, e.errorCode().kind());
+    }
+
+    private static Map<String, Object> ordered(Object... pairs) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            map.put((String) pairs[i], pairs[i + 1]);
+        }
+        return map;
     }
 
     @Test
@@ -155,20 +165,32 @@ class ConfigRepositoryWriteTest {
     }
 
     @Test
-    void setOnAKeyWithChildrenFailsAndLeavesTheChildren() {
+    void setOnAKeyWithMapChildrenReplacesTheWholeBranch() {
         // Arrange
         InMemoryConfigRepository config = new InMemoryConfigRepository();
         config.set("a.b", 1);
 
         // Act
-        DiwanContractsConfigSetConflictException error =
-                assertThrows(
-                        DiwanContractsConfigSetConflictException.class,
-                        () -> config.set("a", 2));
+        config.set("a", 2);
 
         // Assert
-        assertCode(DiwanContractsErrorCode.CONFIG_SET_CONFLICT, ErrorKind.CONFIG, error);
-        assertEquals(Optional.of("1"), config.get("a.b"));
+        assertEquals(Optional.of("2"), config.get("a"));
+        assertFalse(config.has("a.b"));
+        assertEquals(Set.of(), config.keys("a"));
+    }
+
+    @Test
+    void setOnAKeyWithListChildrenReplacesTheWholeBranch() {
+        // Arrange
+        InMemoryConfigRepository config = new InMemoryConfigRepository();
+        config.set("a", List.of("x", "y"));
+
+        // Act
+        config.set("a", 2);
+
+        // Assert
+        assertEquals(Optional.of("2"), config.get("a"));
+        assertFalse(config.has("a.0"));
     }
 
     @Test
@@ -190,20 +212,16 @@ class ConfigRepositoryWriteTest {
     }
 
     @Test
-    void setBelowAStoredListFailsAndLeavesTheList() {
+    void setBelowAStoredListAtAnIndexWritesThatElement() {
         // Arrange
         InMemoryConfigRepository config = new InMemoryConfigRepository();
         config.set("servers", List.of("x", "y"));
 
         // Act
-        DiwanContractsConfigSetConflictException error =
-                assertThrows(
-                        DiwanContractsConfigSetConflictException.class,
-                        () -> config.set("servers.0", "z"));
+        config.set("servers.0", "z");
 
         // Assert
-        assertCode(DiwanContractsErrorCode.CONFIG_SET_CONFLICT, ErrorKind.CONFIG, error);
-        assertEquals(List.of("x", "y"), config.getStringList("servers"));
+        assertEquals(List.of("z", "y"), config.getStringList("servers"));
     }
 
     @Test
@@ -390,7 +408,7 @@ class ConfigRepositoryWriteTest {
         InMemoryConfigRepository config = new InMemoryConfigRepository();
 
         // Act
-        config.setAll(Map.of("servers.0", "a", "servers.1", "b"));
+        config.setAll(ordered("servers.0", "a", "servers.1", "b"));
 
         // Assert
         assertEquals(List.of("a", "b"), config.getStringList("servers"));
@@ -565,7 +583,7 @@ class ConfigRepositoryWriteTest {
     void pushOntoIndexedChildrenAppendsToTheList() {
         // Arrange
         InMemoryConfigRepository config = new InMemoryConfigRepository();
-        config.setAll(Map.of("servers.0", "a", "servers.1", "b"));
+        config.setAll(ordered("servers.0", "a", "servers.1", "b"));
 
         // Act
         config.push("servers", "x");
@@ -578,7 +596,7 @@ class ConfigRepositoryWriteTest {
     void prependOntoIndexedChildrenInsertsAtTheFront() {
         // Arrange
         InMemoryConfigRepository config = new InMemoryConfigRepository();
-        config.setAll(Map.of("servers.0", "a", "servers.1", "b"));
+        config.setAll(ordered("servers.0", "a", "servers.1", "b"));
 
         // Act
         config.prepend("servers", "x");
@@ -591,7 +609,7 @@ class ConfigRepositoryWriteTest {
     void pushOntoABranchThatIsNotAListIsRefusedAndChangesNothing() {
         // Arrange
         InMemoryConfigRepository config = new InMemoryConfigRepository();
-        config.setAll(Map.of("servers.name", "a", "servers.port", "b"));
+        config.setAll(ordered("servers.name", "a", "servers.port", "b"));
 
         // Act
         DiwanContractsConfigNotAListException error =
@@ -605,18 +623,15 @@ class ConfigRepositoryWriteTest {
     }
 
     @Test
-    void setStillRefusesToReplaceAnIndexedChildrenBranch() {
+    void setReplacesAnIndexedChildrenBranch() {
         // Arrange
         InMemoryConfigRepository config = new InMemoryConfigRepository();
-        config.setAll(Map.of("servers.0", "a", "servers.1", "b"));
+        config.setAll(ordered("servers.0", "a", "servers.1", "b"));
 
         // Act
-        DiwanContractsConfigSetConflictException error =
-                assertThrows(
-                        DiwanContractsConfigSetConflictException.class,
-                        () -> config.set("servers", List.of("x")));
+        config.set("servers", List.of("x"));
 
         // Assert
-        assertCode(DiwanContractsErrorCode.CONFIG_SET_CONFLICT, ErrorKind.CONFIG, error);
+        assertEquals(List.of("x"), config.getStringList("servers"));
     }
 }

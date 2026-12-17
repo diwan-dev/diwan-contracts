@@ -1,6 +1,14 @@
 // --- about start ---
-// desc: The write rules of a repository: has, stored null, set and setAll.
-// outline: RepositoryWriteChecks, of
+// desc: The write rules of a repository: has, stored null, set and setAll; the index-write rule
+// is in RepositoryIndexWriteChecks and runs in its place here.
+// outline: RepositoryWriteChecks, of, hasValueNullAndMissing, hasBranch, storedNullReadsEmpty,
+// storedNullIsNotText, setCreatesNestedPath, setReplaces, setBelowSingleValueConflicts,
+// setBelowStoredNullConflicts, setOnKeyWithChildrenReplacesBranch, setReplacesStoredList,
+// setRefusesMap, setRefusesCustomObject, setRefusesNegativeDuration, setRefusesNonFiniteDouble,
+// setRefusesNestedList, setReportsNullElementAsNullType, setCopiesTheList, setValidatesTheCopy,
+// noLockWhileCallerCodeRuns, setAllStoresManyAndKeepsArgument,
+// setAllIsAllOrNothingOnUnsupportedValue, setAllIsAllOrNothingOnConflict,
+// setAllClashAppliesNothing
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
 
@@ -146,10 +154,11 @@ final class RepositoryWriteChecks {
                 () -> setBelowSingleValueConflicts(factory)));
         checks.add(check("setBelowStoredNullConflicts",
                 () -> setBelowStoredNullConflicts(factory)));
-        checks.add(check("setBelowStoredListConflicts",
-                () -> setBelowStoredListConflicts(factory)));
-        checks.add(check("setOnKeyWithChildrenConflicts",
-                () -> setOnKeyWithChildrenConflicts(factory)));
+        checks.add(RepositoryIndexWriteChecks.check(factory));
+        checks.add(RepositoryIndexWriteChecks.setAllCheck(factory));
+        checks.add(RepositoryIndexWriteChecks.keyBelowIndexCheck(factory));
+        checks.add(check("setOnKeyWithChildrenReplacesBranch",
+                () -> setOnKeyWithChildrenReplacesBranch(factory)));
         checks.add(check("setReplacesStoredList", () -> setReplacesStoredList(factory)));
         checks.add(check("setRefusesMap", () -> setRefusesMap(factory)));
         checks.add(check("setRefusesCustomObject", () -> setRefusesCustomObject(factory)));
@@ -302,38 +311,26 @@ final class RepositoryWriteChecks {
                 "a conflicting set below a stored null replaced the null");
     }
 
-    private static void setBelowStoredListConflicts(
-            Supplier<? extends ConfigRepository> factory) {
-        ConfigRepository repository = fresh(factory);
-        repository.set(SERVERS, new ArrayList<>(Arrays.asList("x", "y")));
-        Map<String, Object> before = repository.toMap();
-
-        ConfigVerify.expectConfig(
-                DiwanContractsConfigSetConflictException.class,
-                DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
-                () -> repository.set(SERVERS + ".0", "z"));
-
-        Verify.isTrue(repository.toMap().equals(before),
-                "a conflicting set below a stored list changed the state");
-        Verify.isTrue(repository.getStringList(SERVERS).equals(Arrays.asList("x", "y")),
-                "a conflicting set below a stored list changed the list");
-    }
-
-    private static void setOnKeyWithChildrenConflicts(
+    private static void setOnKeyWithChildrenReplacesBranch(
             Supplier<? extends ConfigRepository> factory) {
         ConfigRepository repository = fresh(factory);
         repository.set("a.b", 1);
-        Map<String, Object> before = repository.toMap();
 
-        ConfigVerify.expectConfig(
-                DiwanContractsConfigSetConflictException.class,
-                DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
-                () -> repository.set("a", 2));
+        repository.set("a", 2);
 
-        Verify.isTrue(repository.toMap().equals(before),
-                "a conflicting set on a key with children changed the state");
-        Verify.isTrue(repository.get("a.b").equals(Optional.of("1")),
-                "a conflicting set on a key with children lost a child");
+        Verify.isTrue(repository.toMap().equals(pairs("a", 2)),
+                "a set on a key with children did not replace the branch");
+        Verify.isTrue(!repository.has("a.b"), "a set on a key with children kept a child");
+        Verify.isTrue(repository.keys("a").isEmpty(),
+                "a set on a key with children left names below the key");
+
+        repository.set(SERVERS, new ArrayList<>(Arrays.asList("x", "y")));
+        repository.set(SERVERS, "v");
+
+        Verify.isTrue(repository.toMap().equals(pairs("a", 2, SERVERS, "v")),
+                "a set on a key that holds a list did not replace the list");
+        Verify.isTrue(!repository.has(SERVERS + ".0"),
+                "a set on a key that holds a list kept an element");
     }
 
     private static void setReplacesStoredList(Supplier<? extends ConfigRepository> factory) {

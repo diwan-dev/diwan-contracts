@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests ConfigValues.copyTree shape: one snapshot, sorted and unmodifiable at every level,
-// number types, maps and lists kept as they are.
+// desc: Tests ConfigValues.copyTree shape: one snapshot, source order kept and unmodifiable at
+// every level, number types, maps and lists kept as they are.
 // outline: CopyTreeShapeTest
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
@@ -14,29 +14,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.ResourceLock;
-import org.junit.jupiter.api.parallel.Resources;
 
-@ResourceLock(Resources.LOCALE)
 class CopyTreeShapeTest {
 
     private static final String NESTED = "nested";
     private static final String LIST_KEY = "list";
-    private static final Locale TURKISH = Locale.forLanguageTag("tr-TR");
-    private static final List<String> SORTED = List.of("a", "m", "z");
+    private static final List<String> SOURCE_ORDER = List.of("c", "a", "b");
 
-    private static Map<String, Object> unsorted() {
+    private static Map<String, Object> ordered() {
         Map<String, Object> inner = new LinkedHashMap<>();
-        inner.put("z", 1);
+        inner.put("c", 1);
         inner.put("a", 2);
-        inner.put("m", 3);
+        inner.put("b", 3);
         Map<String, Object> root = new LinkedHashMap<>();
-        root.put("z", 1);
+        root.put("c", 1);
         root.put("a", 2);
-        root.put("m", inner);
+        root.put("b", inner);
         return root;
     }
 
@@ -65,7 +60,7 @@ class CopyTreeShapeTest {
     @Test
     void theInputIsNotChangedByTheCall() {
         // Arrange
-        Map<String, Object> input = unsorted();
+        Map<String, Object> input = ordered();
         List<String> order = new ArrayList<>(input.keySet());
 
         // Act
@@ -73,42 +68,21 @@ class CopyTreeShapeTest {
 
         // Assert
         assertEquals(order, new ArrayList<>(input.keySet()));
-        assertInstanceOf(LinkedHashMap.class, input.get("m"));
+        assertInstanceOf(LinkedHashMap.class, input.get("b"));
     }
 
     @Test
-    void keysAreSortedAtEveryLevel() {
+    void keysKeepTheSourceOrderAtEveryLevel() {
         // Arrange
-        Map<String, Object> input = unsorted();
+        Map<String, Object> input = ordered();
 
         // Act
         Map<String, Object> result = ConfigValues.copyTree(input);
 
         // Assert
-        assertEquals(SORTED, new ArrayList<>(result.keySet()));
-        Map<?, ?> inner = (Map<?, ?>) result.get("m");
-        assertEquals(SORTED, new ArrayList<>(inner.keySet()));
-    }
-
-    @Test
-    void keysAreSortedTheSameUnderTheTurkishLocale() {
-        // Arrange
-        Locale saved = Locale.getDefault();
-        Map<String, Object> input = new LinkedHashMap<>();
-        input.put("I", 1);
-        input.put("i", 2);
-        input.put("h", 3);
-        try {
-            Locale.setDefault(TURKISH);
-
-            // Act
-            Map<String, Object> result = ConfigValues.copyTree(input);
-
-            // Assert
-            assertEquals(List.of("I", "h", "i"), new ArrayList<>(result.keySet()));
-        } finally {
-            Locale.setDefault(saved);
-        }
+        assertEquals(SOURCE_ORDER, new ArrayList<>(result.keySet()));
+        Map<?, ?> inner = (Map<?, ?>) result.get("b");
+        assertEquals(SOURCE_ORDER, new ArrayList<>(inner.keySet()));
     }
 
     @Test

@@ -51,8 +51,9 @@ public enum DiwanContractsErrorCode implements ErrorCode {
     CONFIG_NOT_A_LIST(ErrorKind.CONFIG, "key"),
 
     /**
-     * A write collides with the stored state: the key lies below a single value, or the key itself
-     * has children.
+     * A write collides with the stored state: the key lies below a single value or a stored null,
+     * or it is a list index that is larger than the size of the stored list, negative, not an
+     * index or in a bad form such as {@code 01}.
      *
      * <p>The context key {@code key} holds the key that was written.
      */
@@ -67,10 +68,11 @@ public enum DiwanContractsErrorCode implements ErrorCode {
 
     /**
      * A write was given a value outside the accepted set, such as a map, a custom object, a nested
-     * list, a null list element or a non-finite double.
+     * list, a null list element or a non-finite double, or a key that lies below a list index,
+     * because a list never holds a map.
      *
      * <p>The context key {@code key} holds the key that was written; {@code type} holds the class
-     * name of the value.
+     * name of the value, or {@code Map} for a key below a list index.
      */
     CONFIG_UNSUPPORTED_VALUE(ErrorKind.USAGE, "key", "type"),
 

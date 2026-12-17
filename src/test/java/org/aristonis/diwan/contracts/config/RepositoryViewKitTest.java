@@ -1,8 +1,10 @@
 // --- about start ---
 // desc: Tests the view checks of the repository kit against a correct and broken repositories.
 // outline: RepositoryViewKitTest, IntegerDiffers, Truncating, Cutting, DoubleText, ModifiableMap,
-// LiveMap, NullAbsent, ReverseOrder, PlainDoubleText, ZeroLosesSign, LenientBoolean,
-// LenientDuration, LenientEnum, LenientInt, OtherKeyContext, ValueInMessage
+// LiveMap, NullAbsent, SortedToMapRepository, MapForIndexedKeysRepository, PlainDoubleText,
+// ZeroLosesSign, LenientBoolean, LenientDuration, LenientEnum, LenientInt, OtherKeyContext,
+// ValueInMessage, KeysInWriteOrderRepository, ListKeysNumericRepository,
+// NumericSortShapeRepository
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -12,8 +14,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -109,14 +114,109 @@ class RepositoryViewKitTest {
         }
     }
 
-    /** Returns a map whose keys run in reverse order. */
-    private static final class ReverseOrder extends InMemoryConfigRepository {
+    /** Returns a map whose keys run in natural order instead of write order. */
+    private static final class SortedToMapRepository extends InMemoryConfigRepository {
         @Override
         public Map<String, Object> toMap() {
-            Map<String, Object> reversed = new TreeMap<>(Collections.reverseOrder());
-            reversed.putAll(super.toMap());
-            return Collections.unmodifiableMap(reversed);
+            return Collections.unmodifiableMap(sorted(super.toMap()));
         }
+
+        @SuppressWarnings("unchecked")
+        private static Map<String, Object> sorted(Map<String, Object> source) {
+            Map<String, Object> result = new TreeMap<>();
+            for (Map.Entry<String, Object> entry : source.entrySet()) {
+                Object value = entry.getValue();
+                result.put(entry.getKey(),
+                        value instanceof Map ? sorted((Map<String, Object>) value) : value);
+            }
+            return result;
+        }
+    }
+
+    /** Shows a stored list as a map with the keys 0 to n-1 in toMap. */
+    private static final class MapForIndexedKeysRepository extends InMemoryConfigRepository {
+        @Override
+        public Map<String, Object> toMap() {
+            Map<String, Object> result = new LinkedHashMap<>();
+            for (Map.Entry<String, Object> entry : super.toMap().entrySet()) {
+                result.put(entry.getKey(), asMap(entry.getValue()));
+            }
+            return Collections.unmodifiableMap(result);
+        }
+
+        private static Object asMap(Object value) {
+            if (!(value instanceof List<?> list)) {
+                return value;
+            }
+            Map<String, Object> indexed = new LinkedHashMap<>();
+            for (int index = 0; index < list.size(); index++) {
+                indexed.put(Integer.toString(index), list.get(index));
+            }
+            return Collections.unmodifiableMap(indexed);
+        }
+    }
+
+    /** Lists the keys of a prefix in write order instead of natural String order. */
+    private static final class KeysInWriteOrderRepository extends InMemoryConfigRepository {
+        @Override
+        public Set<String> keys(String prefix) {
+            Object node = nodeAt(toMap(), prefix);
+            if (!(node instanceof Map<?, ?> branch)) {
+                return super.keys(prefix);
+            }
+            Set<String> names = new LinkedHashSet<>();
+            for (Object name : branch.keySet()) {
+                names.add(String.valueOf(name));
+            }
+            return Collections.unmodifiableSet(names);
+        }
+    }
+
+    /** Lists the keys of a stored list in numeric order instead of natural String order. */
+    private static final class ListKeysNumericRepository extends InMemoryConfigRepository {
+        @Override
+        public Set<String> keys(String prefix) {
+            if (!(nodeAt(toMap(), prefix) instanceof List<?> list)) {
+                return super.keys(prefix);
+            }
+            Set<String> names = new LinkedHashSet<>();
+            for (int index = 0; index < list.size(); index++) {
+                names.add(Integer.toString(index));
+            }
+            return Collections.unmodifiableSet(names);
+        }
+    }
+
+    /** Makes a list of a created node whose keys are 0 to n-1 in any write order. */
+    private static final class NumericSortShapeRepository extends InMemoryConfigRepository {
+        @Override
+        public void set(String key, Object value) {
+            super.set(key, value);
+            int dot = key.lastIndexOf('.');
+            if (dot < 0) {
+                return;
+            }
+            String parent = key.substring(0, dot);
+            if (!(nodeAt(toMap(), parent) instanceof Map<?, ?> branch)) {
+                return;
+            }
+            List<Object> elements = new ArrayList<>();
+            for (int index = 0; index < branch.size(); index++) {
+                if (!branch.containsKey(Integer.toString(index))) {
+                    return;
+                }
+                elements.add(branch.get(Integer.toString(index)));
+            }
+            super.set(parent, elements);
+        }
+    }
+
+    private static Object nodeAt(Map<String, Object> root, String prefix) {
+        Object node = root;
+        for (String segment : prefix.isEmpty() ? new String[0] : prefix.split("\\.")) {
+            node = node instanceof Map<?, ?> branch ? branch.get(segment) : null;
+        }
+        return node;
     }
 
     /** Writes a small double as plain decimal text instead of Double.toString. */
@@ -240,7 +340,18 @@ class RepositoryViewKitTest {
                         "toMapIsUnmodifiable", (Supplier<ConfigRepository>) ModifiableMap::new),
                 Arguments.of("toMapIsSnapshot", (Supplier<ConfigRepository>) LiveMap::new),
                 Arguments.of("nullAndBranchPresence", (Supplier<ConfigRepository>) NullAbsent::new),
-                Arguments.of("toMapIsSorted", (Supplier<ConfigRepository>) ReverseOrder::new));
+                Arguments.of("toMapKeepsWriteOrder",
+                        (Supplier<ConfigRepository>) SortedToMapRepository::new),
+                Arguments.of("createdNodeShapeFollowsWriteOrder",
+                        (Supplier<ConfigRepository>) MapForIndexedKeysRepository::new),
+                Arguments.of("keysStaySorted",
+                        (Supplier<ConfigRepository>) KeysInWriteOrderRepository::new),
+                Arguments.of("keysStaySorted",
+                        (Supplier<ConfigRepository>) ListKeysNumericRepository::new),
+                Arguments.of("createdNodeShapeFollowsWriteOrder",
+                        (Supplier<ConfigRepository>) NumericSortShapeRepository::new),
+                Arguments.of("branchReadsLikeList",
+                        (Supplier<ConfigRepository>) MapForIndexedKeysRepository::new));
     }
 
     @Test

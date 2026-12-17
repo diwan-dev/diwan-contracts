@@ -7,6 +7,7 @@ package org.aristonis.diwan.contracts.testing;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -32,7 +33,9 @@ import org.aristonis.diwan.contracts.config.ConfigRepository;
  * return a shared instance, because checks write to the repository and share no state only when
  * each one gets its own. The source checks fill their repository through
  * {@link ConfigRepository#setAll(Map)} from flat dot keys and text values, so the repository must
- * accept that form.
+ * accept that form. The kit writes a key with a {@code 0} segment after its siblings, so a node
+ * that has keys besides {@code 0} stays a map, as it is in the source; a node whose only key is
+ * {@code 0} becomes a list, and the source checks use no such shape below it.
  *
  * <p>Each repository check builds its own instance from the factory, so checks may run in any
  * order. <strong>One source check sets the JVM default locale</strong> for the whole process:
@@ -113,7 +116,21 @@ public final class ConfigRepositoryContract {
 
     private ConfigRepository filledRepository(Map<String, String> entries) {
         ConfigRepository repository = factory.get();
-        repository.setAll(entries);
+        repository.setAll(flatSourceOrder(entries));
         return repository;
+    }
+
+    // setAll writes the entries in order, and index 0 written first on a new node makes a list.
+    // Keys with a 0 segment go after their siblings, so a node with other keys stays a map as in
+    // the flat source; the order inside each part is kept.
+    private static Map<String, String> flatSourceOrder(Map<String, String> entries) {
+        Map<String, String> ordered = new LinkedHashMap<>();
+        Map<String, String> zeroLast = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : entries.entrySet()) {
+            boolean hasZero = ("." + entry.getKey() + ".").contains(".0.");
+            (hasZero ? zeroLast : ordered).put(entry.getKey(), entry.getValue());
+        }
+        ordered.putAll(zeroLast);
+        return ordered;
     }
 }

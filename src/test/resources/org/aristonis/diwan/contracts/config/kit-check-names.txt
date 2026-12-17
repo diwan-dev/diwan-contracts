@@ -58,8 +58,10 @@ repository.write.setCreatesNestedPath
 repository.write.setReplaces
 repository.write.setBelowSingleValueConflicts
 repository.write.setBelowStoredNullConflicts
-repository.write.setBelowStoredListConflicts
-repository.write.setOnKeyWithChildrenConflicts
+repository.write.setBelowStoredListWritesByIndex
+repository.write.setAllWritesInOrder
+repository.write.keyBelowListIndexRefused
+repository.write.setOnKeyWithChildrenReplacesBranch
 repository.write.setReplacesStoredList
 repository.write.setRefusesMap
 repository.write.setRefusesCustomObject
@@ -77,10 +79,12 @@ repository.write.setAllClashAppliesNothing
 repository.list.existingList
 repository.list.missingKeyStartsList
 repository.list.indexedChildren
+repository.list.outOfOrderIndexMapBecomesList
 repository.list.replacesNotEdits
 repository.list.storedNullNotAList
 repository.list.singleValueNotAList
 repository.list.mapKeyNotAList
+repository.list.nonIndexMapNotAList
 repository.list.blockedPathConflicts
 repository.list.nullElementUnsupported
 repository.list.unsupportedElement
@@ -96,7 +100,9 @@ repository.view.listReadsAsIndexedChildren
 repository.view.branchReadsLikeList
 repository.view.nullAndBranchPresence
 repository.view.toMapIsNested
-repository.view.toMapIsSorted
+repository.view.toMapKeepsWriteOrder
+repository.view.keysStaySorted
+repository.view.createdNodeShapeFollowsWriteOrder
 repository.view.toMapIsUnmodifiable
 repository.view.toMapIsSnapshot
 repository.concurrency.readsDuringPush

@@ -1,9 +1,10 @@
 // --- about start ---
-// desc: The view rules of a repository: text and typed reads, key listing, presence, map copy.
+// desc: The view rules of a repository: text and typed reads, presence, key listing in natural
+// order, the toMap write order and created-node shape, and the map copy.
 // outline: RepositoryViewChecks, of, fresh, textAndTypedAgree, nativeTextForms, doubleRoundTrip,
 // nativeWrongTypeReads, decimalIsNotInteger, listAndBranchTextIsEmpty, listReadsAsIndexedChildren,
-// branchReadsLikeList, nullAndBranchPresence, toMapIsNested, toMapIsSorted, toMapIsUnmodifiable,
-// toMapIsSnapshot, Mode
+// branchReadsLikeList, nullAndBranchPresence, toMapIsNested, toMapKeepsWriteOrder,
+// keysStaySorted, createdNodeShapeFollowsWriteOrder, toMapIsUnmodifiable, toMapIsSnapshot, Mode
 // --- about end ---
 package org.aristonis.diwan.contracts.testing;
 
@@ -35,6 +36,8 @@ final class RepositoryViewChecks {
     private static final int THIRTY = 30;
     private static final long OVER_INT = 3_000_000_000L;
     private static final String ADDED_KEY = "added.by.check";
+    private static final int SORTED_LIST_SIZE = 11;
+    private static final String[] WRITE_ORDER = {"c", "a", "b"};
     private static final double[] ROUND_TRIP_DOUBLES =
             {1.0E-5, -0.0, Double.MAX_VALUE, Double.MIN_VALUE, 0.1};
 
@@ -64,7 +67,10 @@ final class RepositoryViewChecks {
         add(checks, "branchReadsLikeList", () -> branchReadsLikeList(factory));
         add(checks, "nullAndBranchPresence", () -> nullAndBranchPresence(factory));
         add(checks, "toMapIsNested", () -> toMapIsNested(factory));
-        add(checks, "toMapIsSorted", () -> toMapIsSorted(factory));
+        add(checks, "toMapKeepsWriteOrder", () -> toMapKeepsWriteOrder(factory));
+        add(checks, "keysStaySorted", () -> keysStaySorted(factory));
+        add(checks, "createdNodeShapeFollowsWriteOrder",
+                () -> createdNodeShapeFollowsWriteOrder(factory));
         add(checks, "toMapIsUnmodifiable", () -> toMapIsUnmodifiable(factory));
         add(checks, "toMapIsSnapshot", () -> toMapIsSnapshot(factory));
         return Collections.unmodifiableList(checks);
@@ -215,9 +221,9 @@ final class RepositoryViewChecks {
         Verify.isTrue(Arrays.asList("alpha", "beta").equals(repository.getStringList("servers")),
                 "getStringList of indexed children");
         Object node = repository.toMap().get("servers");
-        Verify.isTrue(node instanceof Map, "indexed children appear as a branch in toMap");
-        Verify.isTrue(((Map<?, ?>) node).keySet().equals(new HashSet<>(Arrays.asList("0", "1"))),
-                "the branch of indexed children has the keys 0 and 1");
+        Verify.isTrue(node instanceof List, "ordered indexed children appear as a list in toMap");
+        Verify.isTrue(Arrays.asList("alpha", "beta").equals(node),
+                "the list of ordered indexed children holds alpha and beta in index order");
         Verify.isTrue(repository.has("servers"), "a branch is present");
     }
 
@@ -256,17 +262,76 @@ final class RepositoryViewChecks {
                 "toMap of an empty repository is an empty map");
     }
 
-    private static void toMapIsSorted(Supplier<? extends ConfigRepository> factory) {
+    private static void toMapKeepsWriteOrder(Supplier<? extends ConfigRepository> factory) {
         ConfigRepository repository = fresh(factory);
-        repository.set("zebra", "1");
-        repository.set("mid.y", "1");
-        repository.set("mid.b", "1");
-        repository.set("alpha", "1");
-        repository.set("Upper", "1");
-        Verify.isTrue(isSorted(repository.toMap()), "the keys of every map are in sorted order");
-        Verify.isTrue(Arrays.asList("Upper", "alpha", "mid", "zebra")
-                .equals(new ArrayList<>(repository.toMap().keySet())),
-                "the keys of toMap follow the natural String order");
+        for (String name : WRITE_ORDER) {
+            repository.set(name, "1");
+        }
+        for (String name : WRITE_ORDER) {
+            repository.set("n." + name, "1");
+        }
+        Map<String, Object> map = repository.toMap();
+        Verify.isTrue(Arrays.asList("c", "a", "b", "n").equals(keyOrder(map)),
+                "the top-level keys of toMap are not in write order");
+        Verify.isTrue(Arrays.asList(WRITE_ORDER).equals(keyOrder(map.get("n"))),
+                "the keys of a nested map of toMap are not in write order");
+    }
+
+    private static void keysStaySorted(Supplier<? extends ConfigRepository> factory) {
+        ConfigRepository repository = fresh(factory);
+        for (String name : WRITE_ORDER) {
+            repository.set(name, "1");
+        }
+        for (String name : WRITE_ORDER) {
+            repository.set("n." + name, "1");
+        }
+        List<String> elements = new ArrayList<>();
+        List<String> indexes = new ArrayList<>();
+        for (int index = 0; index < SORTED_LIST_SIZE; index++) {
+            elements.add("e" + index);
+            indexes.add(Integer.toString(index));
+        }
+        Collections.sort(indexes);
+        repository.set("s", elements);
+        Verify.isTrue(
+                Arrays.asList("a", "b", "c", "n", "s").equals(
+                        new ArrayList<>(repository.keys(""))),
+                "the top-level keys are not in natural String order");
+        Verify.isTrue(Arrays.asList("a", "b", "c").equals(new ArrayList<>(repository.keys("n"))),
+                "the keys of a prefix are not in natural String order");
+        Verify.isTrue(indexes.equals(new ArrayList<>(repository.keys("s"))),
+                "the keys of a stored list are not in natural String order");
+    }
+
+    private static void createdNodeShapeFollowsWriteOrder(
+            Supplier<? extends ConfigRepository> factory) {
+        ConfigRepository repository = fresh(factory);
+        repository.set("t.0", "alpha");
+        repository.set("t.1", "beta");
+        repository.set("u.1", "beta");
+        repository.set("u.0", "alpha");
+        Map<String, Object> map = repository.toMap();
+        Verify.isTrue(Arrays.asList("alpha", "beta").equals(map.get("t")),
+                "two sets in order 0, 1 did not create a list");
+        Verify.isTrue(
+                isMapInOrder(map.get("u"), "1", "0"),
+                "two sets in order 1, 0 did not create a map in write order");
+        Verify.same("alpha", repository.get("u.0").orElse(null), "text of u.0");
+        Verify.same("beta", repository.get("u.1").orElse(null), "text of u.1");
+    }
+
+    private static boolean isMapInOrder(Object node, String... expected) {
+        return node instanceof Map && Arrays.asList(expected).equals(keyOrder(node));
+    }
+
+    private static List<String> keyOrder(Object node) {
+        List<String> order = new ArrayList<>();
+        if (node instanceof Map<?, ?> map) {
+            for (Object name : map.keySet()) {
+                order.add(String.valueOf(name));
+            }
+        }
+        return order;
     }
 
     private static void toMapIsUnmodifiable(Supplier<? extends ConfigRepository> factory) {
@@ -297,24 +362,6 @@ final class RepositoryViewChecks {
                 "an earlier list is unchanged by a later push");
         Verify.same("new", repository.toMap().get("a"), "a value of a later toMap");
         Verify.isTrue(repository.toMap().containsKey("later"), "a later toMap sees the write");
-    }
-
-    private static boolean isSorted(Map<?, ?> map) {
-        List<String> names = new ArrayList<>();
-        for (Object name : map.keySet()) {
-            names.add((String) name);
-        }
-        List<String> sorted = new ArrayList<>(names);
-        Collections.sort(sorted);
-        if (!names.equals(sorted)) {
-            return false;
-        }
-        for (Object value : map.values()) {
-            if (value instanceof Map<?, ?> nested && !isSorted(nested)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static void refuseChange(Map<?, ?> map) {

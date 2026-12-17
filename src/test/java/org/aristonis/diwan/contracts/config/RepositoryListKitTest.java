@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tests the list-write checks of the repository kit against a correct repository and broken
 // ones.
-// outline: RepositoryListKitTest
+// outline: RepositoryListKitTest, PushRefusesIndexMapRepository, NonIndexMapAcceptedRepository
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotAListException;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
 import org.junit.jupiter.api.Test;
@@ -68,6 +69,55 @@ class RepositoryListKitTest {
                 return;
             }
             super.push(key, value);
+        }
+    }
+
+    /** Refuses {@code push} and {@code prepend} on a map whose keys are 0 to n-1 out of order. */
+    private static final class PushRefusesIndexMapRepository extends InMemoryConfigRepository {
+        @Override
+        public void push(String key, Object value) {
+            requireNoMap(key);
+            super.push(key, value);
+        }
+
+        @Override
+        public void prepend(String key, Object value) {
+            requireNoMap(key);
+            super.prepend(key, value);
+        }
+
+        private void requireNoMap(String key) {
+            if (toMap().get(key) instanceof Map) {
+                throw new DiwanContractsConfigNotAListException(key);
+            }
+        }
+    }
+
+    /** Takes a map with the keys 0 and 2 as a list on {@code push} and {@code prepend}. */
+    private static final class NonIndexMapAcceptedRepository extends InMemoryConfigRepository {
+        @Override
+        public void push(String key, Object value) {
+            if (!acceptGapMap(key, value, false)) {
+                super.push(key, value);
+            }
+        }
+
+        @Override
+        public void prepend(String key, Object value) {
+            if (!acceptGapMap(key, value, true)) {
+                super.prepend(key, value);
+            }
+        }
+
+        private boolean acceptGapMap(String key, Object value, boolean isFirst) {
+            if (!(toMap().get(key) instanceof Map<?, ?> branch)
+                    || !Set.of("0", "2").equals(branch.keySet())) {
+                return false;
+            }
+            List<Object> elements = new ArrayList<>(List.of(branch.get("0"), branch.get("2")));
+            elements.add(isFirst ? 0 : elements.size(), value);
+            set(key, elements);
+            return true;
         }
     }
 
@@ -208,6 +258,25 @@ class RepositoryListKitTest {
 
         // Assert
         assertTrue(failed.contains("repository.list.mapKeyNotAList"), failed.toString());
+    }
+
+    @Test
+    void pushOnAMapOfTheKeys0ToNMinus1ThatIsRefusedIsCaught() {
+        // Act
+        Set<String> failed = failedNames(PushRefusesIndexMapRepository::new);
+
+        // Assert
+        assertTrue(failed.contains("repository.list.outOfOrderIndexMapBecomesList"),
+                failed.toString());
+    }
+
+    @Test
+    void pushOnAMapWithAGapThatIsAcceptedIsCaught() {
+        // Act
+        Set<String> failed = failedNames(NonIndexMapAcceptedRepository::new);
+
+        // Assert
+        assertTrue(failed.contains("repository.list.nonIndexMapNotAList"), failed.toString());
     }
 
     @Test

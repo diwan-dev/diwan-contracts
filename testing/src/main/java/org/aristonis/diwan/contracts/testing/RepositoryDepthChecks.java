@@ -88,32 +88,10 @@ final class RepositoryDepthChecks {
         return DepthKeys.key(limit - 1) + "." + OTHER_LEAF;
     }
 
-    private static Object deepCopy(Object value) {
-        if (value instanceof Map) {
-            return deepCopyMap((Map<?, ?>) value);
-        }
-        if (value instanceof List) {
-            List<Object> copy = new ArrayList<>();
-            for (Object element : (List<?>) value) {
-                copy.add(deepCopy(element));
-            }
-            return copy;
-        }
-        return value;
-    }
-
-    private static Map<String, Object> deepCopyMap(Map<?, ?> source) {
-        Map<String, Object> copy = new LinkedHashMap<>();
-        for (Map.Entry<?, ?> entry : source.entrySet()) {
-            copy.put(String.valueOf(entry.getKey()), deepCopy(entry.getValue()));
-        }
-        return copy;
-    }
-
     private static Map<String, Object> snapshot(ConfigRepository repository) {
         Map<String, Object> map = repository.toMap();
         Verify.isTrue(map != null, "toMap() returned null");
-        return deepCopyMap(map);
+        return KitCopies.deepCopyMap(map);
     }
 
     private static void write(Runnable action, String message) {
