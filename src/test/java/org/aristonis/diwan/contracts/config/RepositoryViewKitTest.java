@@ -23,8 +23,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.aristonis.diwan.contracts.testing.ContractCheck;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
+import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -181,8 +182,8 @@ class RepositoryViewKitTest {
         public Optional<Integer> getInt(String key) {
             try {
                 return super.getInt(key);
-            } catch (ConfigException error) {
-                throw ConfigException.valueInvalid("other", Integer.class);
+            } catch (DiwanContractsConfigException error) {
+                throw new DiwanContractsConfigValueInvalidException("other", Integer.class);
             }
         }
     }
@@ -193,8 +194,9 @@ class RepositoryViewKitTest {
         public Optional<Integer> getInt(String key) {
             try {
                 return super.getInt(key);
-            } catch (ConfigException error) {
-                throw ConfigException.valueInvalid(key + "=" + get(key).orElse(""), Integer.class);
+            } catch (DiwanContractsConfigException error) {
+                throw new DiwanContractsConfigValueInvalidException(
+                        key + "=" + get(key).orElse(""), Integer.class);
             }
         }
     }

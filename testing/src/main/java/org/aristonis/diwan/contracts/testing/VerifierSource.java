@@ -11,7 +11,8 @@ package org.aristonis.diwan.contracts.testing;
  * <p>The client's factory receives one source for each check and builds a verifier that asks it
  * for the count of a value. The kit decides what the source answers: a count, or one of the two
  * failure signals {@link Unreachable} and {@link ErrorAnswer}. The verifier must turn each signal
- * into a {@code ValidationException} with the code {@code VALIDATION_VERIFIER_UNAVAILABLE}, and
+ * into a {@code DiwanContractsValidationVerifierUnavailableException} with the code
+ * {@code VALIDATION_VERIFIER_UNAVAILABLE}, and
  * the new exception must carry nothing of the signal: no cause, no text and no value.
  *
  * <p>Both signals carry a marker text in their message and in their cause, so a verifier that

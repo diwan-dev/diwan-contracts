@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.aristonis.diwan.contracts.config.KitCheckNames;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.MessageBagContract;
 import org.junit.jupiter.api.Test;
@@ -223,7 +224,7 @@ class BagBrokenAddMergeReadKitTest {
         @Override
         public MessageBag add(String key, String message) {
             if (message != null && message.isEmpty()) {
-                throw MessageBagException.emptyMessage("other");
+                throw new DiwanContractsMessageEmptyException("other");
             }
             return super.add(key, message);
         }
@@ -236,7 +237,7 @@ class BagBrokenAddMergeReadKitTest {
         public MessageBag add(String key, String message) {
             try {
                 return super.add(key, message);
-            } catch (MessageBagException error) {
+            } catch (DiwanContractsMessageBagException error) {
                 leftKeys.add(key);
                 throw error;
             }
@@ -401,7 +402,7 @@ class BagBrokenAddMergeReadKitTest {
             for (Map.Entry<String, List<String>> entry : source.entrySet()) {
                 for (String message : entry.getValue()) {
                     if (message.isEmpty()) {
-                        throw MessageBagException.emptyMessage(entry.getKey());
+                        throw new DiwanContractsMessageEmptyException(entry.getKey());
                     }
                 }
             }

@@ -11,13 +11,16 @@ import java.util.Map;
 /**
  * Root of every error the contracts package throws on purpose.
  *
- * <p>A later contract area adds its own subclass of this class, so one
- * {@code catch (DiwanContractsException e)} covers every error the contracts package raises, and
- * {@code catch (DiwanException e)} still covers every Diwan package error.
+ * <p>The family bases of the contracts package extend this class: {@code
+ * DiwanContractsConfigException}, {@code DiwanContractsJsonEncodingException}, {@code
+ * DiwanContractsValidationException} and {@code DiwanContractsMessageBagException}. A catch of
+ * one of them covers all its codes, and one {@code catch (DiwanContractsException e)} covers
+ * every error the contracts package raises, while {@code catch (DiwanException e)} still covers
+ * every Diwan package error.
  *
  * <p>The class adds no state. It keeps the message format, the context checks and the safety
  * rules of {@link DiwanException}. Its two static {@code context} helpers build the context map
- * for a subclass factory, so no subclass keeps a private copy.
+ * for a subclass constructor, so no subclass keeps a private copy.
  *
  * <p>Thread safety: immutable once built, as {@link DiwanException} is; the helpers keep no state
  * and are safe to call from any thread.

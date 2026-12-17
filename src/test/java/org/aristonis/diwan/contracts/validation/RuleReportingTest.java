@@ -15,7 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
-import org.aristonis.diwan.contracts.support.MessageBagException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException;
 import org.junit.jupiter.api.Test;
 
 class RuleReportingTest {
@@ -126,12 +126,12 @@ class RuleReportingTest {
     }
 
     @Test
-    void emptyMessageThrowsMessageBagException() {
+    void emptyMessageThrowsMessageEmptyException() {
         // Arrange
         Validator validator = validatorFor("name", failingWith(""));
 
         // Act and Assert
-        assertThrows(MessageBagException.class, validator::fails);
+        assertThrows(DiwanContractsMessageEmptyException.class, validator::fails);
     }
 
     @Test
@@ -140,7 +140,8 @@ class RuleReportingTest {
         Validator validator = validatorFor("name", failingWith(""));
 
         // Act
-        MessageBagException error = assertThrows(MessageBagException.class, validator::fails);
+        DiwanContractsMessageEmptyException error =
+                assertThrows(DiwanContractsMessageEmptyException.class, validator::fails);
 
         // Assert
         assertSame(DiwanContractsErrorCode.MESSAGE_EMPTY, error.errorCode());

@@ -4,6 +4,8 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
+
 /**
  * An object that checks its own input at the moment a container builds it.
  *
@@ -20,7 +22,8 @@ public interface ValidatesWhenResolved {
      *
      * <p>It returns normally when the input passes.
      *
-     * @throws ValidationException if the input fails, with code {@code VALIDATION_FAILED}
+     * @throws DiwanContractsValidationFailedException if the input fails, with code
+     *     {@code VALIDATION_FAILED}
      */
     void validateResolved();
 }

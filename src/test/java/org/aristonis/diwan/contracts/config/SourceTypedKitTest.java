@@ -21,8 +21,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.aristonis.diwan.contracts.testing.ContractCheck;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMissingException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.api.parallel.Resources;
@@ -68,7 +70,7 @@ class SourceTypedKitTest {
                 return Optional.of(constant);
             }
         }
-        throw ConfigException.valueInvalid("app.value", type);
+        throw new DiwanContractsConfigValueInvalidException("app.value", type);
     }
 
     private static List<ContractCheck> typedChecks(
@@ -114,7 +116,7 @@ class SourceTypedKitTest {
                                 ? Optional.of(Boolean.TRUE) : null)),
                 Arguments.of("source.typed.storedDecimalText", mutant((key, type, text) -> {
                     if (type == double.class && text != null && text.indexOf('E') >= 0) {
-                        throw ConfigException.valueInvalid(key, type);
+                        throw new DiwanContractsConfigValueInvalidException(key, type);
                     }
                     return null;
                 })),
@@ -142,7 +144,7 @@ class SourceTypedKitTest {
                                 ? Optional.of(Boolean.FALSE) : null)),
                 Arguments.of("source.typed.storedNullIsEmpty", mutant((key, type, text) -> {
                     if (text == null && type == Duration.class) {
-                        throw ConfigException.keyMissing(key);
+                        throw new DiwanContractsConfigKeyMissingException(key);
                     }
                     return null;
                 })),
@@ -165,7 +167,7 @@ class SourceTypedKitTest {
                         text == null && type == List.class ? Optional.empty() : null)),
                 Arguments.of("source.typed.missingIsEmpty", mutant((key, type, text) -> {
                     if (text == null && type == int.class) {
-                        throw ConfigException.keyMissing(key);
+                        throw new DiwanContractsConfigKeyMissingException(key);
                     }
                     return null;
                 })));

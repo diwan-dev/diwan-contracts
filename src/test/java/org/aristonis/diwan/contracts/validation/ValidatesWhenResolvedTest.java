@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 import org.junit.jupiter.api.Test;
 
 class ValidatesWhenResolvedTest {
@@ -44,7 +45,7 @@ class ValidatesWhenResolvedTest {
         ValidatesWhenResolved request = requestFor(SECRET);
 
         // Act and Assert
-        assertThrows(ValidationException.class, request::validateResolved);
+        assertThrows(DiwanContractsValidationFailedException.class, request::validateResolved);
     }
 
     @Test
@@ -53,8 +54,9 @@ class ValidatesWhenResolvedTest {
         ValidatesWhenResolved request = requestFor(SECRET);
 
         // Act
-        ValidationException error = assertThrows(ValidationException.class,
-                request::validateResolved);
+        DiwanContractsValidationFailedException error =
+                assertThrows(DiwanContractsValidationFailedException.class,
+                        request::validateResolved);
 
         // Assert
         assertEquals(DiwanContractsErrorCode.VALIDATION_FAILED, error.errorCode());

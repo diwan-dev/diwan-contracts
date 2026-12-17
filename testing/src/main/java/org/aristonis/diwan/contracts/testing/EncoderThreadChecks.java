@@ -17,8 +17,8 @@ import java.util.concurrent.Future;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.error.ErrorCode;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
 
 /**
  * The checks that one JSON encoder instance may be shared and called from many threads: the same
@@ -90,7 +90,7 @@ final class EncoderThreadChecks {
             for (int row = 0; row < EncoderChecks.THREAD_SAMPLES; row++) {
                 if ((row + thread) % 2 == 0) {
                     ErrorCode code = codes.get((row / 2 + thread) % codes.size());
-                    Verify.expectCoded(JsonEncodingException.class, code,
+                    Verify.expectCoded(DiwanContractsJsonEncodingException.class, code,
                             () -> encoder.encode(EncoderSamples.failureSample(code, limit)));
                 } else {
                     int number = thread * EncoderChecks.THREAD_SAMPLES + row;

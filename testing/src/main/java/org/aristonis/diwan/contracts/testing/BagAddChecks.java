@@ -13,8 +13,8 @@ import static org.aristonis.diwan.contracts.testing.BagChecks.bag;
 import static org.aristonis.diwan.contracts.testing.BagChecks.list;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException;
 import org.aristonis.diwan.contracts.support.MessageBag;
-import org.aristonis.diwan.contracts.support.MessageBagException;
 
 /**
  * The checks of the add rules of a message bag: a stored message, a repeated message, the same
@@ -99,8 +99,8 @@ final class BagAddChecks {
     private static void emptyMessageRejected(Supplier<? extends MessageBag> factory) {
         MessageBag bag = bag(factory);
         bag.add("b", SECRET);
-        MessageBagException error = Verify.expectCoded(
-                MessageBagException.class,
+        DiwanContractsMessageEmptyException error = Verify.expectCoded(
+                DiwanContractsMessageEmptyException.class,
                 DiwanContractsErrorCode.MESSAGE_EMPTY,
                 () -> bag.add("a", ""));
         Verify.isTrue(error.errorCode().kind() == ErrorKind.USAGE,
@@ -113,7 +113,7 @@ final class BagAddChecks {
     private static void emptyMessageLeavesBagUnchanged(Supplier<? extends MessageBag> factory) {
         MessageBag bag = bag(factory);
         Verify.expectCoded(
-                MessageBagException.class,
+                DiwanContractsMessageEmptyException.class,
                 DiwanContractsErrorCode.MESSAGE_EMPTY,
                 () -> bag.add("a", ""));
         Verify.isTrue(bag.keys().isEmpty(), "a rejected add must leave no key in the bag");

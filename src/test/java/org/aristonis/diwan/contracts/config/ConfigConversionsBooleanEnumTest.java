@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Locale;
 import org.aristonis.diwan.contracts.config.ConfigConversions.Target;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigEnumUnavailableException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
@@ -90,9 +92,9 @@ class ConfigConversionsBooleanEnumTest {
         Class<Boolean> type = boolean.class;
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigValueInvalidException error =
                 assertThrows(
-                        ConfigException.class,
+                        DiwanContractsConfigValueInvalidException.class,
                         () -> ConfigConversions.convert(KEY, type, Target.BOOLEAN, text));
 
         // Assert
@@ -119,10 +121,12 @@ class ConfigConversionsBooleanEnumTest {
         String text = "slow";
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigValueInvalidException error =
                 assertThrows(
-                        ConfigException.class,
-                        () -> ConfigConversions.convert("job.speed", Speed.class, Target.ENUM, text));
+                        DiwanContractsConfigValueInvalidException.class,
+                        () ->
+                                ConfigConversions.convert(
+                                        "job.speed", Speed.class, Target.ENUM, text));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_VALUE_INVALID, error.errorCode());
@@ -138,10 +142,12 @@ class ConfigConversionsBooleanEnumTest {
         String text = "";
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigValueInvalidException error =
                 assertThrows(
-                        ConfigException.class,
-                        () -> ConfigConversions.convert("job.speed", Speed.class, Target.ENUM, text));
+                        DiwanContractsConfigValueInvalidException.class,
+                        () ->
+                                ConfigConversions.convert(
+                                        "job.speed", Speed.class, Target.ENUM, text));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_VALUE_INVALID, error.errorCode());
@@ -156,15 +162,15 @@ class ConfigConversionsBooleanEnumTest {
             // Act
             Level lower = ConfigConversions.convert("log.level", Level.class, Target.ENUM, "info");
             Level upper = ConfigConversions.convert("log.level", Level.class, Target.ENUM, "INFO");
-            ConfigException dotless =
+            DiwanContractsConfigValueInvalidException dotless =
                     assertThrows(
-                            ConfigException.class,
+                            DiwanContractsConfigValueInvalidException.class,
                             () ->
                                     ConfigConversions.convert(
                                             "log.level", Level.class, Target.ENUM, "ınfo"));
-            ConfigException dotted =
+            DiwanContractsConfigValueInvalidException dotted =
                     assertThrows(
-                            ConfigException.class,
+                            DiwanContractsConfigValueInvalidException.class,
                             () ->
                                     ConfigConversions.convert(
                                             "log.level", Level.class, Target.ENUM, "İNFO"));
@@ -202,9 +208,9 @@ class ConfigConversionsBooleanEnumTest {
         String text = "secret-value";
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigEnumUnavailableException error =
                 assertThrows(
-                        ConfigException.class,
+                        DiwanContractsConfigEnumUnavailableException.class,
                         () ->
                                 ConfigConversions.convert(
                                         "job.speed", Speed.class, Target.ENUM, text, c -> null));
@@ -215,14 +221,15 @@ class ConfigConversionsBooleanEnumTest {
         assertNoInputText(error, text);
     }
 
-    private static void assertValueInvalidNamingKeyAndType(ConfigException error, String typeName) {
+    private static void assertValueInvalidNamingKeyAndType(
+            DiwanContractsConfigValueInvalidException error, String typeName) {
         assertSame(DiwanContractsErrorCode.CONFIG_VALUE_INVALID, error.errorCode());
         assertSame(ErrorKind.CONFIG, error.errorCode().kind());
         assertEquals(KEY, error.context().get("key"));
         assertEquals(typeName, error.context().get("type"));
     }
 
-    private static void assertNoInputText(ConfigException error, String text) {
+    private static void assertNoInputText(DiwanContractsConfigException error, String text) {
         assertNull(error.getCause());
         if (!text.isEmpty()) {
             // Short texts such as "no" or "on" occur inside the fixed message words, so only the

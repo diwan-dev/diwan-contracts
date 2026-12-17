@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Supplier;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.Jsonable;
 
 /**
@@ -21,8 +21,8 @@ import org.aristonis.diwan.contracts.support.Jsonable;
  * with the strict reader and compare the value to the expected value, ignoring the key order of
  * objects. Then the check applies its own rule. A stub that does not return one valid value equal
  * to the expected value therefore fails every check. A fixture that throws
- * {@code JsonEncodingException} fails with a text that names a failure of the data, not of the
- * contract.
+ * {@code DiwanContractsJsonEncodingException} fails with a text that names a failure of the data,
+ * not of the contract.
  *
  * <p>Check names have the shape {@code jsonable.<group>.<rule>} and never change once shipped. A
  * failure text holds the check name, the path and the kind of the difference, and never the text
@@ -118,7 +118,7 @@ final class JsonableChecks {
         String text;
         try {
             text = fixture.toJson();
-        } catch (JsonEncodingException e) {
+        } catch (DiwanContractsJsonEncodingException e) {
             throw Verify.failure(name + ": the fixture's data cannot be written as JSON; this is a"
                     + " failure of the data, not of the contract");
         }

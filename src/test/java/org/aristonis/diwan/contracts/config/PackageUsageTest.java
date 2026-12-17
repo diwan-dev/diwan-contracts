@@ -15,6 +15,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Supplier;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMissingException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.junit.jupiter.api.Test;
 
 class PackageUsageTest {
@@ -114,8 +116,9 @@ class PackageUsageTest {
         return List.of(new InMemoryConfigSource(flat()), repository(), new TwoMethodSource(flat()));
     }
 
-    private static ConfigException failure(Supplier<?> read) {
-        return assertThrows(ConfigException.class, read::get);
+    private static <E extends DiwanContractsConfigException> E failure(
+            Class<E> type, Supplier<?> read) {
+        return assertThrows(type, read::get);
     }
 
     @Test
@@ -135,10 +138,16 @@ class PackageUsageTest {
 
     @Test
     void everySourceRaisesTheSameCodeAndKindForAMissingKey() {
-        ConfigException reference = failure(() -> new Consumer(sources().get(0)).missing());
+        DiwanContractsConfigKeyMissingException reference =
+                failure(
+                        DiwanContractsConfigKeyMissingException.class,
+                        () -> new Consumer(sources().get(0)).missing());
 
         for (ConfigSource source : sources()) {
-            ConfigException error = failure(() -> new Consumer(source).missing());
+            DiwanContractsConfigKeyMissingException error =
+                failure(
+                        DiwanContractsConfigKeyMissingException.class,
+                        () -> new Consumer(source).missing());
             assertEquals(reference.errorCode().code(), error.errorCode().code());
             assertEquals(reference.errorCode().kind(), error.errorCode().kind());
         }
@@ -146,10 +155,16 @@ class PackageUsageTest {
 
     @Test
     void everySourceRaisesTheSameCodeAndKindForABadValue() {
-        ConfigException reference = failure(() -> new Consumer(sources().get(0)).badPort());
+        DiwanContractsConfigValueInvalidException reference =
+                failure(
+                        DiwanContractsConfigValueInvalidException.class,
+                        () -> new Consumer(sources().get(0)).badPort());
 
         for (ConfigSource source : sources()) {
-            ConfigException error = failure(() -> new Consumer(source).badPort());
+            DiwanContractsConfigValueInvalidException error =
+                failure(
+                        DiwanContractsConfigValueInvalidException.class,
+                        () -> new Consumer(source).badPort());
             assertEquals(reference.errorCode().code(), error.errorCode().code());
             assertEquals(reference.errorCode().kind(), error.errorCode().kind());
         }

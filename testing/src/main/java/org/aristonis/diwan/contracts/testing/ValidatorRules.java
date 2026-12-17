@@ -10,10 +10,10 @@ import java.util.List;
 import java.util.Objects;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.validation.Failures;
-import org.aristonis.diwan.contracts.validation.ValidationException;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
 import org.aristonis.diwan.contracts.validation.ValidatorAwareRule;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 
 /**
  * The rules the validator checks hand to an implementation, kept in one place so no check group
@@ -380,7 +380,7 @@ final class ValidatorRules {
         private void probe(ResultCall call) {
             try {
                 Verify.expectCoded(
-                        ValidationException.class,
+                        DiwanContractsValidationRunInProgressException.class,
                         DiwanContractsErrorCode.VALIDATION_RUN_IN_PROGRESS,
                         () -> call.call(validator));
             } catch (AssertionError refused) {

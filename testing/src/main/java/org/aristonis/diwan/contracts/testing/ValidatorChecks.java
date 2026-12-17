@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
+import org.aristonis.diwan.contracts.validation.DiwanContractsValidationException;
 import org.aristonis.diwan.contracts.validation.Factory;
-import org.aristonis.diwan.contracts.validation.ValidationException;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
 
@@ -72,8 +72,8 @@ final class ValidatorChecks {
      * to that field.
      *
      * @param fieldAndRules a field key followed by its rules, repeated for each field
-     * @return a new {@link LinkedHashMap} from field key to a new {@link ArrayList} of rules; never
-     *     null
+     * @return a new {@link LinkedHashMap} from field key to a new {@link ArrayList} of rules;
+     *     never null
      * @throws IllegalArgumentException if a rule comes before the first field or an element is
      *     neither a {@link String} nor a {@link ValidationRule}
      */
@@ -164,12 +164,13 @@ final class ValidatorChecks {
      *
      * @param call the result call to make first; not null
      * @param validator the validator to call; not null
-     * @throws ValidationException if the call throws one that is not that allowed failure
+     * @throws DiwanContractsValidationException if the call throws one that is not that
+     *     allowed failure
      */
     static void firstCall(ResultCall call, Validator validator) {
         try {
             call.call(validator);
-        } catch (ValidationException failed) {
+        } catch (DiwanContractsValidationException failed) {
             boolean isResultCall = call == ResultCall.VALIDATE || call == ResultCall.VALIDATED;
             if (!isResultCall || failed.errorCode() != DiwanContractsErrorCode.VALIDATION_FAILED) {
                 throw failed;

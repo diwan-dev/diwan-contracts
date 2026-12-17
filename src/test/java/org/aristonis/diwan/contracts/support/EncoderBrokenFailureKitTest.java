@@ -33,6 +33,9 @@ import java.util.stream.Stream;
 import org.aristonis.diwan.contracts.config.KitCheckNames;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorCode;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -343,7 +346,7 @@ class EncoderBrokenFailureKitTest {
             }
             try {
                 return super.encode(value);
-            } catch (JsonEncodingException failure) {
+            } catch (DiwanContractsJsonEncodingException failure) {
                 isBroken = true;
                 throw failure;
             }
@@ -370,7 +373,7 @@ class EncoderBrokenFailureKitTest {
         protected void depthEnter() {
             int next = depthCount() + 1;
             if (next > limit()) {
-                throw JsonEncodingException.tooDeep(limit(), next);
+                throw new DiwanContractsJsonTooDeepException(limit(), next);
             }
             setDepthCount(next);
         }
@@ -449,7 +452,7 @@ class EncoderBrokenFailureKitTest {
             boolean wasLeaking = hasLeaked.get().booleanValue();
             try {
                 return super.encode(value);
-            } catch (JsonEncodingException failure) {
+            } catch (DiwanContractsJsonEncodingException failure) {
                 boolean isTooDeep =
                         DiwanContractsErrorCode.JSON_TOO_DEEP.equals(failure.errorCode());
                 if (wasLeaking && isTooDeep) {
@@ -464,7 +467,7 @@ class EncoderBrokenFailureKitTest {
             int next = depthCount() + 1;
             if (next > limit()) {
                 hasLeaked.set(Boolean.TRUE);
-                throw JsonEncodingException.tooDeep(limit(), next);
+                throw new DiwanContractsJsonTooDeepException(limit(), next);
             }
             setDepthCount(next);
         }
@@ -515,7 +518,7 @@ class EncoderBrokenFailureKitTest {
             int next = sharedDepth.incrementAndGet();
             if (next > maxDepth()) {
                 sharedDepth.decrementAndGet();
-                throw JsonEncodingException.tooDeep(maxDepth(), next);
+                throw new DiwanContractsJsonTooDeepException(maxDepth(), next);
             }
         }
 
@@ -613,7 +616,7 @@ class EncoderBrokenFailureKitTest {
             }
             Map<?, ?> map = ((Arrayable<?, ?>) value).toMap();
             if (map == null) {
-                throw JsonEncodingException.unsupportedType(value.getClass());
+                throw new DiwanContractsJsonUnsupportedTypeException(value.getClass());
             }
             int level = levels.get() + 1;
             if (level > RUNAWAY_LEVELS) {
@@ -698,10 +701,10 @@ class EncoderBrokenFailureKitTest {
         protected void writeValue(StringBuilder out, Object value, int indent) {
             try {
                 super.writeValue(out, value, indent);
-            } catch (JsonEncodingException failure) {
+            } catch (DiwanContractsJsonEncodingException failure) {
                 throw failure;
             } catch (RuntimeException userFailure) {
-                throw JsonEncodingException.unsupportedType(value.getClass());
+                throw new DiwanContractsJsonUnsupportedTypeException(value.getClass());
             }
         }
     }
@@ -723,13 +726,13 @@ class EncoderBrokenFailureKitTest {
     private abstract static class LeaksValue extends ReferenceJsonEncoder {
         abstract boolean isLeaked(ErrorCode code);
 
-        abstract void leak(JsonEncodingException failure, String valueText);
+        abstract void leak(DiwanContractsJsonEncodingException failure, String valueText);
 
         @Override
         public String encode(Object value) {
             try {
                 return super.encode(value);
-            } catch (JsonEncodingException failure) {
+            } catch (DiwanContractsJsonEncodingException failure) {
                 if (isLeaked(failure.errorCode())) {
                     leak(failure, String.valueOf(value));
                 }
@@ -752,7 +755,7 @@ class EncoderBrokenFailureKitTest {
         }
 
         @Override
-        void leak(JsonEncodingException failure, String valueText) {
+        void leak(DiwanContractsJsonEncodingException failure, String valueText) {
             failure.addSuppressed(new RuntimeException("value: " + valueText));
         }
     }
@@ -765,7 +768,7 @@ class EncoderBrokenFailureKitTest {
         }
 
         @Override
-        void leak(JsonEncodingException failure, String valueText) {
+        void leak(DiwanContractsJsonEncodingException failure, String valueText) {
             if (failure.getCause() == null) {
                 failure.initCause(new IllegalStateException("library: " + valueText));
             }

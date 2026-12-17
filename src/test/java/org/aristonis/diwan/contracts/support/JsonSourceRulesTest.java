@@ -35,12 +35,15 @@ class JsonSourceRulesTest {
     private static final String KIT_DIR =
             "testing/src/main/java/org/aristonis/diwan/contracts/testing";
     private static final List<String> MAIN_PACKAGES =
-            Arrays.asList("config", "error", "support", "validation");
+            Arrays.asList("config", "config/exception", "error", "support", "support/exception",
+                    "validation", "validation/exception");
     private static final String SUPPORT_PACKAGE = "support";
     private static final String JSON_PREFIX = "Json";
+    private static final String JSON_EXCEPTION_PREFIX = "DiwanContractsJson";
+    private static final String SUPPORT_EXCEPTION_PACKAGE = "support/exception";
     private static final String ENCODER_PREFIX = "Encoder";
     private static final String THREAD_FILE = "EncoderThreadChecks.java";
-    private static final String EXCEPTION_FILE = "JsonEncodingException.java";
+    private static final String EXCEPTION_FILE = "DiwanContractsJsonEncodingException.java";
     /** A type header up to its supertypes, so a bound such as ? extends is no hit. */
     private static final String TYPE_DECLARATION =
             "\\b(?:class|interface|enum)\\s+\\w+[^{;]*\\b(?:implements|extends)\\s+[^{;]*\\b";
@@ -202,11 +205,15 @@ class JsonSourceRulesTest {
         return files;
     }
 
-    /** Lists the JSON files of the support package, the new main code. */
+    /** Lists the JSON files of the support package and its exception package. */
     private static List<Path> jsonMainFiles() throws IOException {
         List<Path> files = new ArrayList<>();
-        for (Path file : javaFilesIn(Paths.get(MAIN_ROOT, SUPPORT_PACKAGE))) {
-            if (file.getFileName().toString().startsWith(JSON_PREFIX)) {
+        List<Path> candidates = new ArrayList<>();
+        candidates.addAll(javaFilesIn(Paths.get(MAIN_ROOT, SUPPORT_PACKAGE)));
+        candidates.addAll(javaFilesIn(Paths.get(MAIN_ROOT, SUPPORT_EXCEPTION_PACKAGE)));
+        for (Path file : candidates) {
+            String name = file.getFileName().toString();
+            if (name.startsWith(JSON_PREFIX) || name.startsWith(JSON_EXCEPTION_PREFIX)) {
                 files.add(file);
             }
         }

@@ -16,8 +16,8 @@ import java.util.function.Supplier;
 import static org.aristonis.diwan.contracts.testing.BagChecks.bag;
 import static org.aristonis.diwan.contracts.testing.BagChecks.list;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException;
 import org.aristonis.diwan.contracts.support.MessageBag;
-import org.aristonis.diwan.contracts.support.MessageBagException;
 import org.aristonis.diwan.contracts.support.MessageProvider;
 
 /**
@@ -116,7 +116,7 @@ final class BagMergeChecks {
         Map<String, List<String>> map = source("");
 
         Verify.expectCoded(
-                MessageBagException.class,
+                DiwanContractsMessageEmptyException.class,
                 DiwanContractsErrorCode.MESSAGE_EMPTY,
                 () -> bag.merge(map));
     }
@@ -126,7 +126,7 @@ final class BagMergeChecks {
         Map<String, List<String>> map = source(FIRST, "");
 
         Verify.expectCoded(
-                MessageBagException.class,
+                DiwanContractsMessageEmptyException.class,
                 DiwanContractsErrorCode.MESSAGE_EMPTY,
                 () -> bag.merge(map));
 

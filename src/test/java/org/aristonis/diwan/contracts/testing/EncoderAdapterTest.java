@@ -19,16 +19,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.DiwanCoreErrorCode;
 import org.aristonis.diwan.contracts.error.DiwanException;
-import org.aristonis.diwan.contracts.support.Jsonable;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.Jsonable;
 import org.aristonis.diwan.contracts.support.ReferenceJsonEncoder;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonInvalidTextException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonKeyNotStringException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -111,7 +116,7 @@ class EncoderAdapterTest {
         String write(Object value, boolean isPretty) {
             try {
                 return isPretty ? encodePretty(value) : encode(value);
-            } catch (JsonEncodingException e) {
+            } catch (DiwanContractsJsonEncodingException e) {
                 throw toLibraryException(e);
             }
         }
@@ -139,7 +144,7 @@ class EncoderAdapterTest {
             super.writeKey(out, key);
         }
 
-        private LibraryException toLibraryException(JsonEncodingException e) {
+        private LibraryException toLibraryException(DiwanContractsJsonEncodingException e) {
             Object code = e.errorCode();
             if (code == DiwanContractsErrorCode.JSON_NOT_FINITE) {
                 return new LibraryException(Problem.NOT_FINITE, null, 0);
@@ -184,21 +189,21 @@ class EncoderAdapterTest {
             }
         }
 
-        private static JsonEncodingException translate(LibraryException e) {
+        private static DiwanContractsJsonEncodingException translate(LibraryException e) {
             switch (e.problem()) {
                 case NOT_FINITE:
-                    return JsonEncodingException.notFinite();
+                    return new DiwanContractsJsonNotFiniteException();
                 case KEY:
                     return e.type() == null
-                            ? JsonEncodingException.keyNotString()
-                            : JsonEncodingException.keyNotString(e.type());
+                            ? new DiwanContractsJsonKeyNotStringException()
+                            : new DiwanContractsJsonKeyNotStringException(e.type());
                 case DEEP:
-                    return JsonEncodingException.tooDeep(
+                    return new DiwanContractsJsonTooDeepException(
                             JsonEncoder.DEFAULT_MAX_DEPTH, e.depth());
                 case TEXT:
-                    return JsonEncodingException.invalidText();
+                    return new DiwanContractsJsonInvalidTextException();
                 default:
-                    return JsonEncodingException.unsupportedType(e.type());
+                    return new DiwanContractsJsonUnsupportedTypeException(e.type());
             }
         }
     }
@@ -283,15 +288,16 @@ class EncoderAdapterTest {
         JsonEncoder adapter = new LibraryAdapter();
 
         // Act
-        JsonEncodingException notFinite =
-                assertThrows(JsonEncodingException.class, () -> adapter.encode(Double.NaN));
-        JsonEncodingException unsupported =
-                assertThrows(JsonEncodingException.class, () -> adapter.encode(new Object()));
+        DiwanContractsJsonNotFiniteException notFinite = assertThrows(
+                DiwanContractsJsonNotFiniteException.class, () -> adapter.encode(Double.NaN));
+        DiwanContractsJsonUnsupportedTypeException unsupported = assertThrows(
+                DiwanContractsJsonUnsupportedTypeException.class,
+                () -> adapter.encode(new Object()));
 
         // Assert
         assertEquals(DiwanContractsErrorCode.JSON_NOT_FINITE, notFinite.errorCode());
         assertEquals(DiwanContractsErrorCode.JSON_UNSUPPORTED_TYPE, unsupported.errorCode());
-        for (JsonEncodingException error : Arrays.asList(notFinite, unsupported)) {
+        for (DiwanContractsJsonEncodingException error : Arrays.asList(notFinite, unsupported)) {
             assertFalse(error.getMessage().contains(LIBRARY_MARKER));
             assertNull(error.getCause());
         }
@@ -310,12 +316,13 @@ class EncoderAdapterTest {
         Object deepValue = tooDeep;
 
         // Act
-        JsonEncodingException unsupported =
-                assertThrows(JsonEncodingException.class, () -> adapter.encode(new Object()));
-        JsonEncodingException key =
-                assertThrows(JsonEncodingException.class, () -> adapter.encode(badKey));
-        JsonEncodingException deep =
-                assertThrows(JsonEncodingException.class, () -> adapter.encode(deepValue));
+        DiwanContractsJsonUnsupportedTypeException unsupported = assertThrows(
+                DiwanContractsJsonUnsupportedTypeException.class,
+                () -> adapter.encode(new Object()));
+        DiwanContractsJsonKeyNotStringException key = assertThrows(
+                DiwanContractsJsonKeyNotStringException.class, () -> adapter.encode(badKey));
+        DiwanContractsJsonTooDeepException deep = assertThrows(
+                DiwanContractsJsonTooDeepException.class, () -> adapter.encode(deepValue));
 
         // Assert
         assertEquals(Object.class.getName(), unsupported.context().get(TYPE_KEY));
@@ -406,7 +413,8 @@ class EncoderAdapterTest {
         JsonEncoder adapter = new LibraryAdapter();
 
         // Act
-        JsonEncodingException error = assertThrows(JsonEncodingException.class,
+        DiwanContractsJsonUnsupportedTypeException error = assertThrows(
+                DiwanContractsJsonUnsupportedTypeException.class,
                 () -> adapter.encode(Arrays.<Object>asList(new Throwing(null))));
 
         // Assert

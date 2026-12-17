@@ -15,6 +15,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.function.Function;
 import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 
 /**
@@ -145,7 +146,8 @@ final class SourceSafetyChecks {
     }
 
     private static void expectMalformed(Runnable action) {
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, action);
+        ConfigVerify.expectConfig(DiwanContractsConfigKeyMalformedException.class,
+                DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, action);
     }
 
     private static void keysUnmodifiable(

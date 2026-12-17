@@ -5,13 +5,15 @@
 package org.aristonis.diwan.contracts.validation;
 
 import java.util.Objects;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
 
 /**
  * Reference implementation of {@link UncompromisedVerifier} for the contract tests.
  *
  * <p>The verifier asks its {@link HitSource} for a count and compares it with the threshold. It
  * never keeps or prints the value. Only {@link HitSourceUnreachable} is translated into a
- * {@link ValidationException}; other runtime exceptions propagate unchanged.
+ * {@link DiwanContractsValidationVerifierUnavailableException}; other runtime exceptions
+ * propagate unchanged.
  *
  * <p>Thread safety: stateless apart from the final source reference; safe for concurrent calls
  * when the source is.
@@ -39,7 +41,8 @@ final class ReferenceVerifier implements UncompromisedVerifier {
      *     or when the value is empty
      * @throws NullPointerException if {@code value} is {@code null}
      * @throws IllegalArgumentException if {@code threshold} is negative
-     * @throws ValidationException with code {@code VALIDATION_VERIFIER_UNAVAILABLE} when the
+     * @throws DiwanContractsValidationVerifierUnavailableException with code
+     *     {@code VALIDATION_VERIFIER_UNAVAILABLE} when the
      *     source is unreachable
      */
     @Override
@@ -58,7 +61,7 @@ final class ReferenceVerifier implements UncompromisedVerifier {
         try {
             return source.timesSeen(value);
         } catch (HitSourceUnreachable unreachable) {
-            throw ValidationException.verifierUnavailable();
+            throw new DiwanContractsValidationVerifierUnavailableException();
         }
     }
 

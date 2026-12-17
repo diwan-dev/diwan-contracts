@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 import org.junit.jupiter.api.Test;
 
 class ReadOnlyResultsTest {
@@ -209,13 +210,13 @@ class ReadOnlyResultsTest {
         assertEquals(1, all.size());
     }
 
-    // ---- ValidationException.errors().all()
+    // ---- DiwanContractsValidationFailedException.errors().all()
 
     @Test
     void exceptionErrorsAllRejectsChange() {
         // Arrange
-        ValidationException thrown =
-                ValidationException.failed(new LiveListErrors(sourceOf("a")));
+        DiwanContractsValidationFailedException thrown =
+                new DiwanContractsValidationFailedException(new LiveListErrors(sourceOf("a")));
         List<ValidationError> all = thrown.errors().all();
 
         // Act and Assert
@@ -226,7 +227,8 @@ class ReadOnlyResultsTest {
     void exceptionErrorsAllDoesNotFollowItsSource() {
         // Arrange
         LiveListErrors source = new LiveListErrors(sourceOf("a"));
-        List<ValidationError> all = ValidationException.failed(source).errors().all();
+        List<ValidationError> all =
+                new DiwanContractsValidationFailedException(source).errors().all();
 
         // Act
         source.live().add(error("z"));
@@ -235,13 +237,13 @@ class ReadOnlyResultsTest {
         assertEquals(1, all.size());
     }
 
-    // ---- ValidationException.errors().toMap()
+    // ---- DiwanContractsValidationFailedException.errors().toMap()
 
     @Test
     void exceptionErrorsToMapRejectsChange() {
         // Arrange
-        ValidationException thrown =
-                ValidationException.failed(new LiveListErrors(sourceOf("a")));
+        DiwanContractsValidationFailedException thrown =
+                new DiwanContractsValidationFailedException(new LiveListErrors(sourceOf("a")));
         Map<String, List<ValidationError>> map = thrown.errors().toMap();
 
         // Act and Assert
@@ -254,7 +256,7 @@ class ReadOnlyResultsTest {
         // Arrange
         LiveListErrors source = new LiveListErrors(sourceOf("a"));
         Map<String, List<ValidationError>> map =
-                ValidationException.failed(source).errors().toMap();
+                new DiwanContractsValidationFailedException(source).errors().toMap();
 
         // Act
         source.toMap().put("z", new ArrayList<ValidationError>());
@@ -266,8 +268,8 @@ class ReadOnlyResultsTest {
     @Test
     void exceptionErrorsToMapInnerListRejectsChange() {
         // Arrange
-        ValidationException thrown =
-                ValidationException.failed(new LiveListErrors(sourceOf("a")));
+        DiwanContractsValidationFailedException thrown =
+                new DiwanContractsValidationFailedException(new LiveListErrors(sourceOf("a")));
         List<ValidationError> inner = thrown.errors().toMap().get("a");
 
         // Act and Assert
@@ -279,7 +281,7 @@ class ReadOnlyResultsTest {
         // Arrange
         LiveListErrors source = new LiveListErrors(sourceOf("a"));
         List<ValidationError> inner =
-                ValidationException.failed(source).errors().toMap().get("a");
+                new DiwanContractsValidationFailedException(source).errors().toMap().get("a");
 
         // Act
         source.toMap().get("a").add(error("a"));

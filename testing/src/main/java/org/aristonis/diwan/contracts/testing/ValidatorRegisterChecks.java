@@ -18,9 +18,9 @@ import static org.aristonis.diwan.contracts.testing.ValidatorChecks.rules;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.validation.Factory;
 import org.aristonis.diwan.contracts.validation.ValidationError;
-import org.aristonis.diwan.contracts.validation.ValidationException;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
 
 /**
  * The checks of rules added to a validator after {@code make}: the {@code sometimes} calls, both
@@ -182,12 +182,12 @@ final class ValidatorRegisterChecks {
                 rules(fresh(FIELD), new ValidatorRules.Counting()));
         validator.fails();
         for (Overload overload : Overload.values()) {
-            Verify.expectCoded(ValidationException.class,
+            Verify.expectCoded(DiwanContractsValidationAlreadyRunException.class,
                     DiwanContractsErrorCode.VALIDATION_ALREADY_RUN,
                     () -> overload.call(validator, names(fresh(FIELD)),
                             list(new ValidatorRules.Counting()), condition -> true));
         }
-        Verify.expectCoded(ValidationException.class,
+        Verify.expectCoded(DiwanContractsValidationAlreadyRunException.class,
                 DiwanContractsErrorCode.VALIDATION_ALREADY_RUN,
                 () -> validator.after(new ValidatorRules.Counting()));
     }

@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeysClashException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
@@ -124,8 +125,10 @@ class ConfigRepositoryKitCoreTest {
         Map<String, String> entries = Map.of("a", "1", "a.b", "2");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> repository.setAll(entries));
+        DiwanContractsConfigKeysClashException error =
+                assertThrows(
+                        DiwanContractsConfigKeysClashException.class,
+                        () -> repository.setAll(entries));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEYS_CLASH, error.errorCode());

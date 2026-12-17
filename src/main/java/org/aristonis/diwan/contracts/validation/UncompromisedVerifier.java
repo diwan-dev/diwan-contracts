@@ -4,6 +4,8 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
+
 /**
  * Checks whether a value has appeared in a source of compromised values too often.
  *
@@ -18,7 +20,8 @@ package org.aristonis.diwan.contracts.validation;
  *   <li>A value of length 0 returns {@code false} without asking the source. The value {@code "0"}
  *       has length 1 and is asked like any other value.
  *   <li>A source that cannot be reached, or that answers with an error, makes the call throw
- *       {@link ValidationException} with the code {@code VALIDATION_VERIFIER_UNAVAILABLE}. Every
+ *       {@link DiwanContractsValidationVerifierUnavailableException} with the code
+ *       {@code VALIDATION_VERIFIER_UNAVAILABLE}. Every
  *       lookup failure (I/O, HTTP, timeout, error answer) maps to this one error; only a
  *       programmer error ({@link NullPointerException}, {@link IllegalArgumentException})
  *       propagates as itself. The exception carries no cause and no URL. The verifier never
@@ -50,7 +53,8 @@ public interface UncompromisedVerifier {
      *     when it is higher or the value is empty
      * @throws NullPointerException if {@code value} is {@code null}
      * @throws IllegalArgumentException if {@code threshold} is negative
-     * @throws ValidationException with code {@code VALIDATION_VERIFIER_UNAVAILABLE} if the source
+     * @throws DiwanContractsValidationVerifierUnavailableException with code
+     *     {@code VALIDATION_VERIFIER_UNAVAILABLE} if the source
      *     cannot be reached or answers with an error, carrying no cause and no URL
      */
     boolean verify(CharSequence value, int threshold);

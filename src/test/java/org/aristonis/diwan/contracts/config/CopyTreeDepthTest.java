@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedValueException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.junit.jupiter.api.Test;
 
@@ -44,9 +45,10 @@ class CopyTreeDepthTest {
 
         // Act and assert
         assertDoesNotThrow(() -> ConfigValues.copyTree(fits, SMALL_LIMIT));
-        ConfigException error =
+        DiwanContractsConfigUnsupportedValueException error =
                 assertThrows(
-                        ConfigException.class, () -> ConfigValues.copyTree(tooDeep, SMALL_LIMIT));
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.copyTree(tooDeep, SMALL_LIMIT));
         assertSame(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, error.errorCode());
     }
 
@@ -81,8 +83,10 @@ class CopyTreeDepthTest {
 
         // Act and assert
         assertDoesNotThrow(() -> ConfigValues.copyTree(fits));
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> ConfigValues.copyTree(tooDeep));
+        DiwanContractsConfigUnsupportedValueException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.copyTree(tooDeep));
         assertSame(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, error.errorCode());
     }
 
@@ -92,7 +96,9 @@ class CopyTreeDepthTest {
         Map<String, Object> deep = nested(LARGE_LIMIT + 1);
 
         // Act and assert
-        assertThrows(ConfigException.class, () -> ConfigValues.copyTree(deep, LARGE_LIMIT));
+        assertThrows(
+                DiwanContractsConfigUnsupportedValueException.class,
+                () -> ConfigValues.copyTree(deep, LARGE_LIMIT));
         assertDoesNotThrow(() -> ConfigValues.copyTree(deep, LARGE_LIMIT + 1));
     }
 
@@ -103,8 +109,10 @@ class CopyTreeDepthTest {
         loop.put("self", loop);
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> ConfigValues.copyTree(loop));
+        DiwanContractsConfigUnsupportedValueException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.copyTree(loop));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, error.errorCode());
@@ -116,9 +124,10 @@ class CopyTreeDepthTest {
         Map<String, Object> tooDeep = nested(SMALL_LIMIT + 1);
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigUnsupportedValueException error =
                 assertThrows(
-                        ConfigException.class, () -> ConfigValues.copyTree(tooDeep, SMALL_LIMIT));
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.copyTree(tooDeep, SMALL_LIMIT));
 
         // Assert
         String key = (String) error.context().get("key");

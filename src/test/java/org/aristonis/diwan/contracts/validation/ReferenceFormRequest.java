@@ -7,6 +7,7 @@ package org.aristonis.diwan.contracts.validation;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 
 /**
  * A form request used only by tests; it checks its data with the reference validator when the
@@ -29,7 +30,8 @@ final class ReferenceFormRequest implements ValidatesWhenResolved {
      *
      * <p>It returns normally when every rule passes.
      *
-     * @throws ValidationException if a rule fails, with code {@code VALIDATION_FAILED}
+     * @throws DiwanContractsValidationFailedException if a rule fails, with code
+     *     {@code VALIDATION_FAILED}
      */
     @Override
     public void validateResolved() {

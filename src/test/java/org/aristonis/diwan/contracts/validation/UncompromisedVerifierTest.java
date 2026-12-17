@@ -15,6 +15,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.contracts.config.KitFailureTrace;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
 import org.junit.jupiter.api.Test;
 
 class UncompromisedVerifierTest {
@@ -30,9 +32,11 @@ class UncompromisedVerifierTest {
         };
     }
 
-    private static ValidationException unavailableFrom(HitSource source) {
+    private static DiwanContractsValidationVerifierUnavailableException unavailableFrom(
+            HitSource source) {
         UncompromisedVerifier verifier = new ReferenceVerifier(source);
-        return assertThrows(ValidationException.class, () -> verifier.verify(SECRET, 0));
+        return assertThrows(DiwanContractsValidationVerifierUnavailableException.class,
+                () -> verifier.verify(SECRET, 0));
     }
 
     @Test
@@ -152,7 +156,7 @@ class UncompromisedVerifierTest {
         };
 
         // Act
-        ValidationException error = unavailableFrom(source);
+        DiwanContractsValidationVerifierUnavailableException error = unavailableFrom(source);
 
         // Assert
         assertEquals(DiwanContractsErrorCode.VALIDATION_VERIFIER_UNAVAILABLE, error.errorCode());
@@ -166,7 +170,7 @@ class UncompromisedVerifierTest {
         };
 
         // Act
-        ValidationException error = unavailableFrom(source);
+        DiwanContractsValidationVerifierUnavailableException error = unavailableFrom(source);
 
         // Assert
         assertEquals(ErrorKind.TRANSIENT, error.errorCode().kind());
@@ -180,7 +184,7 @@ class UncompromisedVerifierTest {
         };
 
         // Act
-        ValidationException error = unavailableFrom(source);
+        DiwanContractsValidationVerifierUnavailableException error = unavailableFrom(source);
 
         // Assert
         assertNull(error.getCause());
@@ -194,7 +198,7 @@ class UncompromisedVerifierTest {
         };
 
         // Act
-        ValidationException error = unavailableFrom(source);
+        DiwanContractsValidationVerifierUnavailableException error = unavailableFrom(source);
 
         // Assert
         assertTrue(error.rootCause().isEmpty());
@@ -208,7 +212,7 @@ class UncompromisedVerifierTest {
         };
 
         // Act
-        ValidationException error = unavailableFrom(source);
+        DiwanContractsValidationVerifierUnavailableException error = unavailableFrom(source);
 
         // Assert
         String message = String.valueOf(error.getMessage());
@@ -224,7 +228,7 @@ class UncompromisedVerifierTest {
         };
 
         // Act
-        ValidationException error = unavailableFrom(source);
+        DiwanContractsValidationVerifierUnavailableException error = unavailableFrom(source);
 
         // Assert
         String context = String.valueOf(error.context());
@@ -248,7 +252,7 @@ class UncompromisedVerifierTest {
         HitSource source = leakySource();
 
         // Act
-        ValidationException error = unavailableFrom(source);
+        DiwanContractsValidationVerifierUnavailableException error = unavailableFrom(source);
 
         // Assert
         assertEquals(DiwanContractsErrorCode.VALIDATION_VERIFIER_UNAVAILABLE, error.errorCode());
@@ -260,7 +264,7 @@ class UncompromisedVerifierTest {
         HitSource source = leakySource();
 
         // Act
-        ValidationException error = unavailableFrom(source);
+        DiwanContractsValidationVerifierUnavailableException error = unavailableFrom(source);
 
         // Assert
         assertNull(error.getCause());
@@ -272,7 +276,7 @@ class UncompromisedVerifierTest {
         HitSource source = leakySource();
 
         // Act
-        ValidationException error = unavailableFrom(source);
+        DiwanContractsValidationVerifierUnavailableException error = unavailableFrom(source);
 
         // Assert
         assertEquals(0, error.getSuppressed().length);
@@ -284,7 +288,7 @@ class UncompromisedVerifierTest {
         HitSource source = leakySource();
 
         // Act
-        ValidationException error = unavailableFrom(source);
+        DiwanContractsValidationVerifierUnavailableException error = unavailableFrom(source);
 
         // Assert
         KitFailureTrace.assertNoValue(error, SECRET);
@@ -294,7 +298,8 @@ class UncompromisedVerifierTest {
     @Test
     void runInProgressHasNoCause() {
         // Arrange and Act
-        ValidationException error = ValidationException.runInProgress();
+        DiwanContractsValidationRunInProgressException error =
+                new DiwanContractsValidationRunInProgressException();
 
         // Assert
         assertNull(error.getCause());
@@ -303,7 +308,8 @@ class UncompromisedVerifierTest {
     @Test
     void runInProgressHasConstantMessage() {
         // Arrange and Act
-        ValidationException error = ValidationException.runInProgress();
+        DiwanContractsValidationRunInProgressException error =
+                new DiwanContractsValidationRunInProgressException();
 
         // Assert
         assertEquals("diwan.contracts.VALIDATION_RUN_IN_PROGRESS: "
@@ -314,7 +320,8 @@ class UncompromisedVerifierTest {
     @Test
     void runInProgressHasItsCode() {
         // Arrange and Act
-        ValidationException error = ValidationException.runInProgress();
+        DiwanContractsValidationRunInProgressException error =
+                new DiwanContractsValidationRunInProgressException();
 
         // Assert
         assertEquals(DiwanContractsErrorCode.VALIDATION_RUN_IN_PROGRESS, error.errorCode());

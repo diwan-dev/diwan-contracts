@@ -19,7 +19,7 @@ import java.util.Objects;
  * <p>Thread safety: the holder is stateless; each nested rule keeps its own state and is used by
  * one thread at a time.
  */
-final class SampleRules {
+public final class SampleRules {
 
     private static final int MAX_LENGTH = 5;
 

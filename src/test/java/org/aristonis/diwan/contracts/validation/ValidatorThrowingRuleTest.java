@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -79,7 +80,8 @@ class ValidatorThrowingRuleTest {
     @Test
     void ruleThatThrewIsNotRunAgainByLaterResultCalls() {
         // Arrange
-        SampleRules.Throwing throwing = new SampleRules.Throwing(new IllegalStateException("boom"));
+        SampleRules.Throwing throwing =
+                new SampleRules.Throwing(new IllegalStateException("boom"));
         Validator validator = validatorWith(throwing);
         assertThrows(IllegalStateException.class, validator::fails);
 
@@ -112,7 +114,8 @@ class ValidatorThrowingRuleTest {
         assertThrows(IllegalStateException.class, validator::fails);
 
         // Act
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, validator::errors);
+        IllegalStateException thrown =
+                assertThrows(IllegalStateException.class, validator::errors);
 
         // Assert
         assertSame(boom, thrown);
@@ -121,7 +124,8 @@ class ValidatorThrowingRuleTest {
     @Test
     void afterRuleThatThrewIsNotRunAgainByLaterResultCalls() {
         // Arrange
-        SampleRules.Throwing throwing = new SampleRules.Throwing(new IllegalStateException("boom"));
+        SampleRules.Throwing throwing =
+                new SampleRules.Throwing(new IllegalStateException("boom"));
         Validator validator = validatorWithAfter(throwing);
         assertThrows(IllegalStateException.class, validator::fails);
 
@@ -145,7 +149,7 @@ class ValidatorThrowingRuleTest {
         assertNotNull(probe.caught());
         assertEquals(
                 DiwanContractsErrorCode.VALIDATION_RUN_IN_PROGRESS,
-                ((ValidationException) probe.caught()).errorCode());
+                ((DiwanContractsValidationRunInProgressException) probe.caught()).errorCode());
     }
 
     @Test
@@ -161,7 +165,7 @@ class ValidatorThrowingRuleTest {
         assertNotNull(probe.caught());
         assertEquals(
                 DiwanContractsErrorCode.VALIDATION_RUN_IN_PROGRESS,
-                ((ValidationException) probe.caught()).errorCode());
+                ((DiwanContractsValidationRunInProgressException) probe.caught()).errorCode());
     }
 
     @Test

@@ -19,17 +19,17 @@ import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorCode;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
 
 /**
  * The checks of the failures a JSON encoder reports: a type it does not support, a map key that
  * is not a String, NaN and infinity, a lone or reversed surrogate, the same failures from the
  * pretty form and an encoder that stays usable after a failure.
  *
- * <p>Every failing check expects a {@link JsonEncodingException} with the exact code and, where
- * the code carries one, the class name in the context. Failure texts name the check, a place
- * and a kind, never a data value.
+ * <p>Every failing check expects a {@link DiwanContractsJsonEncodingException} with the exact
+ * code and, where the code carries one, the class name in the context. Failure texts name the
+ * check, a place and a kind, never a data value.
  *
  * <p>Thread safety: this class holds no mutable state and is safe to use from any thread.
  */
@@ -81,7 +81,7 @@ final class EncoderFailureChecks {
             for (String place : places) {
                 String label = name + " " + sample.getKey() + " (" + place + ")";
                 Object value = sample.getValue();
-                JsonEncodingException error = EncoderChecks.expectFail(factory,
+                DiwanContractsJsonEncodingException error = EncoderChecks.expectFail(factory,
                         EncoderChecks.wrap(place, value),
                         DiwanContractsErrorCode.JSON_UNSUPPORTED_TYPE);
                 expectType(label, error, value.getClass().getName());
@@ -109,7 +109,7 @@ final class EncoderFailureChecks {
         for (String place : EncoderChecks.PLACES) {
             Map<Object, Object> integerKey = new LinkedHashMap<>();
             integerKey.put(Integer.valueOf(1), SAMPLE_TEXT);
-            JsonEncodingException error = EncoderChecks.expectFail(factory,
+            DiwanContractsJsonEncodingException error = EncoderChecks.expectFail(factory,
                     EncoderChecks.wrap(place, integerKey),
                     DiwanContractsErrorCode.JSON_KEY_NOT_STRING);
             expectType(name + " integer (" + place + ")", error, INTEGER_KEY_TYPE);
@@ -162,7 +162,7 @@ final class EncoderFailureChecks {
         String name = EncoderChecks.name(GROUP, "prettyFailsTheSame");
         int limit = EncoderChecks.readLimit(EncoderChecks.encoder(factory));
         for (ErrorCode code : EncoderSamples.failureCodes()) {
-            JsonEncodingException error = EncoderChecks.expectPrettyFail(factory,
+            DiwanContractsJsonEncodingException error = EncoderChecks.expectPrettyFail(factory,
                     EncoderSamples.failureSample(code, limit), code);
             KitTrace.markerFree(name + " trace", error, EncoderSamples.MARKER);
         }
@@ -193,7 +193,7 @@ final class EncoderFailureChecks {
         for (String place : EncoderChecks.PLACES) {
             for (boolean pretty : new boolean[] {false, true}) {
                 String label = name + " (" + place + (pretty ? ", pretty" : "") + ")";
-                JsonEncodingException error = EncoderChecks.expectFail(
+                DiwanContractsJsonEncodingException error = EncoderChecks.expectFail(
                         EncoderChecks.encoder(factory), EncoderChecks.wrap(place, value),
                         DiwanContractsErrorCode.JSON_UNSUPPORTED_TYPE, pretty);
                 expectType(label, error, value.getClass().getName());
@@ -228,7 +228,8 @@ final class EncoderFailureChecks {
         }
     }
 
-    private static void expectType(String label, JsonEncodingException error, String type) {
+    private static void expectType(
+            String label, DiwanContractsJsonEncodingException error, String type) {
         Object actual = error.context().get(CONTEXT_TYPE);
         Verify.isTrue(type.equals(actual), label + ": the context type is wrong");
     }

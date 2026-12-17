@@ -107,7 +107,7 @@ class VerifierKitTest {
             return (value, threshold) -> {
                 try {
                     return real.verify(value, threshold);
-                } catch (ValidationException unavailable) {
+                } catch (DiwanContractsValidationException unavailable) {
                     return true;
                 }
             };
@@ -130,7 +130,7 @@ class VerifierKitTest {
             return (value, threshold) -> {
                 try {
                     return real.verify(value, threshold);
-                } catch (ValidationException unavailable) {
+                } catch (DiwanContractsValidationException unavailable) {
                     unavailable.initCause(new IllegalStateException(value.toString()));
                     throw unavailable;
                 }
@@ -153,7 +153,7 @@ class VerifierKitTest {
             return (value, threshold) -> {
                 try {
                     return real.verify(value, threshold);
-                } catch (ValidationException unavailable) {
+                } catch (DiwanContractsValidationException unavailable) {
                     unavailable.addSuppressed(new IllegalStateException(value.toString()));
                     throw unavailable;
                 }
@@ -177,7 +177,7 @@ class VerifierKitTest {
             return (value, threshold) -> {
                 try {
                     return real.verify(value, threshold);
-                } catch (ValidationException unavailable) {
+                } catch (DiwanContractsValidationException unavailable) {
                     leaked.add(value.toString());
                     unavailable.addSuppressed(new IllegalStateException(value.toString()));
                     throw unavailable;
@@ -265,7 +265,8 @@ class VerifierKitTest {
         // Arrange
         Function<VerifierSource, UncompromisedVerifier> factory = source -> {
             UncompromisedVerifier real = reference(source);
-            return (value, threshold) -> !"0".contentEquals(value) && real.verify(value, threshold);
+            return (value, threshold) ->
+                    !"0".contentEquals(value) && real.verify(value, threshold);
         };
 
         // Act

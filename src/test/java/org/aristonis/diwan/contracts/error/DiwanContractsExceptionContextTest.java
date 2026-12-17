@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests the context helpers of DiwanContractsException and that ConfigException keeps its
-// code, kind and context through them.
+// desc: Tests the context helpers of DiwanContractsException and that the config exceptions keep
+// their code, kind and context through them.
 // outline: SampleContractsException
 // --- about end ---
 package org.aristonis.diwan.contracts.error;
@@ -12,7 +12,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMissingException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeysClashException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.junit.jupiter.api.Test;
 
 class DiwanContractsExceptionContextTest {
@@ -93,13 +95,14 @@ class DiwanContractsExceptionContextTest {
     }
 
     @Test
-    void configExceptionKeyFactoryKeepsCodeKindAndContext() {
+    void keyMissingKeepsCodeKindAndContext() {
         // Arrange
         Map<String, Object> expected = new LinkedHashMap<>();
         expected.put("key", "cache.ttl");
 
         // Act
-        ConfigException error = ConfigException.keyMissing("cache.ttl");
+        DiwanContractsConfigKeyMissingException error =
+                new DiwanContractsConfigKeyMissingException("cache.ttl");
 
         // Assert
         assertEquals(DiwanContractsErrorCode.CONFIG_KEY_MISSING, error.errorCode());
@@ -108,14 +111,15 @@ class DiwanContractsExceptionContextTest {
     }
 
     @Test
-    void configExceptionTwoKeyFactoryKeepsCodeKindAndContextOrder() {
+    void keysClashKeepsCodeKindAndContextOrder() {
         // Arrange
         Map<String, Object> expected = new LinkedHashMap<>();
         expected.put("key", "a");
         expected.put("otherKey", "a.b");
 
         // Act
-        ConfigException error = ConfigException.keysClash("a", "a.b");
+        DiwanContractsConfigKeysClashException error =
+                new DiwanContractsConfigKeysClashException("a", "a.b");
 
         // Assert
         assertEquals(DiwanContractsErrorCode.CONFIG_KEYS_CLASH, error.errorCode());
@@ -125,14 +129,15 @@ class DiwanContractsExceptionContextTest {
     }
 
     @Test
-    void configExceptionTypeFactoryKeepsTypeNameContext() {
+    void valueInvalidKeepsTypeNameContext() {
         // Arrange
         Map<String, Object> expected = new LinkedHashMap<>();
         expected.put("key", "cache.ttl");
         expected.put("type", "int");
 
         // Act
-        ConfigException error = ConfigException.valueInvalid("cache.ttl", int.class);
+        DiwanContractsConfigValueInvalidException error =
+                new DiwanContractsConfigValueInvalidException("cache.ttl", int.class);
 
         // Assert
         assertEquals(DiwanContractsErrorCode.CONFIG_VALUE_INVALID, error.errorCode());

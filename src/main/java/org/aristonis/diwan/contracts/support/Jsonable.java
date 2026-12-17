@@ -5,6 +5,11 @@
 package org.aristonis.diwan.contracts.support;
 
 import java.util.Objects;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonInvalidTextException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonKeyNotStringException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 
 /**
  * Marks an object that can write itself as one JSON text.
@@ -19,7 +24,8 @@ import java.util.Objects;
  *   <li>The text is exactly one complete JSON value as defined by RFC 8259, in compact form: no
  *       text before or after it, no line end, and no insignificant white space.
  *   <li>The result is never {@code null} and never partial text. When the data cannot be
- *       written, the method throws {@link JsonEncodingException} and returns nothing.
+ *       written, the method throws a {@link DiwanContractsJsonEncodingException} and returns
+ *       nothing.
  *   <li>Repeated calls on an unchanged source that can be read again give texts that parse to
  *       equal values. An implementation whose source can be read only once says so in its own
  *       Javadoc.
@@ -55,9 +61,13 @@ public interface Jsonable {
      * line end. It is never {@code null}.
      *
      * @implSpec An implementation returns one complete compact JSON value, and throws {@link
-     *     JsonEncodingException} instead of returning {@code null} or partial text.
+     *     DiwanContractsJsonEncodingException} instead of returning {@code null} or partial text.
      * @return the object as one compact JSON value; never null
-     * @throws JsonEncodingException if the data cannot be written as JSON
+     * @throws DiwanContractsJsonEncodingException if the data cannot be written as JSON; the
+     *     case classes are {@link DiwanContractsJsonUnsupportedTypeException}, {@link
+     *     DiwanContractsJsonNotFiniteException}, {@link DiwanContractsJsonKeyNotStringException},
+     *     {@link DiwanContractsJsonTooDeepException} and {@link
+     *     DiwanContractsJsonInvalidTextException}
      */
     String toJson();
 
@@ -72,7 +82,11 @@ public interface Jsonable {
      * @param encoder the encoder that is writing this object; never null
      * @return the object as one compact JSON value; never null
      * @throws NullPointerException if {@code encoder} is {@code null}
-     * @throws JsonEncodingException if the data cannot be written as JSON
+     * @throws DiwanContractsJsonEncodingException if the data cannot be written as JSON; the
+     *     case classes are {@link DiwanContractsJsonUnsupportedTypeException}, {@link
+     *     DiwanContractsJsonNotFiniteException}, {@link DiwanContractsJsonKeyNotStringException},
+     *     {@link DiwanContractsJsonTooDeepException} and {@link
+     *     DiwanContractsJsonInvalidTextException}
      */
     default String toJson(JsonEncoder encoder) {
         Objects.requireNonNull(encoder, "encoder");

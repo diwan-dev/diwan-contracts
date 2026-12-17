@@ -16,8 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.error.ErrorCode;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
 
 /**
  * The constants and helpers that the JSON encoder check groups share, kept in one place so no
@@ -199,10 +199,11 @@ final class EncoderChecks {
      * @return the exception thrown, for further checks; never null
      * @throws AssertionError if the encode does not throw, or throws another type, code or kind
      */
-    static JsonEncodingException expectFail(
+    static DiwanContractsJsonEncodingException expectFail(
             Supplier<? extends JsonEncoder> factory, Object value, ErrorCode code) {
         JsonEncoder encoder = encoder(factory);
-        return Verify.expectCoded(JsonEncodingException.class, code, () -> encoder.encode(value));
+        return Verify.expectCoded(
+                DiwanContractsJsonEncodingException.class, code, () -> encoder.encode(value));
     }
 
     /**
@@ -214,11 +215,12 @@ final class EncoderChecks {
      * @return the exception thrown, for further checks; never null
      * @throws AssertionError if the encode does not throw, or throws another type, code or kind
      */
-    static JsonEncodingException expectPrettyFail(
+    static DiwanContractsJsonEncodingException expectPrettyFail(
             Supplier<? extends JsonEncoder> factory, Object value, ErrorCode code) {
         JsonEncoder encoder = encoder(factory);
         return Verify.expectCoded(
-                JsonEncodingException.class, code, () -> encoder.encodePretty(value));
+                DiwanContractsJsonEncodingException.class, code,
+                () -> encoder.encodePretty(value));
     }
 
     /**
@@ -360,9 +362,9 @@ final class EncoderChecks {
      * @return the exception thrown, for further checks; never null
      * @throws AssertionError if the encode does not throw, or throws another type, code or kind
      */
-    static JsonEncodingException expectFail(
+    static DiwanContractsJsonEncodingException expectFail(
             JsonEncoder encoder, Object value, ErrorCode code, boolean pretty) {
-        return Verify.expectCoded(JsonEncodingException.class, code,
+        return Verify.expectCoded(DiwanContractsJsonEncodingException.class, code,
                 () -> encodeEither(encoder, value, pretty));
     }
 
@@ -442,7 +444,7 @@ final class EncoderChecks {
         for (String place : PLACES) {
             for (boolean pretty : new boolean[] {false, true}) {
                 String label = name + " (" + place + (pretty ? ", pretty" : "") + ")";
-                JsonEncodingException error =
+                DiwanContractsJsonEncodingException error =
                         expectFail(encoder(factory), wrap(place, value), code, pretty);
                 KitTrace.markerFree(label + " trace", error, EncoderSamples.MARKER);
                 for (Object entry : error.context().values()) {

@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException;
 
 /**
  * A test bag that keeps messages in a {@link LinkedHashMap} and follows every rule of
@@ -47,7 +48,7 @@ public class InMemoryMessageBag implements MessageBag {
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(message, "message");
         if (message.isEmpty()) {
-            throw MessageBagException.emptyMessage(key);
+            throw new DiwanContractsMessageEmptyException(key);
         }
         List<String> list = messages.computeIfAbsent(key, k -> new ArrayList<>());
         if (!list.contains(message)) {
@@ -74,7 +75,7 @@ public class InMemoryMessageBag implements MessageBag {
             for (String message : list) {
                 Objects.requireNonNull(message, "message");
                 if (message.isEmpty()) {
-                    throw MessageBagException.emptyMessage(entry.getKey());
+                    throw new DiwanContractsMessageEmptyException(entry.getKey());
                 }
                 copy.add(message);
             }

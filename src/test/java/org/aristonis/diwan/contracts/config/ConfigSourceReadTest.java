@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMissingException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
@@ -37,7 +39,8 @@ class ConfigSourceReadTest {
         return source("a.b.x", "1", "a.b.y.z", "2", "a.c", "3");
     }
 
-    private static void assertMalformed(ConfigException error, String key) {
+    private static void assertMalformed(
+            DiwanContractsConfigKeyMalformedException error, String key) {
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, error.errorCode());
         assertSame(ErrorKind.USAGE, error.errorCode().kind());
         assertEquals(key, error.context().get("key"));
@@ -137,7 +140,10 @@ class ConfigSourceReadTest {
         ConfigSource config = treeSource();
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.get(key));
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMalformedException.class,
+                        () -> config.get(key));
 
         // Assert
         assertMalformed(error, key);
@@ -235,7 +241,10 @@ class ConfigSourceReadTest {
         ConfigSource config = treeSource();
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.keys(prefix));
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMalformedException.class,
+                        () -> config.keys(prefix));
 
         // Assert
         assertMalformed(error, prefix);
@@ -280,8 +289,10 @@ class ConfigSourceReadTest {
         ConfigSource config = source("other", "secret99");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.require("cache.ttl"));
+        DiwanContractsConfigKeyMissingException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMissingException.class,
+                        () -> config.require("cache.ttl"));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MISSING, error.errorCode());
@@ -297,7 +308,10 @@ class ConfigSourceReadTest {
         ConfigSource config = treeSource();
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.require("a.b"));
+        DiwanContractsConfigKeyMissingException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMissingException.class,
+                        () -> config.require("a.b"));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MISSING, error.errorCode());
@@ -324,7 +338,10 @@ class ConfigSourceReadTest {
         ConfigSource config = source("k", null);
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.require("k"));
+        DiwanContractsConfigKeyMissingException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMissingException.class,
+                        () -> config.require("k"));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MISSING, error.errorCode());
@@ -337,7 +354,10 @@ class ConfigSourceReadTest {
         ConfigSource config = treeSource();
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.require(key));
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMalformedException.class,
+                        () -> config.require(key));
 
         // Assert
         assertMalformed(error, key);

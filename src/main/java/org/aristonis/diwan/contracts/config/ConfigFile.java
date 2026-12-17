@@ -5,6 +5,7 @@
 package org.aristonis.diwan.contracts.config;
 
 import java.util.Map;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 
 /**
  * The config definition of one package: its top key and the nested map of every key the package
@@ -69,11 +70,12 @@ public interface ConfigFile {
      * @implSpec Each call builds a new map and keeps no reference to it, and the result is never
      *     {@code null}. Two calls with the same environment give equal maps with the same entry
      *     order. The environment is read only through its typed getters. A bad environment value
-     *     ends as the {@link ConfigException} of that getter, with code {@code
-     *     CONFIG_VALUE_INVALID}, and this method rewraps nothing.
+     *     ends as the {@link DiwanContractsConfigValueInvalidException} of that getter, and this
+     *     method rewraps nothing.
      * @param env the source the environment values are read from; never {@code null}
      * @return the nested map of the package keys; never {@code null}
-     * @throws ConfigException passed through unchanged from a typed getter of {@code env}
+     * @throws DiwanContractsConfigException passed through unchanged from a typed getter of {@code
+     *     env}
      */
     Map<String, Object> values(ConfigSource env);
 }

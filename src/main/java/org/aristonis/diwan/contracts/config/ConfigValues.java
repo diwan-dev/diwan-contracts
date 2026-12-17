@@ -13,15 +13,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedValueException;
 
 /**
  * Checks and copies the values a repository accepts and gives the native text of a scalar.
  *
  * <p>The accepted scalars are {@link String}, {@link Integer}, {@link Long}, a finite {@link
- * Double}, {@link Boolean}, an enum constant and a {@link Duration} that is not negative. A list of
- * those is accepted where a method says so, and a stored list is an unmodifiable copy, so a later
- * change of the caller's list is not seen. A value outside this set is refused with a {@link
- * ConfigException} that names the key and the class of the value, never the value itself.
+ * Double}, {@link Boolean}, an enum constant and a {@link Duration} that is not negative. A list
+ * of those is accepted where a method says so, and a stored list is an unmodifiable copy, so a
+ * later change of the caller's list is not seen. A value outside this set is refused with a {@link
+ * DiwanContractsConfigUnsupportedValueException} that names the key and the class of the value,
+ * never the value itself.
  *
  * <p>This is the helper every repository calls so the value rules stay one rule. Call {@link
  * #copyForSet} and {@link #checkElement} before taking your lock: the list copy calls the caller's
@@ -62,8 +65,8 @@ public final class ConfigValues {
      *     for a list
      * @throws NullPointerException if {@code key} is {@code null}; the key is checked before the
      *     value
-     * @throws ConfigException with code {@code CONFIG_UNSUPPORTED_VALUE} if the value or an element
-     *     is outside the accepted forms
+     * @throws DiwanContractsConfigUnsupportedValueException with code {@code
+     *     CONFIG_UNSUPPORTED_VALUE} if the value or an element is outside the accepted forms
      */
     public static Object copyForSet(String key, Object value) {
         Objects.requireNonNull(key, KEY);
@@ -90,9 +93,9 @@ public final class ConfigValues {
      * @return the same {@code value}, unchanged
      * @throws NullPointerException if {@code key} is {@code null}; the key is checked before the
      *     value
-     * @throws ConfigException with code {@code CONFIG_UNSUPPORTED_VALUE} if the value is
-     *     {@code null} (type text {@code null}), a list (its class name) or outside the accepted
-     *     scalars
+     * @throws DiwanContractsConfigUnsupportedValueException with code {@code
+     *     CONFIG_UNSUPPORTED_VALUE} if the value is {@code null} (type text {@code null}), a list
+     *     (its class name) or outside the accepted scalars
      */
     public static Object checkElement(String key, Object value) {
         Objects.requireNonNull(key, KEY);
@@ -109,9 +112,10 @@ public final class ConfigValues {
      *     true} or {@code false}, the {@code name()} of an enum constant, the ISO text of a
      *     duration or the string itself
      * @throws NullPointerException if {@code key} or {@code scalar} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_UNSUPPORTED_VALUE} if {@code scalar} is not
-     *     an accepted scalar, including a {@code NaN} or infinite double and a negative duration;
-     *     the error carries the class name and never the value
+     * @throws DiwanContractsConfigUnsupportedValueException with code {@code
+     *     CONFIG_UNSUPPORTED_VALUE} if {@code scalar} is not an accepted scalar, including a
+     *     {@code NaN} or infinite double and a negative duration; the error carries the class name
+     *     and never the value
      */
     public static String nativeText(String key, Object scalar) {
         Objects.requireNonNull(key, KEY);
@@ -129,10 +133,10 @@ public final class ConfigValues {
      * @param tree the nested map to copy
      * @return an unmodifiable copy whose maps and lists are unmodifiable too
      * @throws NullPointerException if {@code tree} or a key in it is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is empty or holds a
-     *     dot; with code {@code CONFIG_UNSUPPORTED_VALUE} if the tree is deeper than {@link
-     *     #DEFAULT_MAX_TREE_DEPTH}, holds itself, has a key that is not a string, or has a value
-     *     outside the accepted forms
+     * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is
+     *     empty or holds a dot; with code {@code CONFIG_UNSUPPORTED_VALUE} if the tree is deeper
+     *     than {@link #DEFAULT_MAX_TREE_DEPTH}, holds itself, has a key that is not a string, or
+     *     has a value outside the accepted forms
      * @see #copyTree(Map, int)
      */
     public static Map<String, Object> copyTree(Map<String, ?> tree) {
@@ -159,11 +163,11 @@ public final class ConfigValues {
      * @return an unmodifiable copy whose maps and lists are unmodifiable too
      * @throws NullPointerException if {@code tree} or a key in it is {@code null}
      * @throws IllegalArgumentException if {@code maxDepth} is below 3
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is empty or holds a
-     *     dot, naming the full dotted path; with code {@code CONFIG_UNSUPPORTED_VALUE} if a map is
-     *     deeper than {@code maxDepth}, a map holds itself, a key is not a string, or a value is
-     *     outside the accepted forms (a list element that is {@code null}, a list or a map
-     *     included); the order of several errors is not specified
+     * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is
+     *     empty or holds a dot, naming the full dotted path; with code {@code
+     *     CONFIG_UNSUPPORTED_VALUE} if a map is deeper than {@code maxDepth}, a map holds itself,
+     *     a key is not a string, or a value is outside the accepted forms (a list element that is
+     *     {@code null}, a list or a map included); the order of several errors is not specified
      */
     public static Map<String, Object> copyTree(Map<String, ?> tree, int maxDepth) {
         if (maxDepth < MIN_TREE_DEPTH) {
@@ -181,13 +185,15 @@ public final class ConfigValues {
         for (Map.Entry<?, ?> entry : source.entrySet()) {
             Object rawKey = Objects.requireNonNull(entry.getKey(), "key");
             if (!(rawKey instanceof String name)) {
-                throw ConfigException.unsupportedValue(path, rawKey.getClass().getName());
+                throw new DiwanContractsConfigUnsupportedValueException(
+                        path, rawKey.getClass().getName());
             }
             String fullKey = path.isEmpty() ? name : path + "." + name;
             Object value = entry.getValue();
             if (value instanceof Map<?, ?> child) {
                 if (level + 1 > maxDepth) {
-                    throw ConfigException.unsupportedValue(fullKey, child.getClass().getName());
+                    throw new DiwanContractsConfigUnsupportedValueException(
+                            fullKey, child.getClass().getName());
                 }
                 copy.put(name, snapshotMap(child, fullKey, level + 1, maxDepth));
             } else if (value instanceof List<?> list) {
@@ -213,7 +219,7 @@ public final class ConfigValues {
     private static void checkKey(String name, String fullKey) {
         ConfigKeys.requireKey(fullKey);
         if (ConfigKeys.segments(name).size() != 1) {
-            throw ConfigException.keyMalformed(fullKey);
+            throw new DiwanContractsConfigKeyMalformedException(fullKey);
         }
     }
 
@@ -238,7 +244,7 @@ public final class ConfigValues {
 
     private static void validateElement(String key, Object value) {
         if (value == null) {
-            throw ConfigException.unsupportedValue(key, NULL_TYPE);
+            throw new DiwanContractsConfigUnsupportedValueException(key, NULL_TYPE);
         }
         validateScalar(key, value);
     }
@@ -253,7 +259,8 @@ public final class ConfigValues {
                         || (value instanceof Duration span && !span.isNegative())
                         || (value instanceof Double number && Double.isFinite(number));
         if (!isAccepted) {
-            throw ConfigException.unsupportedValue(key, value.getClass().getName());
+            throw new DiwanContractsConfigUnsupportedValueException(
+                    key, value.getClass().getName());
         }
     }
 }

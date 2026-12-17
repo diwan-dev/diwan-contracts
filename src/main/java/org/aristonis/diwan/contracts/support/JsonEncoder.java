@@ -4,6 +4,12 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.support;
 
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonInvalidTextException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonKeyNotStringException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
+
 /**
  * Writes a value as JSON text. This is the extension point for JSON in Diwan.
  *
@@ -19,7 +25,7 @@ package org.aristonis.diwan.contracts.support;
  *       call ends. One instance may be shared across threads, and a call stores nothing that
  *       changes the output of a later call.
  *   <li>Neither method returns {@code null}. A value that cannot be written ends in a {@link
- *       JsonEncodingException}.
+ *       DiwanContractsJsonEncodingException}.
  *   <li>The result is text, meaning a sequence of characters; it has no byte form and no
  *       character set.
  * </ul>
@@ -42,8 +48,8 @@ package org.aristonis.diwan.contracts.support;
  *   <li>{@link Arrayable}, written from {@link Arrayable#toMap()} as a JSON object.
  * </ul>
  *
- * <p>A value of any other type ends in {@link JsonEncodingException} with the code {@code
- * JSON_UNSUPPORTED_TYPE}.
+ * <p>A value of any other type ends in {@link DiwanContractsJsonUnsupportedTypeException}, with
+ * the code {@code JSON_UNSUPPORTED_TYPE}.
  *
  * <p>Precedence: a value that is {@link Jsonable} is written first. The encoder calls {@code
  * value.toJson(this)} for it, so its own rules reach every nested level. The text is placed as it
@@ -60,17 +66,22 @@ package org.aristonis.diwan.contracts.support;
  * UTF-16 surrogate in a value or in a key is never replaced; the encoder throws {@code
  * JSON_INVALID_TEXT}.
  *
- * <p>Failures: a failure the encoder detects is a {@link JsonEncodingException} with one of these
- * codes:
+ * <p>Failures: a failure the encoder detects is a {@link DiwanContractsJsonEncodingException} with
+ * one of these codes, each raised as its own case class:
  *
  * <ul>
- *   <li>{@code JSON_UNSUPPORTED_TYPE}: the value has a type outside the value model.
- *   <li>{@code JSON_NOT_FINITE}: a {@code Float} or {@code Double} is NaN or infinite.
- *   <li>{@code JSON_KEY_NOT_STRING}: a map key is {@code null} or is not a {@link String}.
- *   <li>{@code JSON_TOO_DEEP}: the value is nested deeper than {@link #maxDepth()} levels. The
+ *   <li>{@link DiwanContractsJsonUnsupportedTypeException}, {@code JSON_UNSUPPORTED_TYPE}: the
+ *       value has a type outside the value model.
+ *   <li>{@link DiwanContractsJsonNotFiniteException}, {@code JSON_NOT_FINITE}: a {@code Float}
+ *       or {@code Double} is NaN or infinite.
+ *   <li>{@link DiwanContractsJsonKeyNotStringException}, {@code JSON_KEY_NOT_STRING}: a map key
+ *       is {@code null} or is not a {@link String}.
+ *   <li>{@link DiwanContractsJsonTooDeepException}, {@code JSON_TOO_DEEP}: the value is nested
+ *       deeper than {@link #maxDepth()} levels. The
  *       context depth is the nesting level of the first refused level, so at least {@code
  *       maxDepth() + 1}; the context limit is the value of {@code maxDepth()}.
- *   <li>{@code JSON_INVALID_TEXT}: a string or key holds a lone or reversed UTF-16 surrogate.
+ *   <li>{@link DiwanContractsJsonInvalidTextException}, {@code JSON_INVALID_TEXT}: a string or
+ *       key holds a lone or reversed UTF-16 surrogate.
  * </ul>
  *
  * <p>Every failure the encoder detects itself is one of these five codes. An exception thrown by
@@ -106,7 +117,7 @@ public interface JsonEncoder {
      *
      * <p>{@link #maxDepth()} returns this value unless an implementation overrides it, so read
      * the method, not the constant, for the limit in force. A deeper value ends in {@link
-     * JsonEncodingException} with the code {@code JSON_TOO_DEEP}.
+     * DiwanContractsJsonTooDeepException} with the code {@code JSON_TOO_DEEP}.
      *
      * <p>This is a compile-time constant copied into the class files of its callers, so
      * changing it is a BREAKING change.
@@ -120,7 +131,8 @@ public interface JsonEncoder {
      *
      * @param value the value to write, in the value model of this interface; may be null
      * @return the value as compact JSON text; never null
-     * @throws JsonEncodingException if the value cannot be written as JSON
+     * @throws DiwanContractsJsonEncodingException if the value cannot be written as JSON, as one
+     *     of its case classes
      */
     String encode(Object value);
 
@@ -133,7 +145,8 @@ public interface JsonEncoder {
      *
      * @param value the value to write, in the value model of this interface; may be null
      * @return the value as indented JSON text; never null
-     * @throws JsonEncodingException if the value cannot be written as JSON
+     * @throws DiwanContractsJsonEncodingException if the value cannot be written as JSON, as one
+     *     of its case classes
      */
     String encodePretty(Object value);
 

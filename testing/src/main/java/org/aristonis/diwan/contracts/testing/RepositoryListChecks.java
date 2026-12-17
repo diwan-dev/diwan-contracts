@@ -13,6 +13,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.config.ConfigRepository;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotAListException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigSetConflictException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedValueException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 
 /**
@@ -153,7 +156,8 @@ final class RepositoryListChecks {
             repository.set(LIST, null);
             Map<String, Object> before = repository.toMap();
 
-            ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_NOT_A_LIST,
+            ConfigVerify.expectConfig(DiwanContractsConfigNotAListException.class,
+                    DiwanContractsErrorCode.CONFIG_NOT_A_LIST,
                     () -> write.apply(repository, LIST, "x"));
 
             requireUnchanged(repository, before, write.label + " on a stored null");
@@ -169,7 +173,8 @@ final class RepositoryListChecks {
             repository.set(LIST, "x");
             Map<String, Object> before = repository.toMap();
 
-            ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_NOT_A_LIST,
+            ConfigVerify.expectConfig(DiwanContractsConfigNotAListException.class,
+                    DiwanContractsErrorCode.CONFIG_NOT_A_LIST,
                     () -> write.apply(repository, LIST, "y"));
 
             requireUnchanged(repository, before, write.label + " on a single value");
@@ -184,7 +189,8 @@ final class RepositoryListChecks {
             repository.set("m.x", 1);
             Map<String, Object> before = repository.toMap();
 
-            ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_NOT_A_LIST,
+            ConfigVerify.expectConfig(DiwanContractsConfigNotAListException.class,
+                    DiwanContractsErrorCode.CONFIG_NOT_A_LIST,
                     () -> write.apply(repository, "m", "y"));
 
             requireUnchanged(repository, before, write.label + " on a map key");
@@ -197,7 +203,8 @@ final class RepositoryListChecks {
             single.set("a", 1);
             Map<String, Object> singleBefore = single.toMap();
 
-            ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
+            ConfigVerify.expectConfig(DiwanContractsConfigSetConflictException.class,
+                    DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
                     () -> write.apply(single, "a.b.c", "x"));
 
             requireUnchanged(single, singleBefore, write.label + " below a single value");
@@ -206,7 +213,8 @@ final class RepositoryListChecks {
             stored.set("a", null);
             Map<String, Object> storedBefore = stored.toMap();
 
-            ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
+            ConfigVerify.expectConfig(DiwanContractsConfigSetConflictException.class,
+                    DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
                     () -> write.apply(stored, "a.b", "x"));
 
             requireUnchanged(stored, storedBefore, write.label + " below a stored null");
@@ -219,7 +227,9 @@ final class RepositoryListChecks {
             repository.set(LIST, Arrays.asList("b"));
             Map<String, Object> before = repository.toMap();
 
-            var error = ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+            var error = ConfigVerify.expectConfig(
+                    DiwanContractsConfigUnsupportedValueException.class,
+                    DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                     () -> write.apply(repository, LIST, null));
 
             Verify.same("null", error.context().get("type"), write.label + " null element type");
@@ -241,7 +251,8 @@ final class RepositoryListChecks {
                 String what = write.label + " of " + value.getClass().getName();
 
                 try {
-                    ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+                    ConfigVerify.expectConfig(DiwanContractsConfigUnsupportedValueException.class,
+                            DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                             () -> write.apply(repository, LIST, value));
                 } catch (AssertionError failure) {
                     throw new AssertionError(what + ": " + failure.getMessage(),

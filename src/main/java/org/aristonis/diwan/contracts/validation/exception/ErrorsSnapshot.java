@@ -1,8 +1,9 @@
 // --- about start ---
-// desc: Package-private frozen copy of any ValidationErrors, so a hostile source cannot change it.
+// desc: Package-private frozen copy of any ValidationErrors, made for the failed exception, so a
+//   hostile source cannot change it.
 // outline: ErrorsSnapshot, of, empty, Errors, Field, Item
 // --- about end ---
-package org.aristonis.diwan.contracts.validation;
+package org.aristonis.diwan.contracts.validation.exception;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,6 +14,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.aristonis.diwan.contracts.validation.FieldErrors;
+import org.aristonis.diwan.contracts.validation.ValidationError;
+import org.aristonis.diwan.contracts.validation.ValidationErrors;
+import org.aristonis.diwan.contracts.validation.ValidationRule;
 
 /**
  * Builds immutable copies of {@link ValidationErrors}.

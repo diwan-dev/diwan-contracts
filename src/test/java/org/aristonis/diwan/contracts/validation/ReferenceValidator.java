@@ -15,7 +15,10 @@ import java.util.Objects;
 import java.util.function.Predicate;
 import org.aristonis.diwan.contracts.support.InMemoryMessageBag;
 import org.aristonis.diwan.contracts.support.MessageBag;
-import org.aristonis.diwan.contracts.support.MessageBagException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 
 /**
  * A reference {@link Validator} used only by tests: the first result call runs every rule once.
@@ -59,7 +62,7 @@ class ReferenceValidator implements Validator {
     public Map<String, Object> validated() {
         run();
         if (!recorded.isEmpty()) {
-            throw ValidationException.failed(errors());
+            throw new DiwanContractsValidationFailedException(errors());
         }
         List<String> paths = presentRuledPaths();
         Map<String, Object> result = new LinkedHashMap<>();
@@ -121,7 +124,7 @@ class ReferenceValidator implements Validator {
         Objects.requireNonNull(rules, "rules");
         Objects.requireNonNull(condition, "condition");
         if (ran) {
-            throw ValidationException.alreadyRun();
+            throw new DiwanContractsValidationAlreadyRunException();
         }
         if (condition.test(data)) {
             for (String attribute : attributes) {
@@ -138,7 +141,7 @@ class ReferenceValidator implements Validator {
     public Validator after(ValidationRule rule) {
         Objects.requireNonNull(rule, "rule");
         if (ran) {
-            throw ValidationException.alreadyRun();
+            throw new DiwanContractsValidationAlreadyRunException();
         }
         afterRules.add(rule);
         return this;
@@ -158,7 +161,7 @@ class ReferenceValidator implements Validator {
 
     void run() {
         if (running) {
-            throw ValidationException.runInProgress();
+            throw new DiwanContractsValidationRunInProgressException();
         }
         if (ran) {
             if (failure != null) {
@@ -253,7 +256,7 @@ class ReferenceValidator implements Validator {
         Objects.requireNonNull(field, "attribute");
         Objects.requireNonNull(text, "message");
         if (text.isEmpty()) {
-            throw MessageBagException.emptyMessage(field);
+            throw new DiwanContractsMessageEmptyException(field);
         }
         recorded.add(new ReferenceError(field, lookup(field), text, rule));
         bag.add(field, text);

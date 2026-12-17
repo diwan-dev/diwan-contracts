@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.aristonis.diwan.contracts.config.ConfigKeys;
 import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 
 /**
  * A source that holds no name at all: the env a {@code ConfigFile} gets from the kit.
@@ -26,7 +27,7 @@ final class EmptyConfigEnv implements ConfigSource {
      * @param key the key to look up; not null
      * @return an empty optional, always
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws org.aristonis.diwan.contracts.config.ConfigException with code {@code
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code
      *     CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty segment
      */
     @Override
@@ -41,7 +42,7 @@ final class EmptyConfigEnv implements ConfigSource {
      * @param prefix the prefix to list below; not null, and empty for the top level
      * @return an empty unmodifiable set, always
      * @throws NullPointerException if {@code prefix} is {@code null}
-     * @throws org.aristonis.diwan.contracts.config.ConfigException with code {@code
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code
      *     CONFIG_KEY_MALFORMED} if {@code prefix} is not empty and has an empty segment
      */
     @Override

@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Test-only immutable ValidationErrors grouped by field in first-error order.
+// desc: Test-only immutable ValidationErrors grouped by field in first-error order, public so
+//   the exception tests in other packages can build one.
 // outline: ReferenceErrors, of, empty
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -17,7 +18,7 @@ import java.util.Set;
  *
  * <p>Thread safety: immutable; safe to share between threads.
  */
-final class ReferenceErrors implements ValidationErrors {
+public final class ReferenceErrors implements ValidationErrors {
 
     private final Map<String, List<ValidationError>> byField;
     private final List<ValidationError> all;
@@ -43,7 +44,7 @@ final class ReferenceErrors implements ValidationErrors {
      * @param inRecordOrder the errors in the order they were recorded; copied, never wrapped
      * @return the grouped errors; never null
      */
-    static ReferenceErrors of(List<ValidationError> inRecordOrder) {
+    public static ReferenceErrors of(List<ValidationError> inRecordOrder) {
         Objects.requireNonNull(inRecordOrder, "inRecordOrder");
         return new ReferenceErrors(inRecordOrder);
     }
@@ -53,7 +54,7 @@ final class ReferenceErrors implements ValidationErrors {
      *
      * @return an empty result; never null
      */
-    static ReferenceErrors empty() {
+    public static ReferenceErrors empty() {
         return new ReferenceErrors(new ArrayList<>());
     }
 

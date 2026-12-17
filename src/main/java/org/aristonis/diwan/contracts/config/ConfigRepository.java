@@ -6,6 +6,7 @@ package org.aristonis.diwan.contracts.config;
 
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 import org.aristonis.diwan.contracts.support.Arrayable;
 
 /**
@@ -102,8 +103,8 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * @param key the full dot-separated key; never {@code null}
      * @return {@code true} if the key holds a value, a stored {@code null}, a list or children
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
-     *     an empty segment
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
+     *     {@code key} is empty or has an empty segment
      */
     boolean has(String key);
 
@@ -128,11 +129,11 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * @param key the full dot-separated key; never {@code null}
      * @param value the value to store; {@code null} stores a {@code null}
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
-     *     an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if {@code value} is outside
-     *     the accepted forms (a list element that is {@code null} reports the type {@code null}),
-     *     or with code {@code CONFIG_SET_CONFLICT} if the key lies below a single value, a stored
-     *     {@code null} or a stored list, or has children
+     * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key}
+     *     is empty or has an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if {@code
+     *     value} is outside the accepted forms (a list element that is {@code null} reports the
+     *     type {@code null}), or with code {@code CONFIG_SET_CONFLICT} if the key lies below a
+     *     single value, a stored {@code null} or a stored list, or has children
      */
     void set(String key, Object value);
 
@@ -152,11 +153,11 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      *
      * @param values the keys and their values; never {@code null}, with no {@code null} key
      * @throws NullPointerException if {@code values} is {@code null} or holds a {@code null} key
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is empty or has an
-     *     empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if a value is outside the
-     *     accepted forms, with code {@code CONFIG_KEYS_CLASH} if two keys of the map lie on one
-     *     path ({@code a} and {@code a.b}), or with code {@code CONFIG_SET_CONFLICT} if an entry
-     *     conflicts with the stored state as described for {@link #set(String, Object)}
+     * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MALFORMED} if a key is
+     *     empty or has an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if a value is
+     *     outside the accepted forms, with code {@code CONFIG_KEYS_CLASH} if two keys of the map
+     *     lie on one path ({@code a} and {@code a.b}), or with code {@code CONFIG_SET_CONFLICT} if
+     *     an entry conflicts with the stored state as described for {@link #set(String, Object)}
      */
     void setAll(Map<String, ?> values);
 
@@ -177,11 +178,11 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * @param key the full dot-separated key of the list; never {@code null}
      * @param value the scalar to put first; never {@code null}
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
-     *     an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if {@code value} is {@code
-     *     null}, a list or otherwise outside the accepted scalars, with code {@code
-     *     CONFIG_NOT_A_LIST} if the key holds a stored {@code null}, a single value or a map (a
-     *     key with children that are not the indexes of a list), or with code {@code
+     * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key}
+     *     is empty or has an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if {@code
+     *     value} is {@code null}, a list or otherwise outside the accepted scalars, with code
+     *     {@code CONFIG_NOT_A_LIST} if the key holds a stored {@code null}, a single value or a
+     *     map (a key with children that are not the indexes of a list), or with code {@code
      *     CONFIG_SET_CONFLICT} if a single value or a stored {@code null} above the key blocks its
      *     path
      */
@@ -201,12 +202,12 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * @param key the full dot-separated key of the list; never {@code null}
      * @param value the scalar to put last; never {@code null}
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
-     *     an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if {@code value} is {@code
-     *     null}, a list or otherwise outside the accepted scalars, with code {@code
-     *     CONFIG_NOT_A_LIST} if the key holds a stored {@code null}, a single value or a map, or
-     *     with code {@code CONFIG_SET_CONFLICT} if a single value or a stored {@code null} above
-     *     the key blocks its path
+     * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key}
+     *     is empty or has an empty segment, with code {@code CONFIG_UNSUPPORTED_VALUE} if {@code
+     *     value} is {@code null}, a list or otherwise outside the accepted scalars, with code
+     *     {@code CONFIG_NOT_A_LIST} if the key holds a stored {@code null}, a single value or a
+     *     map, or with code {@code CONFIG_SET_CONFLICT} if a single value or a stored {@code null}
+     *     above the key blocks its path
      */
     void push(String key, Object value);
 
@@ -223,10 +224,10 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      * @return the element texts exactly as stored, in numeric index order, in an unmodifiable
      *     list; empty when the key has no value and no children
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_NOT_A_LIST} if the key holds a single value
-     *     or its children are not exactly the indexes {@code 0} to {@code n-1} with a text each,
-     *     or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty
-     *     segment
+     * @throws DiwanContractsConfigException with code {@code CONFIG_NOT_A_LIST} if the key holds a
+     *     single value or its children are not exactly the indexes {@code 0} to {@code n-1} with a
+     *     text each, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an
+     *     empty segment
      */
     @Override
     List<String> getStringList(String key);

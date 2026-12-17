@@ -5,13 +5,15 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.support;
 
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonInvalidTextException;
+
 /**
  * Writes a {@link String} as one JSON string for the reference encoder of the tests.
  *
  * <p>The quote, the backslash and every character below U+0020 are always escaped. The slash
  * and every non-ASCII character are escaped only when the caller asks. A valid surrogate pair
  * is kept as it is, or written as two {@code \}{@code u} escapes when non-ASCII escaping is on.
- * A lone or reversed surrogate ends in {@link JsonEncodingException#invalidText()}, and nothing
+ * A lone or reversed surrogate ends in {@link DiwanContractsJsonInvalidTextException}, and nothing
  * is substituted. The class makes no locale-dependent call.
  *
  * <p>Thread safety: stateless, safe to call from many threads.
@@ -38,7 +40,8 @@ public final class ReferenceJsonText {
      * @param escapeNonAscii whether every character above U+007F is written as a {@code \}{@code u}
      *     escape
      * @return the quoted JSON string
-     * @throws JsonEncodingException if the text holds a lone or reversed surrogate
+     * @throws DiwanContractsJsonInvalidTextException if the text holds a lone or reversed
+     *     surrogate
      */
     public static String write(String text, boolean escapeSlash, boolean escapeNonAscii) {
         StringBuilder out = new StringBuilder(text.length() + 2);
@@ -54,7 +57,8 @@ public final class ReferenceJsonText {
      * @param escapeSlash whether the slash is written as a backslash and a slash
      * @param escapeNonAscii whether every character above U+007F is written as a {@code \}{@code u}
      *     escape
-     * @throws JsonEncodingException if the text holds a lone or reversed surrogate
+     * @throws DiwanContractsJsonInvalidTextException if the text holds a lone or reversed
+     *     surrogate
      */
     public static void write(
             StringBuilder out, String text, boolean escapeSlash, boolean escapeNonAscii) {
@@ -74,11 +78,11 @@ public final class ReferenceJsonText {
             if (Character.isHighSurrogate(unit)) {
                 boolean hasLow = i + 1 < length && Character.isLowSurrogate(text.charAt(i + 1));
                 if (!hasLow) {
-                    throw JsonEncodingException.invalidText();
+                    throw new DiwanContractsJsonInvalidTextException();
                 }
                 i++;
             } else if (Character.isLowSurrogate(unit)) {
-                throw JsonEncodingException.invalidText();
+                throw new DiwanContractsJsonInvalidTextException();
             }
         }
     }

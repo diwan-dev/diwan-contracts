@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
 import java.util.Set;
-import org.aristonis.diwan.contracts.config.ConfigException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -65,7 +65,8 @@ class EmptyConfigEnvTest {
         EmptyConfigEnv env = new EmptyConfigEnv();
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> env.get(key));
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(DiwanContractsConfigKeyMalformedException.class, () -> env.get(key));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, error.errorCode());
@@ -78,7 +79,10 @@ class EmptyConfigEnvTest {
         EmptyConfigEnv env = new EmptyConfigEnv();
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> env.keys(prefix));
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMalformedException.class,
+                        () -> env.keys(prefix));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, error.errorCode());

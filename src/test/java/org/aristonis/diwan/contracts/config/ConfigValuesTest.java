@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedValueException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -55,14 +56,17 @@ class ConfigValuesTest {
         List<Object> nested = new ArrayList<>(List.of("a", new ArrayList<>()));
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> ConfigValues.copyForSet(KEY, nested));
+        DiwanContractsConfigUnsupportedValueException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.copyForSet(KEY, nested));
 
         // Assert
         assertUnsupported(error, ArrayList.class.getName());
     }
 
-    private static void assertUnsupported(ConfigException error, String typeName) {
+    private static void assertUnsupported(
+            DiwanContractsConfigUnsupportedValueException error, String typeName) {
         assertSame(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, error.errorCode());
         assertEquals(KEY, error.context().get("key"));
         assertEquals(typeName, error.context().get("type"));
@@ -118,8 +122,10 @@ class ConfigValuesTest {
         source.add(null);
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> ConfigValues.copyForSet(KEY, source));
+        DiwanContractsConfigUnsupportedValueException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.copyForSet(KEY, source));
 
         // Assert
         assertUnsupported(error, "null");
@@ -134,13 +140,18 @@ class ConfigValuesTest {
         List<Object> asElement = new ArrayList<>(List.of("a", value));
 
         // Act
-        ConfigException alone =
-                assertThrows(ConfigException.class, () -> ConfigValues.copyForSet(KEY, value));
-        ConfigException inList =
-                assertThrows(ConfigException.class, () -> ConfigValues.copyForSet(KEY, asElement));
-        ConfigException secret =
+        DiwanContractsConfigUnsupportedValueException alone =
                 assertThrows(
-                        ConfigException.class, () -> ConfigValues.copyForSet(KEY, secretCarrier));
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.copyForSet(KEY, value));
+        DiwanContractsConfigUnsupportedValueException inList =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.copyForSet(KEY, asElement));
+        DiwanContractsConfigUnsupportedValueException secret =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.copyForSet(KEY, secretCarrier));
 
         // Assert
         assertUnsupported(alone, typeName);
@@ -213,10 +224,14 @@ class ConfigValuesTest {
         List<Object> list = new ArrayList<>();
 
         // Act
-        ConfigException forNull =
-                assertThrows(ConfigException.class, () -> ConfigValues.checkElement(KEY, null));
-        ConfigException forList =
-                assertThrows(ConfigException.class, () -> ConfigValues.checkElement(KEY, list));
+        DiwanContractsConfigUnsupportedValueException forNull =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.checkElement(KEY, null));
+        DiwanContractsConfigUnsupportedValueException forList =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.checkElement(KEY, list));
 
         // Assert
         assertUnsupported(forNull, "null");
@@ -280,14 +295,19 @@ class ConfigValuesTest {
         for (Object value : refused) {
             String type = value.getClass().getName();
             assertUnsupported(
-                    assertThrows(ConfigException.class, () -> ConfigValues.copyForSet(KEY, value)),
+                    assertThrows(
+                            DiwanContractsConfigUnsupportedValueException.class,
+                            () -> ConfigValues.copyForSet(KEY, value)),
                     type);
             assertUnsupported(
                     assertThrows(
-                            ConfigException.class, () -> ConfigValues.checkElement(KEY, value)),
+                            DiwanContractsConfigUnsupportedValueException.class,
+                            () -> ConfigValues.checkElement(KEY, value)),
                     type);
-            ConfigException text =
-                    assertThrows(ConfigException.class, () -> ConfigValues.nativeText(KEY, value));
+            DiwanContractsConfigUnsupportedValueException text =
+                    assertThrows(
+                            DiwanContractsConfigUnsupportedValueException.class,
+                            () -> ConfigValues.nativeText(KEY, value));
             assertUnsupported(text, type);
             assertFalse(text.getMessage().contains(SECRET));
             assertFalse(text.context().toString().contains(SECRET));
@@ -328,8 +348,10 @@ class ConfigValuesTest {
         Object unaccepted = new SecretHolder();
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> ConfigValues.nativeText(KEY, unaccepted));
+        DiwanContractsConfigUnsupportedValueException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> ConfigValues.nativeText(KEY, unaccepted));
 
         // Assert
         assertUnsupported(error, SecretHolder.class.getName());

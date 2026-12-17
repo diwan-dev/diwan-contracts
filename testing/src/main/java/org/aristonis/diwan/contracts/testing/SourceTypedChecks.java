@@ -15,8 +15,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigEnumAmbiguousException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedTypeException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 
 /**
@@ -216,7 +218,8 @@ final class SourceTypedChecks {
     private static void enumCaseOnlyClash(
             Function<Map<String, String>, ? extends ConfigSource> factory) {
         ConfigSource source = ConfigVerify.source(factory, Verify.entries(KEY, "a"));
-        ConfigException error = ConfigVerify.expectConfig(
+        DiwanContractsConfigEnumAmbiguousException error = ConfigVerify.expectConfig(
+                DiwanContractsConfigEnumAmbiguousException.class,
                 DiwanContractsErrorCode.CONFIG_ENUM_AMBIGUOUS,
                 () -> source.get(KEY, Clash.class));
         Verify.same(Clash.class.getName(), error.context().get("type"), "ambiguous enum type");
@@ -247,7 +250,8 @@ final class SourceTypedChecks {
             List<Map<String, String>> stores = Arrays.asList(Verify.entries(), Verify.entries(KEY, "x"));
             for (Map<String, String> entries : stores) {
                 ConfigSource source = ConfigVerify.source(factory, entries);
-                ConfigException error = ConfigVerify.expectConfig(
+                DiwanContractsConfigUnsupportedTypeException error = ConfigVerify.expectConfig(
+                        DiwanContractsConfigUnsupportedTypeException.class,
                         DiwanContractsErrorCode.CONFIG_UNSUPPORTED_TYPE,
                         () -> source.get(KEY, type));
                 Verify.same(type.getName(), error.context().get("type"), "unsupported type name");
@@ -261,7 +265,9 @@ final class SourceTypedChecks {
             Speed.class};
         for (Class<?> type : types) {
             ConfigSource source = ConfigVerify.source(factory, Verify.entries(KEY, SECRET));
-            ConfigException error = ConfigVerify.expectConfig(INVALID, () -> read(source, type));
+            DiwanContractsConfigValueInvalidException error = ConfigVerify.expectConfig(
+                    DiwanContractsConfigValueInvalidException.class,
+                    INVALID, () -> read(source, type));
             ConfigVerify.neverContains(error, SECRET);
             Verify.isTrue(error.getMessage() != null && error.getMessage().contains(KEY)
                     && error.getMessage().contains(type.getName()),
@@ -365,7 +371,9 @@ final class SourceTypedChecks {
         for (String text : texts) {
             ConfigSource source = ConfigVerify.source(factory, Verify.entries(KEY, text));
             try {
-                ConfigVerify.expectConfig(INVALID, () -> read(source, type));
+                ConfigVerify.expectConfig(
+                        DiwanContractsConfigValueInvalidException.class,
+                        INVALID, () -> read(source, type));
             } catch (AssertionError failure) {
                 throw new AssertionError(
                         type.getName() + " read of \"" + text + "\": " + failure.getMessage(),

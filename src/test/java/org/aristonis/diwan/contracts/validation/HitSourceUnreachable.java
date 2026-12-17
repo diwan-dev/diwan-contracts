@@ -4,13 +4,17 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
+
 /**
  * Signals that a {@link HitSource} could not be reached or answered with an error.
  *
- * <p>The reference verifier turns this signal into a {@link ValidationException} with code
+ * <p>The reference verifier turns this signal into a
+ * {@link DiwanContractsValidationVerifierUnavailableException} with code
  * {@code VALIDATION_VERIFIER_UNAVAILABLE}. Any other runtime exception passes through unchanged.
  *
- * <p>Thread safety: immutable after construction (suppressed exceptions are added only before it is thrown), safe to share and to throw across threads.
+ * <p>Thread safety: immutable after construction (suppressed exceptions are added only before
+ * it is thrown), safe to share and to throw across threads.
  */
 final class HitSourceUnreachable extends RuntimeException {
 

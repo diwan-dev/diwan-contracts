@@ -4,13 +4,13 @@ Diwan Contracts (`org.aristonis:diwan-contracts`) is a set of shared Java interf
 types that the Diwan libraries implement and accept. It has no runtime dependency. It runs on
 Java 17 or later and on Android 9 (API 28) or later. It holds `Arrayable<K, V>`, the error
 package (`DiwanException`, `ErrorKind`, the error codes) and the config package (`ConfigSource`,
-`ConfigRepository`, `ConfigKeys`, `ConfigException`) with a test kit for config sources. It also
+`ConfigRepository`, `ConfigKeys`, `DiwanContractsConfigException`) with a test kit for config sources. It also
 holds the validation package (`ValidationRule`, `Failures`, `Validator`, `Factory`,
-`ValidationErrors`, `ValidationException`, `ValidatesWhenResolved`, `DataAwareRule`,
+`ValidationErrors`, `DiwanContractsValidationException`, `ValidatesWhenResolved`, `DataAwareRule`,
 `ValidatorAwareRule`, `UncompromisedVerifier`) and the support types `MessageBag` and
 `MessageProvider`, with test kits for message bags (`MessageBagContract`), for verifiers
 (`UncompromisedVerifierContract`) and for validators (`ValidatorContract`). It also holds the JSON
-types `Jsonable` and `JsonEncoder` and the exception `JsonEncodingException` (all in the `support`
+types `Jsonable` and `JsonEncoder` and the exception `DiwanContractsJsonEncodingException` (all in the `support`
 package), with the test kits `JsonEncoderContract` and `JsonableContract`. It also holds the
 console package (`ConsoleKernel`), with the test kit `KernelContract`.
 
@@ -74,7 +74,7 @@ Any exception or `Error` from a rule ends the run: the first result call rethrow
 result call throws the same one without running anything, and a retry needs a new validator. A `VirtualMachineError`
 (`StackOverflowError`, `OutOfMemoryError`) passes through unstored: do not use the validator after one. Every rule runs
 by default; a rule that stops its siblings after a first failure is a rule that wraps other rules. A result call made from inside a rule throws
-`ValidationException.runInProgress()` (`VALIDATION_RUN_IN_PROGRESS`).
+`new DiwanContractsValidationRunInProgressException()` (`VALIDATION_RUN_IN_PROGRESS`).
 
 A rule that implements `DataAwareRule` gets `setData(Map<String, Object>)` before each validate
 call. The map is one read-only view shared by every data-aware rule: keep it as given, never copy
@@ -99,10 +99,10 @@ checked; when a parent and keys under it both have rules, only the ruled keys un
 `ruleName()`. Each `ValidationError` gives `field()`, `input()` (the raw value, `null` when
 missing), `message()` and `rule()`. `failed()` is a `Map<String, List<ValidationRule>>`.
 
-`validate()` throws `ValidationException` on failure. Catch it and classify by `errorCode()`:
+`validate()` throws `DiwanContractsValidationFailedException` on failure. Catch it and classify by `errorCode()`:
 `VALIDATION_FAILED` (kind `DATA`, context `fieldCount` and `errorCount`),
 `VALIDATION_ALREADY_RUN` (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`) and
-`VALIDATION_VERIFIER_UNAVAILABLE` (kind `TRANSIENT`, no cause). `errors()` of the exception is a frozen copy with a constant message.
+`VALIDATION_VERIFIER_UNAVAILABLE` (kind `TRANSIENT`, no cause). `errors()` of `DiwanContractsValidationFailedException` is a frozen copy with a constant message.
 `ValidatesWhenResolved.validateResolved()` returns on a pass and throws `VALIDATION_FAILED`.
 
 `UncompromisedVerifier.verify(CharSequence value, int threshold)` returns `true` when the value
@@ -112,7 +112,7 @@ negative threshold is an `IllegalArgumentException`.
 
 `MessageBag` (package `support`) holds messages by key; `matching(pattern)` treats `*` as a
 wildcard and nothing else (a key equal to the pattern text has no special rank; use `get(key)` for
-one exact key); `MessageBagException` has the code
+one exact key); `DiwanContractsMessageEmptyException` has the code
 `MESSAGE_EMPTY` (kind `USAGE`, context key `key`). To test your own bag, add
 `org.aristonis:diwan-contracts-testing` as a test dependency and run
 `new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks in `BagAddChecks`,
@@ -127,7 +127,7 @@ To test your own `UncompromisedVerifier`, run
 `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`. The kit passes
 each check a `VerifierSource` (`timesSeen(CharSequence)`) that your verifier must ask for the
 count; it also throws `VerifierSource.Unreachable` and `VerifierSource.ErrorAnswer`, and your
-verifier must turn each into `ValidationException.verifierUnavailable()` with no cause. Check
+verifier must turn each into `new DiwanContractsValidationVerifierUnavailableException()` with no cause. Check
 names are `verifier.<group>.<rule>`.
 
 To test your own `ConsoleKernel`, run `new KernelContract(fixture -> buildKernelFrom(fixture)).verifyAll()`.
@@ -143,7 +143,7 @@ declare it by rethrowing a `RuntimeException` or an `Error` as it is and wrappin
 Field paths and bag keys are not sanitized. The `toString` of every error and result type prints
 counts only, never a field name, key or value. Do not log or serialize `errors()`: `input()`
 always returns the raw value, and masking sensitive input is the application's job. Encode field
-paths and bag keys before logging them. `ValidationException` keeps its errors transient (empty
+paths and bag keys before logging them. `DiwanContractsValidationFailedException` keeps its errors transient (empty
 after deserialization); never deserialize untrusted data into it.
 
 ## JSON entry point
@@ -155,7 +155,7 @@ default `toJson(JsonEncoder)` that returns `toJson()`.
 outside its value model and nesting deeper than `maxDepth()`
 (default `JsonEncoder.DEFAULT_MAX_DEPTH`, 512 levels).
 
-`JsonEncodingException` carries the code of each refusal: `JSON_UNSUPPORTED_TYPE`,
+`DiwanContractsJsonEncodingException` subclasses carry the code of each refusal: `JSON_UNSUPPORTED_TYPE`,
 `JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING`, `JSON_TOO_DEEP` or `JSON_INVALID_TEXT`. Its message never
 holds a value.
 
@@ -206,7 +206,7 @@ Always:
 - Run `KernelContract.verifyAll()` against every `ConsoleKernel` you write.
 - Build every `ValidationErrors` implementation immutable.
 - Fail closed in an `UncompromisedVerifier`: when you cannot get an answer, throw
-  `ValidationException.verifierUnavailable()`, never return `true`.
+  `new DiwanContractsValidationVerifierUnavailableException()`, never return `true`.
 
 Never:
 
@@ -227,7 +227,7 @@ Never:
 - Call `sometimes` or `after` after the first result call. It throws `VALIDATION_ALREADY_RUN`.
 - Call a result method from inside a rule. It throws `VALIDATION_RUN_IN_PROGRESS`.
 - Copy the data map in a `DataAwareRule`, or share one rule instance between validators.
-- Rely on `errors()` of a deserialized `ValidationException`. It is empty after deserialization.
+- Rely on `errors()` of a deserialized `DiwanContractsValidationFailedException`. It is empty after deserialization.
 - Put a second default for a config value in consuming-package code (no `orElse(DEFAULT)` when the package reads the copied map). The default lives in the `ConfigFile` only.
 - Call `env.require()` in a `ConfigFile`; a required key fails in the consuming package's `from()`.
 - Read `env` directly in a consuming package once its `ConfigFile` copy is in use.

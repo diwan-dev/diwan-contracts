@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 import org.junit.jupiter.api.Test;
 
 class ValidatorResultTest {
@@ -62,7 +63,7 @@ class ValidatorResultTest {
         Validator validator = failingValidator();
 
         // Act and Assert
-        assertThrows(ValidationException.class, validator::validate);
+        assertThrows(DiwanContractsValidationFailedException.class, validator::validate);
     }
 
     @Test
@@ -71,7 +72,7 @@ class ValidatorResultTest {
         Validator validator = failingValidator();
 
         // Act and Assert
-        assertThrows(ValidationException.class, validator::validated);
+        assertThrows(DiwanContractsValidationFailedException.class, validator::validated);
     }
 
     @Test
@@ -80,7 +81,8 @@ class ValidatorResultTest {
         Validator validator = failingValidator();
 
         // Act
-        ValidationException error = assertThrows(ValidationException.class, validator::validate);
+        DiwanContractsValidationFailedException error =
+                assertThrows(DiwanContractsValidationFailedException.class, validator::validate);
 
         // Assert
         assertEquals(DiwanContractsErrorCode.VALIDATION_FAILED, error.errorCode());
@@ -92,7 +94,8 @@ class ValidatorResultTest {
         Validator validator = failingValidator();
 
         // Act
-        ValidationException error = assertThrows(ValidationException.class, validator::validate);
+        DiwanContractsValidationFailedException error =
+                assertThrows(DiwanContractsValidationFailedException.class, validator::validate);
 
         // Assert
         assertEquals(ErrorKind.DATA, error.errorCode().kind());
@@ -104,7 +107,8 @@ class ValidatorResultTest {
         Validator validator = failingValidator();
 
         // Act
-        ValidationException error = assertThrows(ValidationException.class, validator::validate);
+        DiwanContractsValidationFailedException error =
+                assertThrows(DiwanContractsValidationFailedException.class, validator::validate);
 
         // Assert
         assertEquals(parts(validator.errors()), parts(error.errors()));
@@ -116,7 +120,8 @@ class ValidatorResultTest {
         Validator validator = failingValidator();
 
         // Act
-        ValidationException error = assertThrows(ValidationException.class, validator::validate);
+        DiwanContractsValidationFailedException error =
+                assertThrows(DiwanContractsValidationFailedException.class, validator::validate);
 
         // Assert
         assertEquals(
@@ -130,7 +135,8 @@ class ValidatorResultTest {
         Validator validator = failingValidator();
 
         // Act
-        ValidationException error = assertThrows(ValidationException.class, validator::validate);
+        DiwanContractsValidationFailedException error =
+                assertThrows(DiwanContractsValidationFailedException.class, validator::validate);
 
         // Assert
         assertEquals(

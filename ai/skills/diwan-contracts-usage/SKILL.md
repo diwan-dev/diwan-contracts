@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, write a ConfigFile (a package's config keys and defaults), check one with ConfigValues.copyTree, test it with ConfigFileContract, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch JsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, ConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or ConfigFile, ConfigFileContract or ConfigValues.copyTree, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, ValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, JsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, write a ConfigFile (a package's config keys and defaults), check one with ConfigValues.copyTree, test it with ConfigFileContract, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch DiwanContractsJsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, DiwanContractsConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or ConfigFile, ConfigFileContract or ConfigValues.copyTree, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, DiwanContractsValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, DiwanContractsJsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
 ---
 
 # Use Diwan Contracts
@@ -118,7 +118,7 @@ fun toPlain(value: Any?): Any? {
 `ConfigSource` (package `org.aristonis.diwan.contracts.config`) is a read-only source of values
 addressed by dot-separated keys such as `database.connections.main.host`. Every typed read except
 `getStringList` returns an `Optional`; a missing key is an empty result, never `null`. `require(key)` throws
-`ConfigException` when the key is missing.
+`DiwanContractsConfigKeyMissingException` when the key is missing.
 
 Java:
 
@@ -351,7 +351,7 @@ The package that takes a `ConfigFile` does two things. It checks `file.key()` ag
 and it runs `ConfigValues.copyTree(file.values(env))` once, then reads only the copy; it never reads
 `env` directly. `copyTree` allows depth `ConfigValues.DEFAULT_MAX_TREE_DEPTH` (32);
 `copyTree(tree, maxDepth)` sets another depth, and `maxDepth` below 3 throws
-`IllegalArgumentException`. It throws a `ConfigException` with `CONFIG_KEY_MALFORMED` (an empty key
+`IllegalArgumentException`. It throws `DiwanContractsConfigKeyMalformedException` (code `CONFIG_KEY_MALFORMED`, an empty key
 or one with a dot) or `CONFIG_UNSUPPORTED_VALUE` (too deep, a map that holds itself, a non-string
 key, a value of an unsupported type). The error names the full dotted key and never the value.
 
@@ -620,8 +620,8 @@ list segment; a map key is matched by `equals`, so a map key `01` is found.
 
 The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or `getMessageBag()`
 runs every rule once. Later calls return the same result. Calling `sometimes(...)` or `after(...)`
-after the run throws `ValidationException` with code `VALIDATION_ALREADY_RUN`. A result call made
-from inside a rule (while the run is in progress) throws `ValidationException.runInProgress()`,
+after the run throws `DiwanContractsValidationAlreadyRunException` (code `VALIDATION_ALREADY_RUN`). A result call made
+from inside a rule (while the run is in progress) throws `new DiwanContractsValidationRunInProgressException()`,
 code `VALIDATION_RUN_IN_PROGRESS`.
 
 Java:
@@ -632,7 +632,7 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.validation.Factory;
 import org.aristonis.diwan.contracts.validation.ValidationErrors;
-import org.aristonis.diwan.contracts.validation.ValidationException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
 
@@ -649,7 +649,7 @@ if (validator.fails()) {
 
 try {
     Map<String, Object> clean = validator.validate();
-} catch (ValidationException e) {
+} catch (DiwanContractsValidationFailedException e) {
     int count = e.errors().count();
 }
 ```
@@ -658,7 +658,7 @@ Kotlin:
 
 ```kotlin
 import org.aristonis.diwan.contracts.validation.Factory
-import org.aristonis.diwan.contracts.validation.ValidationException
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException
 
 val validator = factory.make(
     mapOf("name" to "Al"),
@@ -673,7 +673,7 @@ if (validator.fails()) {
 
 try {
     val clean: Map<String, Any?> = validator.validate()
-} catch (e: ValidationException) {
+} catch (e: DiwanContractsValidationFailedException) {
     val count: Int = e.errors().count()
 }
 ```
@@ -687,28 +687,28 @@ try {
   a rule of their own, plus the parents that hold them, and a list stays a `List`. A parent key ruled alone comes back whole, because its value is
   what its rule checked. When a parent and keys under it both have rules, only the ruled keys under
   it come back. A present key whose value is null is kept with the value null. The keys come in rule order.
-- `ValidationException` has the codes `VALIDATION_FAILED` (kind `DATA`), `VALIDATION_ALREADY_RUN`
+- The validation exceptions have one class per code, with these codes: `VALIDATION_FAILED` (kind `DATA`), `VALIDATION_ALREADY_RUN`
   (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`) and `VALIDATION_VERIFIER_UNAVAILABLE`
   (kind `TRANSIENT`). `ValidatesWhenResolved.validateResolved()` returns on a pass and throws
-  `VALIDATION_FAILED` on a failure. Its `errors()` is a frozen
-  copy and is empty after deserialization. Its message is constant.
+  `DiwanContractsValidationFailedException` on a failure. Only `DiwanContractsValidationFailedException` has `errors()`, a frozen copy that is empty after
+  deserialization. Its message is constant.
 - If a `sometimes()` condition throws, the exception leaves `sometimes(...)` and the validator stays
   usable. If a rule (a field rule or an after rule) throws any `Throwable`, the first result call
   rethrows it as it is, and every later result call throws the same object again without running
   anything. A `VirtualMachineError` passes through unstored; do not use the validator after one.
 - `UncompromisedVerifier.verify(value, threshold)` returns `true` when the value was seen at most
   `threshold` times. An empty value returns `false` without asking. An unreachable answer becomes
-  `ValidationException.verifierUnavailable()`. A negative threshold throws
+  `new DiwanContractsValidationVerifierUnavailableException()`. A negative threshold throws
   `IllegalArgumentException`. To check your own verifier, run
   `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()` from the testing
   artifact. The kit gives each check a `VerifierSource` (`timesSeen(CharSequence)`) that also throws
   `VerifierSource.Unreachable` and `VerifierSource.ErrorAnswer`; your verifier must turn each into
-  `ValidationException.verifierUnavailable()` with no cause. Check names are
+  `new DiwanContractsValidationVerifierUnavailableException()` with no cause. Check names are
   `verifier.<group>.<rule>`.
 - `input()` always returns the raw value. Hiding sensitive input is the app's job. Do not log or
   serialize `errors()`. Field paths are not sanitized, so encode them before logging. The `toString`
   of every error and result type prints counts only.
-- `ValidationException.errors()` is transient: never deserialize untrusted data into it.
+- `DiwanContractsValidationFailedException.errors()` is transient: never deserialize untrusted data into it.
 
 To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()` from the testing
 artifact. It runs 56 checks, named `validator.<group>.<name>`.
@@ -760,7 +760,7 @@ bag.forget("name")
 
 `matching(pattern)` treats `*` as a wildcard and matches nothing else specially: a key equal to the
 pattern text gets no priority, and a `*` inside a key is plain text. Use `get(key)` for one exact key.
-`add` with an empty message throws `MessageBagException` (code `MESSAGE_EMPTY`, kind `USAGE`, context
+`add` with an empty message throws `DiwanContractsMessageEmptyException` (code `MESSAGE_EMPTY`, kind `USAGE`, context
 key `key`). Bag keys are not sanitized. To check your own bag, run the kit `MessageBagContract` in the
 testing artifact with `verifyAll()`; its check names start with `bag.`.
 
@@ -794,7 +794,7 @@ final class Invoice implements Jsonable {
 - The text is exactly one RFC 8259 value, compact: no text around it, no line end, no extra white
   space.
 - It is never `null` and never partial. When the data cannot be written, throw
-  `JsonEncodingException`.
+  `DiwanContractsJsonEncodingException`.
 - It is not HTML-safe. Escape it yourself before placing it in a page or a script element, for
   example by replacing each `<` with the six characters backslash, u, 0, 0, 3, c.
 - Stopping a cycle through nested `toJson()` calls is your job. The contract has no cycle guard.
@@ -829,16 +829,17 @@ final class Invoice implements Jsonable {
 
 ### Error codes
 
-Every failure is a `JsonEncodingException` (extends `DiwanContractsException`). The codes are in
-`diwan.contracts`, kind `USAGE`. Classify by code, never by message. Each code has one factory.
+Every failure is one of the subclasses of `DiwanContractsJsonEncodingException` (which extends
+`DiwanContractsException`). The codes are in
+`diwan.contracts`, kind `USAGE`. Classify by code, never by message. Each code has its own class.
 
-| Code | Raised when | Context key | Factory |
+| Code | Raised when | Context key | Class |
 |---|---|---|---|
-| `JSON_UNSUPPORTED_TYPE` | type outside the value model | `type` | `unsupportedType(Class)` |
-| `JSON_NOT_FINITE` | `Float` or `Double` is NaN or infinite | none | `notFinite()` |
-| `JSON_KEY_NOT_STRING` | map key is `null` or not a `String` | `type` (`null` for a null key) | `keyNotString(Class)`, `keyNotString()` |
-| `JSON_TOO_DEEP` | nesting deeper than `maxDepth()` | `depth` (`limit` + 1 or more), `limit` | `tooDeep(int limit, int depth)` |
-| `JSON_INVALID_TEXT` | lone or reversed UTF-16 surrogate in a string or key | none | `invalidText()` |
+| `JSON_UNSUPPORTED_TYPE` | type outside the value model | `type` | `DiwanContractsJsonUnsupportedTypeException(Class)` |
+| `JSON_NOT_FINITE` | `Float` or `Double` is NaN or infinite | none | `DiwanContractsJsonNotFiniteException()` |
+| `JSON_KEY_NOT_STRING` | map key is `null` or not a `String` | `type` (`null` for a null key) | `DiwanContractsJsonKeyNotStringException(Class)`, `DiwanContractsJsonKeyNotStringException()` |
+| `JSON_TOO_DEEP` | nesting deeper than `maxDepth()` | `depth` (`limit` + 1 or more), `limit` | `DiwanContractsJsonTooDeepException(int limit, int depth)` |
+| `JSON_INVALID_TEXT` | lone or reversed UTF-16 surrogate in a string or key | none | `DiwanContractsJsonInvalidTextException()` |
 
 Messages and context hold a class name, a depth or a fixed phrase, never a value. The five
 `JSON_*` codes never carry a cause.
@@ -846,18 +847,18 @@ Messages and context hold a class name, a depth or a fixed phrase, never a value
 ### Write an adapter
 
 Wrap the JSON library the application already uses. Turn each library failure into the matching
-factory:
+class:
 
 ```java
-private static String write(LibraryWriter writer, Object value) {
+private static String write(LibraryWriter writer, Object value, int maxDepth) {
     try {
         return writer.write(value);
     } catch (LibraryTypeException e) {
-        throw JsonEncodingException.unsupportedType(e.type());   // never e.getMessage()
+        throw new DiwanContractsJsonUnsupportedTypeException(e.type());   // never e.getMessage()
     } catch (LibraryNumberException e) {
-        throw JsonEncodingException.notFinite();
+        throw new DiwanContractsJsonNotFiniteException();
     } catch (LibraryDepthException e) {
-        throw JsonEncodingException.tooDeep(e.depth());
+        throw new DiwanContractsJsonTooDeepException(maxDepth, e.depth());
     }
 }
 ```
@@ -869,7 +870,7 @@ private static String write(LibraryWriter writer, Object value) {
   `causeType` set to the library exception's class name, and pass the library exception as the
   cause. `getMessage()` holds only the code and your own text, so it is safe to log.
   `originalMessage()` returns the library's text, for local debugging only, because it may hold
-  user data. Use your own subclass of the package root exception; contracts has no factory.
+  user data. Use your own subclass of the package root exception; contracts adds no class for it.
 - Pre-check the whole value tree before calling the library: some libraries accept a lone
   surrogate, write NaN as text, or allow nesting deeper than `maxDepth()`. An adapter that raises the limit overrides `maxDepth()` from its own config key, and its kit run must pass. Throw `JSON_INVALID_TEXT`,
   `JSON_NOT_FINITE` and `JSON_TOO_DEEP` yourself.
@@ -1028,7 +1029,7 @@ new KernelContract(fixture -> {
   The list key's own text is empty.
 - `Duration` is ISO-8601 text only, in capitals, such as `PT30S`. `30s` and `30` are rejected.
 - `getDouble` is approximate. For an exact decimal, read the `String` and convert it yourself.
-- Errors never carry a configuration value: a `ConfigException` holds keys and type names only.
+- Errors never carry a configuration value: a `DiwanContractsConfigException` holds keys and type names only.
 - Check keys with `ConfigKeys`, never by hand. A key is never a flat literal with dots; it is walked
   one segment at a time, and an empty segment is rejected.
 - Under R8 or ProGuard, keep `values()` of every enum read with `getEnum`, or the read fails with
@@ -1139,7 +1140,7 @@ Never return it in an API response or write it to a shared log.
   reads a contract.
 - Calling `System.exit` inside a kernel. The kernel returns a status; only the entry code exits, after `terminate`.
 - Printing to standard output from a command. Write to the writer the caller passed in.
-- Copying a JSON library's exception message into a `JsonEncodingException`.
+- Copying a JSON library's exception message into a `DiwanContractsJsonEncodingException`.
 - Putting row values or user data in an error's context.
 - Reusing a shipped error code for another meaning. Add a new code instead.
 - Catching `RuntimeException` instead of `DiwanException`. Catch `DiwanException` so other failures

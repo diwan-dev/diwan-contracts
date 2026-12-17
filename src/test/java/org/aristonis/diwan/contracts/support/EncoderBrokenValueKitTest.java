@@ -24,6 +24,8 @@ import java.util.TreeMap;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.aristonis.diwan.contracts.config.KitCheckNames;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -226,7 +228,7 @@ class EncoderBrokenValueKitTest {
             }
             Map<?, ?> map = ((Arrayable<?, ?>) value).toMap();
             if (map == null) {
-                throw JsonEncodingException.unsupportedType(value.getClass());
+                throw new DiwanContractsJsonUnsupportedTypeException(value.getClass());
             }
             depthEnter();
             try {
@@ -247,7 +249,7 @@ class EncoderBrokenValueKitTest {
             }
             String text = ((Jsonable) value).toJson();
             if (text == null) {
-                throw JsonEncodingException.unsupportedType(value.getClass());
+                throw new DiwanContractsJsonUnsupportedTypeException(value.getClass());
             }
             out.append(withoutBlanksOutsideStrings(text));
         }
@@ -453,7 +455,7 @@ class EncoderBrokenValueKitTest {
             }
             String text = ((Jsonable) value).toJson();
             if (text == null) {
-                throw JsonEncodingException.unsupportedType(value.getClass());
+                throw new DiwanContractsJsonUnsupportedTypeException(value.getClass());
             }
             out.append(text);
         }
@@ -543,7 +545,7 @@ class EncoderBrokenValueKitTest {
         protected void writeNumber(StringBuilder out, Number number) {
             boolean isFloating = number instanceof Double || number instanceof Float;
             if (isFloating && 1.0 / number.doubleValue() == Double.NEGATIVE_INFINITY) {
-                throw JsonEncodingException.notFinite();
+                throw new DiwanContractsJsonNotFiniteException();
             }
             super.writeNumber(out, number);
         }

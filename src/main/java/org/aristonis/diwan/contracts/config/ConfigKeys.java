@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 
 /**
  * Checks configuration keys and prefixes and tests whether child names form a list.
@@ -39,8 +40,8 @@ public final class ConfigKeys {
      * @param key the key to check
      * @return the same {@code key}, unchanged
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
-     *     an empty segment
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
+     *     {@code key} is empty or has an empty segment
      */
     public static String requireKey(String key) {
         Objects.requireNonNull(key, KEY);
@@ -54,8 +55,8 @@ public final class ConfigKeys {
      * @param prefix the prefix to check; the empty prefix names the top level
      * @return the same {@code prefix}, unchanged
      * @throws NullPointerException if {@code prefix} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code prefix} is not empty
-     *     and has an empty segment
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
+     *     {@code prefix} is not empty and has an empty segment
      */
     public static String requirePrefix(String prefix) {
         Objects.requireNonNull(prefix, PREFIX);
@@ -71,8 +72,8 @@ public final class ConfigKeys {
      * @param key the key to split
      * @return the segments of {@code key}, never empty, in an unmodifiable list
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
-     *     an empty segment
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
+     *     {@code key} is empty or has an empty segment
      */
     public static List<String> segments(String key) {
         Objects.requireNonNull(key, KEY);
@@ -105,7 +106,7 @@ public final class ConfigKeys {
 
     private static List<String> split(String key) {
         if (key.isEmpty()) {
-            throw ConfigException.keyMalformed(key);
+            throw new DiwanContractsConfigKeyMalformedException(key);
         }
         List<String> parts = new ArrayList<>();
         int start = 0;
@@ -113,7 +114,7 @@ public final class ConfigKeys {
             int separator = key.indexOf(SEPARATOR, start);
             int end = separator < 0 ? key.length() : separator;
             if (end == start) {
-                throw ConfigException.keyMalformed(key);
+                throw new DiwanContractsConfigKeyMalformedException(key);
             }
             parts.add(key.substring(start, end));
             if (separator < 0) {

@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeMap;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigSetConflictException;
 
 /**
  * An immutable tree of config values, the shape a test repository keeps behind a volatile
@@ -59,7 +60,7 @@ final class ConfigTree {
      * @param segments the path, never empty
      * @param value the value to store; already validated and immutable, or {@code null}
      * @return a new tree; this tree is not changed
-     * @throws ConfigException with code {@code CONFIG_SET_CONFLICT} if a single value, a stored
+     * @throws DiwanContractsConfigSetConflictException if a single value, a stored
      *     {@code null} or a stored list lies on the path above the last segment, or the last
      *     segment is a key that has children
      */
@@ -77,7 +78,7 @@ final class ConfigTree {
      * @param segments the path, never empty
      * @param elements the list to store; already validated and immutable
      * @return a new tree; this tree is not changed
-     * @throws ConfigException with code {@code CONFIG_SET_CONFLICT} if a single value, a stored
+     * @throws DiwanContractsConfigSetConflictException if a single value, a stored
      *     {@code null} or a stored list lies on the path above the last segment, or the last
      *     segment is a branch that does not read as a list
      */
@@ -204,12 +205,12 @@ final class ConfigTree {
             boolean isReplaceable =
                     isListReplace && existing instanceof Map<?, ?> branch && isIndexedScalars(branch);
             if (existing instanceof Map && !isReplaceable) {
-                throw ConfigException.setConflict(String.join(".", segments));
+                throw new DiwanContractsConfigSetConflictException(String.join(".", segments));
             }
             replacement = value;
         } else {
             if (isPresent && !(existing instanceof Map)) {
-                throw ConfigException.setConflict(String.join(".", segments));
+                throw new DiwanContractsConfigSetConflictException(String.join(".", segments));
             }
             replacement = put(branchOrEmpty(existing), segments, depth + 1, value, isListReplace);
         }

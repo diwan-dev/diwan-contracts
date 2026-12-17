@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import org.aristonis.diwan.contracts.support.MessageProvider;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 
 /**
  * Runs a set of {@link ValidationRule} objects over input data and reports the outcome.
@@ -28,7 +31,7 @@ import org.aristonis.diwan.contracts.support.MessageProvider;
  *       without running a rule or the {@code after} rule again.
  *   <li>{@code sometimes} and {@code after} called before the run are stored, in call order.
  *       Called once the run has started, during it, after it or after a run that ended in a
- *       throw, they throw {@link ValidationException#alreadyRun()}, code
+ *       throw, they throw {@link DiwanContractsValidationAlreadyRunException}, code
  *       {@code VALIDATION_ALREADY_RUN}, kind {@code USAGE}. The {@code sometimes} condition is
  *       called when {@code sometimes} is called, with an unmodifiable view of the data; when it
  *       returns true the rules for the attribute or attributes are added at the end of the run
@@ -51,10 +54,10 @@ import org.aristonis.diwan.contracts.support.MessageProvider;
  *       in another rule that catches it and then reports a failure or tries again. To retry the
  *       whole run, build a new validator.
  *   <li>Run in progress. A result call made while the run is in progress, for example from
- *       inside a rule, throws {@code ValidationException.runInProgress()}, code
+ *       inside a rule, throws {@link DiwanContractsValidationRunInProgressException}, code
  *       {@code VALIDATION_RUN_IN_PROGRESS}, kind {@code USAGE}.
  *   <li>{@link #validate()} and {@link #validated()} return the same data and fail the same way:
- *       when any rule failed they throw {@link ValidationException#failed(ValidationErrors)}
+ *       when any rule failed they throw {@link DiwanContractsValidationFailedException}
  *       with code {@code VALIDATION_FAILED}. {@code validate()} reads as "check and get data",
  *       {@code validated()} as "I already know it passed". The returned map is an unmodifiable
  *       nested copy in rule order. It holds only the input keys that are present and have a rule
@@ -99,7 +102,8 @@ public interface Validator extends MessageProvider {
      *
      * @return the validated data as an unmodifiable nested copy in rule order, in the shape of the
      *     input; never null
-     * @throws ValidationException if any rule failed, with code {@code VALIDATION_FAILED}
+     * @throws DiwanContractsValidationFailedException if any rule failed, with code
+     *     {@code VALIDATION_FAILED}
      * @throws RuntimeException if a rule threw an exception during the run, the same object on
      *     every result call
      * @throws Error if a rule threw an error during the run, the same object on every result call;
@@ -115,7 +119,8 @@ public interface Validator extends MessageProvider {
      *
      * @return the validated data as an unmodifiable nested copy in rule order, in the shape of the
      *     input; never null
-     * @throws ValidationException if any rule failed, with code {@code VALIDATION_FAILED}
+     * @throws DiwanContractsValidationFailedException if any rule failed, with code
+     *     {@code VALIDATION_FAILED}
      * @throws RuntimeException if a rule threw an exception during the run, the same object on
      *     every result call
      * @throws Error if a rule threw an error during the run, the same object on every result call;
@@ -146,8 +151,8 @@ public interface Validator extends MessageProvider {
      * @param rules the rules to add; never null
      * @param condition the test on an unmodifiable view of the data; never null
      * @return this validator, for chaining; never null
-     * @throws ValidationException if the validator has already run, with code
-     *     {@code VALIDATION_ALREADY_RUN}
+     * @throws DiwanContractsValidationAlreadyRunException if the validator has already run,
+     *     with code {@code VALIDATION_ALREADY_RUN}
      * @throws NullPointerException if an argument is null
      */
     Validator sometimes(
@@ -163,8 +168,8 @@ public interface Validator extends MessageProvider {
      * @param rules the rules to add; never null
      * @param condition the test on an unmodifiable view of the data; never null
      * @return this validator, for chaining; never null
-     * @throws ValidationException if the validator has already run, with code
-     *     {@code VALIDATION_ALREADY_RUN}
+     * @throws DiwanContractsValidationAlreadyRunException if the validator has already run,
+     *     with code {@code VALIDATION_ALREADY_RUN}
      * @throws NullPointerException if an argument is null
      */
     Validator sometimes(
@@ -181,8 +186,8 @@ public interface Validator extends MessageProvider {
      *
      * @param rule the rule to run after the field rules; never null
      * @return this validator, for chaining; never null
-     * @throws ValidationException if the validator has already run, with code
-     *     {@code VALIDATION_ALREADY_RUN}
+     * @throws DiwanContractsValidationAlreadyRunException if the validator has already run,
+     *     with code {@code VALIDATION_ALREADY_RUN}
      * @throws NullPointerException if {@code rule} is null
      */
     Validator after(ValidationRule rule);

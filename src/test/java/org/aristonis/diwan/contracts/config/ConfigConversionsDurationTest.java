@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.time.Duration;
 import java.util.stream.Stream;
 import org.aristonis.diwan.contracts.config.ConfigConversions.Target;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -72,9 +73,9 @@ class ConfigConversionsDurationTest {
         Class<Duration> type = Duration.class;
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigValueInvalidException error =
                 assertThrows(
-                        ConfigException.class,
+                        DiwanContractsConfigValueInvalidException.class,
                         () -> ConfigConversions.convert(KEY, type, Target.DURATION, text));
 
         // Assert

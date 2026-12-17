@@ -22,6 +22,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import org.aristonis.diwan.contracts.support.InMemoryMessageBag;
 import org.aristonis.diwan.contracts.support.MessageBag;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 
 /**
  * Broken variants of the reference validator whose defect is in the texts they hand back: a rule
@@ -301,7 +302,7 @@ final class BrokenResult {
 
         final void failIfRuleFailed() {
             if (fails()) {
-                throw ValidationException.failed(errors());
+                throw new DiwanContractsValidationFailedException(errors());
             }
         }
 
@@ -391,7 +392,10 @@ final class BrokenResult {
         }
     }
 
-    /** A parent written after its child overwrites the child, so the rule order changes the map. */
+    /**
+     * A parent written after its child overwrites the child, so the rule order changes the
+     * map.
+     */
     private static final class OrderDependentMerge extends ValidatedVariant {
 
         OrderDependentMerge(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {

@@ -24,9 +24,9 @@ import org.aristonis.diwan.contracts.testing.ValidatorRules.Failing;
 import org.aristonis.diwan.contracts.validation.Factory;
 import org.aristonis.diwan.contracts.validation.ValidationError;
 import org.aristonis.diwan.contracts.validation.ValidationErrors;
-import org.aristonis.diwan.contracts.validation.ValidationException;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 
 /**
  * The checks of the order and the read-only form of the results a validator hands back: the
@@ -243,8 +243,9 @@ final class ValidatorResultChecks {
     private static void exceptionErrors(Supplier<? extends Factory> factory) {
         Validator validator = make(factory, data(fresh(FIELD_A), 1, fresh(FIELD_B), 1),
                 threeFailures());
-        ValidationException error = Verify.expectCoded(ValidationException.class,
-                DiwanContractsErrorCode.VALIDATION_FAILED, validator::validate);
+        DiwanContractsValidationFailedException error =
+                Verify.expectCoded(DiwanContractsValidationFailedException.class,
+                        DiwanContractsErrorCode.VALIDATION_FAILED, validator::validate);
         probeErrors(error.errors(), "exception errors()");
         ReadOnlyProbe.assertReadOnly(error.context(), "exception context()");
     }
@@ -317,8 +318,9 @@ final class ValidatorResultChecks {
         for (Object value : leakValues()) {
             Validator validator = leakValidator(factory, NEWLINE_PATH, value);
             assertErrorsFree(validator.errors(), "errors() with a newline in the path");
-            ValidationException error = Verify.expectCoded(ValidationException.class,
-                    DiwanContractsErrorCode.VALIDATION_FAILED, validator::validate);
+            DiwanContractsValidationFailedException error =
+                    Verify.expectCoded(DiwanContractsValidationFailedException.class,
+                            DiwanContractsErrorCode.VALIDATION_FAILED, validator::validate);
             assertErrorsFree(error.errors(), "exception errors()");
             assertFree("the exception message", error.getMessage());
             assertFree("the exception toString()", error);
@@ -338,7 +340,8 @@ final class ValidatorResultChecks {
                 Validator validator = make(factory, data(fresh(FIELD_A), value),
                         rules(fresh(FIELD_A), thrower));
                 Throwable thrown = ValidatorChecks.thrownBy(validator::validate);
-                Verify.isTrue(thrown != null, "the result call did not throw the rule's throwable");
+                Verify.isTrue(
+                        thrown != null, "the result call did not throw the rule's throwable");
                 assertFree("the rethrown message", thrown.getMessage());
                 assertFree("the rethrown toString()", thrown);
                 assertTraceFree("the rethrown trace", thrown);

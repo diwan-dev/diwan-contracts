@@ -19,8 +19,9 @@ import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.aristonis.diwan.contracts.testing.ContractCheck;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -204,7 +205,7 @@ class SourceReadKitTest {
         public Optional<String> get(String key) {
             try {
                 return super.get(key);
-            } catch (ConfigException malformed) {
+            } catch (DiwanContractsConfigKeyMalformedException malformed) {
                 return Optional.empty();
             }
         }
@@ -219,7 +220,7 @@ class SourceReadKitTest {
         public Set<String> keys(String prefix) {
             try {
                 return super.keys(prefix);
-            } catch (ConfigException malformed) {
+            } catch (DiwanContractsConfigKeyMalformedException malformed) {
                 return Collections.emptySet();
             }
         }

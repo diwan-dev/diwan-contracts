@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 class ConfigClassFileTest {
 
     private static final String CONFIG_DIR = "org/aristonis/diwan/contracts/config/";
+    private static final String EXCEPTION_DIR = CONFIG_DIR + "exception/";
     private static final String ERROR_DIR = "org/aristonis/diwan/contracts/error/";
     private static final List<String> CLASS_NAMES = List.of(
             CONFIG_DIR + "ConfigSource",
@@ -25,7 +26,17 @@ class ConfigClassFileTest {
             CONFIG_DIR + "ConfigKeys",
             CONFIG_DIR + "ConfigConversions",
             CONFIG_DIR + "ConfigConversions$Target",
-            CONFIG_DIR + "ConfigException",
+            CONFIG_DIR + "DiwanContractsConfigException",
+            EXCEPTION_DIR + "DiwanContractsConfigEnumAmbiguousException",
+            EXCEPTION_DIR + "DiwanContractsConfigEnumUnavailableException",
+            EXCEPTION_DIR + "DiwanContractsConfigKeyMalformedException",
+            EXCEPTION_DIR + "DiwanContractsConfigKeyMissingException",
+            EXCEPTION_DIR + "DiwanContractsConfigKeysClashException",
+            EXCEPTION_DIR + "DiwanContractsConfigNotAListException",
+            EXCEPTION_DIR + "DiwanContractsConfigSetConflictException",
+            EXCEPTION_DIR + "DiwanContractsConfigUnsupportedTypeException",
+            EXCEPTION_DIR + "DiwanContractsConfigUnsupportedValueException",
+            EXCEPTION_DIR + "DiwanContractsConfigValueInvalidException",
             CONFIG_DIR + "ConfigValues",
             CONFIG_DIR + "ConfigFile",
             ERROR_DIR + "DiwanContractsException",

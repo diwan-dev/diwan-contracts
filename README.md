@@ -15,7 +15,7 @@ run time. It also adds the test kit artifact `org.aristonis:diwan-contracts-test
 Version 0.4.0 adds the validation package `org.aristonis.diwan.contracts.validation`, which holds
 the rule and error types that validation libraries share, and the support package
 `org.aristonis.diwan.contracts.support` with `MessageProvider`, `MessageBag` and
-`MessageBagException`. The validation package also holds `ValidatesWhenResolved`, `DataAwareRule`,
+`DiwanContractsMessageBagException`. The validation package also holds `ValidatesWhenResolved`, `DataAwareRule`,
 `ValidatorAwareRule` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
 checking a message bag, `UncompromisedVerifierContract` for checking a verifier, and
 `ValidatorContract` for checking a validator factory, and `KernelContract` for checking a
@@ -92,7 +92,7 @@ and `has`, and it is an `Arrayable<String, Object>`. `ConfigFile` is a package's
 definition: its top key and one nested map of every key the package reads, with the default of
 each. `ConfigKeys` checks key syntax, `ConfigValues` checks and renders the values a repository
 stores, and `ConfigValues.copyTree` copies and checks a whole nested map in one call, and
-`ConfigException` is the error type. The config package needs version 0.3.0 or later. Each error
+`DiwanContractsConfigException` is the error type. The config package needs version 0.3.0 or later. Each error
 carries a code such as `CONFIG_KEY_MISSING` and names the key and the type, never the value.
 
 The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, in the package
@@ -157,7 +157,7 @@ object without running anything, and a retry needs a new validator. A `VirtualMa
 (`StackOverflowError`, `OutOfMemoryError`) passes through unstored: do not use the validator after
 one. Every rule runs by default; a rule that stops its siblings after a failure is a rule that wraps
 other rules. A result call made from inside a rule throws
-`ValidationException.runInProgress()` (code `VALIDATION_RUN_IN_PROGRESS`).
+`new DiwanContractsValidationRunInProgressException()` (code `VALIDATION_RUN_IN_PROGRESS`).
 
 ```java
 import org.aristonis.diwan.contracts.validation.Failures;
@@ -186,7 +186,7 @@ way.
 
 `Factory.make(data, rules)` builds a validator from the input and the rules per field path, in run
 order. A list index in a rule key is `0|[1-9][0-9]*`; a map key is matched by `equals`. `sometimes`
-and `after` called once the run has started throw `ValidationException.alreadyRun()`.
+and `after` called once the run has started throw `new DiwanContractsValidationAlreadyRunException()`.
 
 `Validator` runs its rules once and returns the result from `fails()`, `errors()`, `failed()`,
 `validated()` or `validate()`. `errors()` gives a `ValidationErrors` object grouped by field, and
@@ -199,11 +199,11 @@ list stay a list, renumbered from 0. It holds only the present keys that have a 
 plus the parent maps or lists that hold them. A parent key with a rule and no rule under it comes
 back with its whole value; when a parent and keys under it both have rules, only the ruled keys
 under it come back. A present key whose value is null is kept with the value null. The keys come in rule order. A failed validation can be raised
-as a `ValidationException`, whose `errors()` returns a copy of the errors. The text of these types
+as a `DiwanContractsValidationFailedException`, whose `errors()` returns a copy of the errors. The text of these types
 never includes a field name or a value. Do not log or serialize `errors()`, because each `input()`
 is the raw value; encode field paths before logging them; and never deserialize untrusted data into
-a `ValidationException`, whose errors are empty after deserialization.
-`ValidatesWhenResolved.validateResolved()` returns on a pass and throws `ValidationException` on a
+a `DiwanContractsValidationFailedException`, whose errors are empty after deserialization.
+`ValidatesWhenResolved.validateResolved()` returns on a pass and throws `DiwanContractsValidationFailedException` on a
 failure.
 
 Run `new ValidatorContract(MyFactory::new).verifyAll()` against a factory to check that its
@@ -225,7 +225,7 @@ against a list of known exposed values. The contract only defines the call. The 
 decides how to check, and it decides how to mask sensitive input. The `input()` method always
 returns the raw value. `verify(value, threshold)` returns `true` when the value was seen at most
 `threshold` times, returns `false` for an empty value without asking, and throws
-`ValidationException.verifierUnavailable()` when the source cannot answer, so it never passes
+`new DiwanContractsValidationVerifierUnavailableException()` when the source cannot answer, so it never passes
 silently. Run `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()` to
 check an implementation.
 
@@ -234,7 +234,7 @@ check an implementation.
 `MessageBag` holds messages under string keys. It has `add`, `merge`, `get`, `first`, `has`,
 `matching`, `forget` and `all`. `matching(pattern)` treats `*` as a wildcard and nothing else: a key
 equal to the pattern text gets no special rank, so use `get(key)` for one exact key.
-`MessageProvider` is the interface for any object that gives a bag. `MessageBagException` reports
+`MessageProvider` is the interface for any object that gives a bag. `DiwanContractsMessageBagException` reports
 misuse, such as adding an empty message, and its error code names the key. Bag keys are not
 sanitized, so an application must not put untrusted text in a key.
 
@@ -242,7 +242,7 @@ sanitized, so an application must not put untrusted text in a key.
 
 `Jsonable` is an object that writes itself as JSON. Its `toJson()` returns one complete,
 compact JSON value (RFC 8259) and never `null`. When the data cannot be written, it throws
-`JsonEncodingException` and returns nothing. The text is not HTML-safe, and an implementer
+`DiwanContractsJsonEncodingException` and returns nothing. The text is not HTML-safe, and an implementer
 escapes every string and never glues raw user text into it. The contract adds no cycle guard.
 
 `JsonEncoder` writes a plain value as JSON. `encode(value)` gives compact text and
@@ -252,7 +252,7 @@ escapes every string and never glues raw user text into it. The contract adds no
 as it is. Nesting deeper than `maxDepth()` is refused; the default limit is
 `JsonEncoder.DEFAULT_MAX_DEPTH` (512 levels).
 
-`JsonEncodingException` reports the refusal. Its error code is one of `JSON_UNSUPPORTED_TYPE`,
+`DiwanContractsJsonEncodingException` reports the refusal. Its error code is one of `JSON_UNSUPPORTED_TYPE`,
 `JSON_NOT_FINITE` (NaN or infinity), `JSON_KEY_NOT_STRING`, `JSON_TOO_DEEP` and
 `JSON_INVALID_TEXT` (a lone UTF-16 surrogate). The message never contains the value.
 

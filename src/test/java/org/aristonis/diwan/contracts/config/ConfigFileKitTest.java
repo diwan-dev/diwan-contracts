@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.testing.ConfigFileContract;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
@@ -257,7 +258,10 @@ class ConfigFileKitTest {
         ConfigSource env = new InMemoryConfigSource(Map.of("DB_PORT", BAD_PORT_TEXT));
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> file.values(env));
+        DiwanContractsConfigValueInvalidException error =
+                assertThrows(
+                        DiwanContractsConfigValueInvalidException.class,
+                        () -> file.values(env));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_VALUE_INVALID, error.errorCode());

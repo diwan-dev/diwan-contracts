@@ -31,14 +31,19 @@ class ValidationClassFileTest {
             VALIDATION_DIR + "ValidationErrors",
             VALIDATION_DIR + "FieldErrors",
             VALIDATION_DIR + "ValidationError",
-            VALIDATION_DIR + "ValidationException",
-            VALIDATION_DIR + "ErrorsSnapshot",
-            VALIDATION_DIR + "ErrorsSnapshot$Errors",
-            VALIDATION_DIR + "ErrorsSnapshot$Field",
-            VALIDATION_DIR + "ErrorsSnapshot$Item",
+            VALIDATION_DIR + "DiwanContractsValidationException",
+            VALIDATION_DIR + "exception/DiwanContractsValidationFailedException",
+            VALIDATION_DIR + "exception/DiwanContractsValidationAlreadyRunException",
+            VALIDATION_DIR + "exception/DiwanContractsValidationVerifierUnavailableException",
+            VALIDATION_DIR + "exception/DiwanContractsValidationRunInProgressException",
+            VALIDATION_DIR + "exception/ErrorsSnapshot",
+            VALIDATION_DIR + "exception/ErrorsSnapshot$Errors",
+            VALIDATION_DIR + "exception/ErrorsSnapshot$Field",
+            VALIDATION_DIR + "exception/ErrorsSnapshot$Item",
             SUPPORT_DIR + "MessageProvider",
             SUPPORT_DIR + "MessageBag",
-            SUPPORT_DIR + "MessageBagException");
+            SUPPORT_DIR + "DiwanContractsMessageBagException",
+            SUPPORT_DIR + "exception/DiwanContractsMessageEmptyException");
 
     @Test
     void allNamedClassesAreFound() throws IOException {

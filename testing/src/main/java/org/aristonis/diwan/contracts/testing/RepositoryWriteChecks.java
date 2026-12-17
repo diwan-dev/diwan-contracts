@@ -18,8 +18,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.contracts.config.ConfigRepository;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeysClashException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigSetConflictException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedValueException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 
 /**
@@ -272,7 +275,9 @@ final class RepositoryWriteChecks {
         repository.set("a", 1);
         Map<String, Object> before = repository.toMap();
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigSetConflictException.class,
+                DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
                 () -> repository.set("a.b", 2));
 
         Verify.isTrue(repository.toMap().equals(before),
@@ -286,7 +291,9 @@ final class RepositoryWriteChecks {
         repository.set("a", null);
         Map<String, Object> before = repository.toMap();
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigSetConflictException.class,
+                DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
                 () -> repository.set("a.b", 2));
 
         Verify.isTrue(repository.toMap().equals(before),
@@ -301,7 +308,9 @@ final class RepositoryWriteChecks {
         repository.set(SERVERS, new ArrayList<>(Arrays.asList("x", "y")));
         Map<String, Object> before = repository.toMap();
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigSetConflictException.class,
+                DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
                 () -> repository.set(SERVERS + ".0", "z"));
 
         Verify.isTrue(repository.toMap().equals(before),
@@ -316,7 +325,9 @@ final class RepositoryWriteChecks {
         repository.set("a.b", 1);
         Map<String, Object> before = repository.toMap();
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigSetConflictException.class,
+                DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
                 () -> repository.set("a", 2));
 
         Verify.isTrue(repository.toMap().equals(before),
@@ -338,7 +349,9 @@ final class RepositoryWriteChecks {
     private static void setRefusesMap(Supplier<? extends ConfigRepository> factory) {
         ConfigRepository repository = fresh(factory);
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigUnsupportedValueException.class,
+                DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                 () -> repository.set("a", new LinkedHashMap<String, Object>()));
 
         Verify.isTrue(!repository.has("a"), "a refused map value was stored");
@@ -347,7 +360,9 @@ final class RepositoryWriteChecks {
     private static void setRefusesCustomObject(Supplier<? extends ConfigRepository> factory) {
         ConfigRepository repository = fresh(factory);
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigUnsupportedValueException.class,
+                DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                 () -> repository.set("a", new Custom()));
 
         Verify.isTrue(!repository.has("a"), "a refused custom object was stored");
@@ -359,9 +374,13 @@ final class RepositoryWriteChecks {
         withNegative.add(Duration.ofSeconds(5));
         withNegative.add(Duration.ofSeconds(-5));
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigUnsupportedValueException.class,
+                DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                 () -> repository.set("a", Duration.ofSeconds(-5)));
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigUnsupportedValueException.class,
+                DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                 () -> repository.set("b", withNegative));
 
         Verify.isTrue(!repository.has("a"), "a refused negative duration was stored");
@@ -373,10 +392,14 @@ final class RepositoryWriteChecks {
         double[] refused = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
 
         for (double value : refused) {
-            ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+            ConfigVerify.expectConfig(
+                    DiwanContractsConfigUnsupportedValueException.class,
+                    DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                     () -> repository.set("a", value));
             List<Object> withValue = new ArrayList<>(Arrays.asList(1.5, value));
-            ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+            ConfigVerify.expectConfig(
+                    DiwanContractsConfigUnsupportedValueException.class,
+                    DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                     () -> repository.set("b", withValue));
         }
 
@@ -389,7 +412,9 @@ final class RepositoryWriteChecks {
         List<Object> nested = new ArrayList<>();
         nested.add(new ArrayList<>(Arrays.asList("x")));
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigUnsupportedValueException.class,
+                DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                 () -> repository.set("a", nested));
 
         Verify.isTrue(!repository.has("a"), "a refused nested list was stored");
@@ -402,7 +427,8 @@ final class RepositoryWriteChecks {
         withNull.add("x");
         withNull.add(null);
 
-        ConfigException error = ConfigVerify.expectConfig(
+        DiwanContractsConfigUnsupportedValueException error = ConfigVerify.expectConfig(
+                DiwanContractsConfigUnsupportedValueException.class,
                 DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                 () -> repository.set("a", withNull));
 
@@ -437,7 +463,7 @@ final class RepositoryWriteChecks {
             boolean isRefused = false;
             try {
                 repository.set(SERVERS, new ChangingList(swapped));
-            } catch (ConfigException error) {
+            } catch (DiwanContractsConfigException error) {
                 isRefused = true;
                 Verify.isTrue(
                         DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE.equals(error.errorCode()),
@@ -500,7 +526,9 @@ final class RepositoryWriteChecks {
         repository.set("kept", 1);
         Map<String, Object> before = repository.toMap();
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigUnsupportedValueException.class,
+                DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE,
                 () -> repository.setAll(pairs("x", 1, "y", new Custom())));
 
         Verify.isTrue(repository.toMap().equals(before),
@@ -513,7 +541,9 @@ final class RepositoryWriteChecks {
         repository.set("a", 1);
         Map<String, Object> before = repository.toMap();
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigSetConflictException.class,
+                DiwanContractsErrorCode.CONFIG_SET_CONFLICT,
                 () -> repository.setAll(pairs("x", 1, "a.b", 2)));
 
         Verify.isTrue(repository.toMap().equals(before),
@@ -525,7 +555,9 @@ final class RepositoryWriteChecks {
         repository.set("kept", 1);
         Map<String, Object> before = repository.toMap();
 
-        ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_KEYS_CLASH,
+        ConfigVerify.expectConfig(
+                DiwanContractsConfigKeysClashException.class,
+                DiwanContractsErrorCode.CONFIG_KEYS_CLASH,
                 () -> repository.setAll(pairs("x", 1, "a", 1, "a.b", 2)));
 
         Verify.isTrue(repository.toMap().equals(before),

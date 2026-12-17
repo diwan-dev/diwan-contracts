@@ -27,12 +27,12 @@ import org.aristonis.diwan.contracts.config.ConfigFile;
  *       content is equal and whose entries are in the same order, at every level.
  * </ul>
  *
- * <p>The kit calls {@code values} with an env that holds no name at all. A correct
- * {@code ConfigFile} never throws on an empty env: it never calls {@code env.require()}, and a key
- * with no default is left out of the map or put as null in a {@code LinkedHashMap}. A required key
- * fails in the consuming package, not in the {@code ConfigFile}. A file that throws a
- * {@code ConfigException} on the empty env fails {@code configFile.values.passesCopyTree}, and the
- * failure text says that a {@code ConfigFile} must not require env names.
+ * <p>The kit calls {@code values} with an env that holds no name at all. A correct {@code
+ * ConfigFile} never throws on an empty env: it never calls {@code env.require()}, and a key with
+ * no default is left out of the map or put as null in a {@code LinkedHashMap}. A required key
+ * fails in the consuming package, not in the {@code ConfigFile}. A file that throws a {@code
+ * DiwanContractsConfigException} on the empty env fails {@code configFile.values.passesCopyTree},
+ * and the failure text says that a {@code ConfigFile} must not require env names.
  *
  * <p>Client use, one of:
  * <ul>

@@ -108,7 +108,8 @@ public enum DiwanContractsErrorCode implements ErrorCode {
      *
      * <p>The context key {@code fieldCount} holds the number of fields with an error and
      * {@code errorCount} the total number of errors; the errors themselves are read from
-     * {@code ValidationException.errors()} and never appear in a message or a context.
+     * {@code DiwanContractsValidationFailedException.errors()} and never appear in a message or
+     * a context.
      */
     VALIDATION_FAILED(ErrorKind.DATA, "fieldCount", "errorCount"),
 

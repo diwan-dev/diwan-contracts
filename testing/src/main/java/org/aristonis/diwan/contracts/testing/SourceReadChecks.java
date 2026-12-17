@@ -12,8 +12,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMissingException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 
 /**
@@ -145,7 +146,9 @@ final class SourceReadChecks {
             Function<Map<String, String>, ? extends ConfigSource> factory) {
         ConfigSource source = build(factory);
         for (String prefix : MALFORMED_PREFIXES) {
-            ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, () -> source.keys(prefix));
+            ConfigVerify.expectConfig(
+                    DiwanContractsConfigKeyMalformedException.class,
+                    DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, () -> source.keys(prefix));
         }
     }
 
@@ -158,7 +161,8 @@ final class SourceReadChecks {
     private static void requireMissing(Function<Map<String, String>, ? extends ConfigSource> factory) {
         ConfigSource source = build(factory);
         for (String key : Arrays.asList("a.missing", "a")) {
-            ConfigException error = ConfigVerify.expectConfig(
+            DiwanContractsConfigKeyMissingException error = ConfigVerify.expectConfig(
+                    DiwanContractsConfigKeyMissingException.class,
                     DiwanContractsErrorCode.CONFIG_KEY_MISSING, () -> source.require(key));
             Verify.isTrue(key.equals(error.context().get("key")),
                     "the missing-key error must name the key " + key);
@@ -169,8 +173,12 @@ final class SourceReadChecks {
     private static void malformedKeys(Function<Map<String, String>, ? extends ConfigSource> factory) {
         ConfigSource source = build(factory);
         for (String key : MALFORMED_KEYS) {
-            ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, () -> source.get(key));
-            ConfigVerify.expectConfig(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, () -> source.require(key));
+            ConfigVerify.expectConfig(
+                    DiwanContractsConfigKeyMalformedException.class,
+                    DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, () -> source.get(key));
+            ConfigVerify.expectConfig(
+                    DiwanContractsConfigKeyMalformedException.class,
+                    DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, () -> source.require(key));
         }
     }
 

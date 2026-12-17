@@ -16,6 +16,8 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedValueException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
@@ -33,18 +35,20 @@ class CopyTreeErrorsTest {
         return map;
     }
 
-    private static ConfigException failure(Map<String, ?> tree) {
-        return assertThrows(ConfigException.class, () -> ConfigValues.copyTree(tree));
+    private static <E extends DiwanContractsConfigException> E failure(
+            Class<E> type, Map<String, ?> tree) {
+        return assertThrows(type, () -> ConfigValues.copyTree(tree));
     }
 
-    private static void assertUnsupported(ConfigException error, String key, String type) {
+    private static void assertUnsupported(
+            DiwanContractsConfigUnsupportedValueException error, String key, String type) {
         assertSame(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, error.errorCode());
         assertSame(ErrorKind.USAGE, error.errorCode().kind());
         assertEquals(key, error.context().get(KEY_KEY));
         assertEquals(type, error.context().get(TYPE_KEY));
     }
 
-    private static void assertValueFree(ConfigException error) {
+    private static void assertValueFree(DiwanContractsConfigUnsupportedValueException error) {
         assertFalse(error.getMessage().contains(SECRET));
         assertFalse(error.context().toString().contains(SECRET));
         assertNull(error.getCause());
@@ -56,7 +60,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> tree = mapOf("database", mapOf("a.b", 1));
 
         // Act
-        ConfigException error = failure(tree);
+        DiwanContractsConfigKeyMalformedException error =
+                failure(DiwanContractsConfigKeyMalformedException.class, tree);
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, error.errorCode());
@@ -70,7 +75,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> tree = mapOf("database", mapOf("x", mapOf("", 1)));
 
         // Act
-        ConfigException error = failure(tree);
+        DiwanContractsConfigKeyMalformedException error =
+                failure(DiwanContractsConfigKeyMalformedException.class, tree);
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, error.errorCode());
@@ -84,7 +90,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> tree = mapOf("", 1);
 
         // Act
-        ConfigException error = failure(tree);
+        DiwanContractsConfigKeyMalformedException error =
+                failure(DiwanContractsConfigKeyMalformedException.class, tree);
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, error.errorCode());
@@ -97,7 +104,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> tree = mapOf("a", mapOf("f", 1.5f));
 
         // Act
-        ConfigException error = failure(tree);
+        DiwanContractsConfigUnsupportedValueException error =
+                failure(DiwanContractsConfigUnsupportedValueException.class, tree);
 
         // Assert
         assertUnsupported(error, "a.f", Float.class.getName());
@@ -109,7 +117,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> tree = mapOf("a", mapOf("d", Double.NaN));
 
         // Act
-        ConfigException error = failure(tree);
+        DiwanContractsConfigUnsupportedValueException error =
+                failure(DiwanContractsConfigUnsupportedValueException.class, tree);
 
         // Assert
         assertUnsupported(error, "a.d", Double.class.getName());
@@ -121,7 +130,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> tree = mapOf("a", mapOf("t", Duration.ofSeconds(-1)));
 
         // Act
-        ConfigException error = failure(tree);
+        DiwanContractsConfigUnsupportedValueException error =
+                failure(DiwanContractsConfigUnsupportedValueException.class, tree);
 
         // Assert
         assertUnsupported(error, "a.t", Duration.class.getName());
@@ -133,7 +143,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> tree = mapOf("a", mapOf("l", java.util.Arrays.asList(1, null)));
 
         // Act
-        ConfigException error = failure(tree);
+        DiwanContractsConfigUnsupportedValueException error =
+                failure(DiwanContractsConfigUnsupportedValueException.class, tree);
 
         // Assert
         assertUnsupported(error, "a.l", "null");
@@ -146,7 +157,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> tree = mapOf("a", mapOf("l", List.of(inner)));
 
         // Act
-        ConfigException error = failure(tree);
+        DiwanContractsConfigUnsupportedValueException error =
+                failure(DiwanContractsConfigUnsupportedValueException.class, tree);
 
         // Assert
         assertUnsupported(error, "a.l", inner.getClass().getName());
@@ -158,7 +170,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> tree = mapOf("a", mapOf("o", new StringBuilder(SECRET)));
 
         // Act
-        ConfigException error = failure(tree);
+        DiwanContractsConfigUnsupportedValueException error =
+                failure(DiwanContractsConfigUnsupportedValueException.class, tree);
 
         // Assert
         assertUnsupported(error, "a.o", StringBuilder.class.getName());
@@ -171,9 +184,14 @@ class CopyTreeErrorsTest {
         Map<String, Object> badList = mapOf("l", java.util.Arrays.asList(SECRET, null));
 
         // Act
-        ConfigException leaf = failure(mapOf("a", badLeaf));
-        ConfigException list = failure(mapOf("a", badList));
-        ConfigException array = failure(mapOf("a", mapOf("b", new Object[] {SECRET})));
+        DiwanContractsConfigUnsupportedValueException leaf =
+                failure(DiwanContractsConfigUnsupportedValueException.class, mapOf("a", badLeaf));
+        DiwanContractsConfigUnsupportedValueException list =
+                failure(DiwanContractsConfigUnsupportedValueException.class, mapOf("a", badList));
+        DiwanContractsConfigUnsupportedValueException array =
+                failure(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        mapOf("a", mapOf("b", new Object[] {SECRET})));
 
         // Assert
         assertValueFree(leaf);
@@ -206,7 +224,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> raw = (Map) tree;
 
         // Act
-        ConfigException error = failure(raw);
+        DiwanContractsConfigUnsupportedValueException error =
+                failure(DiwanContractsConfigUnsupportedValueException.class, raw);
 
         // Assert
         assertUnsupported(error, "", Integer.class.getName());
@@ -220,7 +239,8 @@ class CopyTreeErrorsTest {
         Map<String, Object> tree = mapOf("database", inner);
 
         // Act
-        ConfigException error = failure(tree);
+        DiwanContractsConfigUnsupportedValueException error =
+                failure(DiwanContractsConfigUnsupportedValueException.class, tree);
 
         // Assert
         assertUnsupported(error, "database", Integer.class.getName());

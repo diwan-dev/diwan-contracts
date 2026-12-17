@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.config.KitFailureTrace;
 import org.aristonis.diwan.contracts.support.InMemoryMessageBag;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
 import org.junit.jupiter.api.Test;
 
 class NoValueLeakTest {
@@ -21,7 +23,8 @@ class NoValueLeakTest {
 
     private static final String PATH_WITH_MARKER = "a\n" + SECRET;
 
-    private static ValidationException failedWith(String field, Object value, String ruleKey) {
+    private static DiwanContractsValidationFailedException failedWith(
+            String field, Object value, String ruleKey) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put(field, value);
         Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
@@ -30,22 +33,23 @@ class NoValueLeakTest {
                 Collections.<ValidationRule>singletonList(
                         new SampleRules.Failing("max", "too long")));
         Validator validator = new ReferenceFactory().make(data, rules);
-        return assertThrows(ValidationException.class, validator::validate);
+        return assertThrows(DiwanContractsValidationFailedException.class, validator::validate);
     }
 
-    private static ValidationException failedAtPath() {
+    private static DiwanContractsValidationFailedException failedAtPath() {
         return failedWith(PATH_WITH_MARKER, "x", "*");
     }
 
-    private static ValidationException failedByValue() {
+    private static DiwanContractsValidationFailedException failedByValue() {
         return failedWith("name", SECRET, "name");
     }
 
-    private static ValidationException unavailable() {
+    private static DiwanContractsValidationVerifierUnavailableException unavailable() {
         ReferenceVerifier verifier = new ReferenceVerifier(value -> {
             throw new HitSourceUnreachable();
         });
-        return assertThrows(ValidationException.class, () -> verifier.verify(SECRET, 0));
+        return assertThrows(DiwanContractsValidationVerifierUnavailableException.class,
+                () -> verifier.verify(SECRET, 0));
     }
 
     private static void assertAbsent(String text) {
@@ -65,7 +69,7 @@ class NoValueLeakTest {
     @Test
     void errorMessageOfARuleDoesNotHoldTheInput() {
         // Arrange
-        ValidationException error = failedByValue();
+        DiwanContractsValidationFailedException error = failedByValue();
 
         // Act
         String message = error.errors().all().get(0).message();
@@ -77,7 +81,7 @@ class NoValueLeakTest {
     @Test
     void exceptionMessageDoesNotHoldTheInput() {
         // Arrange
-        ValidationException error = failedByValue();
+        DiwanContractsValidationFailedException error = failedByValue();
 
         // Act
         String message = error.getMessage();
@@ -89,7 +93,7 @@ class NoValueLeakTest {
     @Test
     void exceptionToStringDoesNotHoldTheInput() {
         // Arrange
-        ValidationException error = failedByValue();
+        DiwanContractsValidationFailedException error = failedByValue();
 
         // Act
         String text = error.toString();
@@ -101,7 +105,7 @@ class NoValueLeakTest {
     @Test
     void snapshotFieldAndErrorTextsDoNotHoldTheInput() {
         // Arrange
-        ValidationException error = failedByValue();
+        DiwanContractsValidationFailedException error = failedByValue();
 
         // Act and Assert
         assertNoErrorText(error.errors());
@@ -110,7 +114,7 @@ class NoValueLeakTest {
     @Test
     void exceptionContextValuesDoNotHoldTheInput() {
         // Arrange
-        ValidationException error = failedByValue();
+        DiwanContractsValidationFailedException error = failedByValue();
 
         // Act
         String text = error.context().values().toString();
@@ -122,7 +126,7 @@ class NoValueLeakTest {
     @Test
     void fullTraceOfTheExceptionDoesNotHoldTheInput() {
         // Arrange
-        ValidationException error = failedByValue();
+        DiwanContractsValidationFailedException error = failedByValue();
 
         // Act and Assert
         KitFailureTrace.assertNoValue(error, SECRET);
@@ -131,7 +135,7 @@ class NoValueLeakTest {
     @Test
     void verifierUnavailableMessageDoesNotHoldTheInput() {
         // Arrange
-        ValidationException error = unavailable();
+        DiwanContractsValidationVerifierUnavailableException error = unavailable();
 
         // Act
         String message = error.getMessage();
@@ -143,7 +147,7 @@ class NoValueLeakTest {
     @Test
     void verifierUnavailableContextDoesNotHoldTheInput() {
         // Arrange
-        ValidationException error = unavailable();
+        DiwanContractsValidationVerifierUnavailableException error = unavailable();
 
         // Act
         String text = error.context().toString();
@@ -155,7 +159,7 @@ class NoValueLeakTest {
     @Test
     void verifierUnavailableTraceDoesNotHoldTheInput() {
         // Arrange
-        ValidationException error = unavailable();
+        DiwanContractsValidationVerifierUnavailableException error = unavailable();
 
         // Act and Assert
         KitFailureTrace.assertNoValue(error, SECRET);
@@ -177,7 +181,7 @@ class NoValueLeakTest {
     @Test
     void fieldPathWithNewlineAndMarkerStaysOutOfExceptionMessage() {
         // Arrange
-        ValidationException error = failedAtPath();
+        DiwanContractsValidationFailedException error = failedAtPath();
 
         // Act
         String message = error.getMessage();
@@ -189,7 +193,7 @@ class NoValueLeakTest {
     @Test
     void fieldPathWithNewlineAndMarkerStaysOutOfExceptionToString() {
         // Arrange
-        ValidationException error = failedAtPath();
+        DiwanContractsValidationFailedException error = failedAtPath();
 
         // Act
         String text = error.toString();
@@ -201,7 +205,7 @@ class NoValueLeakTest {
     @Test
     void fieldPathWithNewlineAndMarkerStaysOutOfExceptionContextValues() {
         // Arrange
-        ValidationException error = failedAtPath();
+        DiwanContractsValidationFailedException error = failedAtPath();
 
         // Act
         String text = error.context().values().toString();
@@ -213,7 +217,7 @@ class NoValueLeakTest {
     @Test
     void fieldPathWithNewlineAndMarkerStaysOutOfErrorsFieldsAndErrorTexts() {
         // Arrange
-        ValidationException error = failedAtPath();
+        DiwanContractsValidationFailedException error = failedAtPath();
 
         // Act and Assert
         assertNoErrorText(error.errors());
@@ -222,7 +226,7 @@ class NoValueLeakTest {
     @Test
     void fieldPathWithNewlineAndMarkerStaysOutOfTheFullTrace() {
         // Arrange
-        ValidationException error = failedAtPath();
+        DiwanContractsValidationFailedException error = failedAtPath();
 
         // Act and Assert
         KitFailureTrace.assertNoValue(error, SECRET);

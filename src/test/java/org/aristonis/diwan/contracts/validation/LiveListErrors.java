@@ -1,10 +1,12 @@
 // --- about start ---
-// desc: Test-only hostile ValidationErrors that hands out live mutable lists on purpose.
-// outline: LiveListErrors, live
+// desc: Test-only hostile ValidationErrors that hands out live mutable lists on purpose, and
+//   the two-error sample the exception tests share.
+// outline: LiveListErrors, live, twoErrors
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +20,9 @@ import java.util.Set;
  *
  * <p>Thread safety: not thread safe; it is mutable on purpose.
  */
-class LiveListErrors implements ValidationErrors {
+public class LiveListErrors implements ValidationErrors {
+
+    private static final String SECRET = "secret-value-42";
 
     private final List<ValidationError> live;
     private final Map<String, List<ValidationError>> liveMap = new LinkedHashMap<>();
@@ -28,7 +32,7 @@ class LiveListErrors implements ValidationErrors {
      *
      * @param errors the errors in record order; copied into the live list
      */
-    LiveListErrors(List<ValidationError> errors) {
+    public LiveListErrors(List<ValidationError> errors) {
         Objects.requireNonNull(errors, "errors");
         this.live = new ArrayList<>(errors);
         for (ValidationError error : errors) {
@@ -37,11 +41,24 @@ class LiveListErrors implements ValidationErrors {
     }
 
     /**
+     * Returns two errors on two fields, each holding the secret input value.
+     *
+     * @return a new hostile result with the errors {@code name} and {@code title}; never null
+     */
+    public static LiveListErrors twoErrors() {
+        ValidationError first = new ReferenceError(
+                "name", SECRET, "required", new SampleRules.Required());
+        ValidationError second = new ReferenceError(
+                "title", SECRET, "too long", new SampleRules.MaxLength());
+        return new LiveListErrors(Arrays.asList(first, second));
+    }
+
+    /**
      * Returns the live list that {@link #all()} hands out.
      *
      * @return the mutable list of all errors; never null
      */
-    List<ValidationError> live() {
+    public List<ValidationError> live() {
         return live;
     }
 

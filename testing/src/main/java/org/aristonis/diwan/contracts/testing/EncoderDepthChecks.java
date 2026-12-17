@@ -14,8 +14,8 @@ import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorCode;
 import org.aristonis.diwan.contracts.support.Arrayable;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
 
 /**
  * The checks of the depth limit of a JSON encoder, read from {@link JsonEncoder#maxDepth()} of
@@ -81,13 +81,14 @@ final class EncoderDepthChecks {
         String name = EncoderChecks.name(GROUP, "overLimitFails");
         JsonEncoder encoder = EncoderChecks.encoder(factory);
         int limit = EncoderChecks.readLimit(encoder);
-        JsonEncodingException error = EncoderChecks.expectFail(encoder,
+        DiwanContractsJsonEncodingException error = EncoderChecks.expectFail(encoder,
                 EncoderChecks.deepList(limit + 1), DiwanContractsErrorCode.JSON_TOO_DEEP, false);
         requireContext(name, error, limit);
     }
 
     /** Checks that the failure holds a depth over the limit and the limit itself. */
-    private static void requireContext(String name, JsonEncodingException error, int limit) {
+    private static void requireContext(
+            String name, DiwanContractsJsonEncodingException error, int limit) {
         Object depth = error.context().get(EncoderChecks.DEPTH_KEY);
         Verify.isTrue(depth instanceof Integer && ((Integer) depth).intValue() > limit,
                 name + ": the context depth is not over the limit");
@@ -185,7 +186,7 @@ final class EncoderDepthChecks {
         String text = EncoderChecks.encode(encoder, new ChainArrayable(limit));
         EncoderChecks.compare(
                 name + " at limit", nestedMaps(limit), JsonReader.read(text).value());
-        JsonEncodingException error = EncoderChecks.expectFail(encoder,
+        DiwanContractsJsonEncodingException error = EncoderChecks.expectFail(encoder,
                 new ChainArrayable(limit + 1), DiwanContractsErrorCode.JSON_TOO_DEEP, false);
         requireContext(name, error, limit);
     }

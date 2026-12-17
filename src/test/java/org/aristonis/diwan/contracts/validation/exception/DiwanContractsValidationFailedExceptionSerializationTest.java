@@ -1,8 +1,8 @@
 // --- about start ---
-// desc: Tests that serialization of ValidationException keeps code, message and counts, empties
-//   the transient errors and rejects a broken context on read.
+// desc: Tests that serialization of DiwanContractsValidationFailedException keeps code,
+//   message and counts, empties the transient errors and rejects a broken context on read.
 // --- about end ---
-package org.aristonis.diwan.contracts.validation;
+package org.aristonis.diwan.contracts.validation.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -21,9 +21,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
+import org.aristonis.diwan.contracts.validation.ReferenceError;
+import org.aristonis.diwan.contracts.validation.ReferenceErrors;
+import org.aristonis.diwan.contracts.validation.SampleRules;
+import org.aristonis.diwan.contracts.validation.ValidationError;
 import org.junit.jupiter.api.Test;
 
-class ValidationExceptionSerializationTest {
+class DiwanContractsValidationFailedExceptionSerializationTest {
 
     private static final String SECRET = "secret-value-42";
 
@@ -45,12 +49,12 @@ class ValidationExceptionSerializationTest {
         }
     }
 
-    private static ValidationException failedException() {
+    private static DiwanContractsValidationFailedException failedException() {
         List<ValidationError> list = new ArrayList<>();
         list.add(new ReferenceError("email", SECRET, "required", new SampleRules.Required()));
         list.add(new ReferenceError("email", SECRET, "too long", new SampleRules.MaxLength()));
         list.add(new ReferenceError("name", null, "required", new SampleRules.Required()));
-        return ValidationException.failed(ReferenceErrors.of(list));
+        return new DiwanContractsValidationFailedException(ReferenceErrors.of(list));
     }
 
     private static byte[] serialize(Object value) throws IOException {
@@ -61,20 +65,21 @@ class ValidationExceptionSerializationTest {
         return bytes.toByteArray();
     }
 
-    private static ValidationException roundTrip(ValidationException original) throws Exception {
+    private static DiwanContractsValidationFailedException roundTrip(
+            DiwanContractsValidationFailedException original) throws Exception {
         byte[] bytes = serialize(original);
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes))) {
-            return (ValidationException) in.readObject();
+            return (DiwanContractsValidationFailedException) in.readObject();
         }
     }
 
     @Test
     void roundTripKeepsCodeAndMessage() throws Exception {
         // Arrange
-        ValidationException original = failedException();
+        DiwanContractsValidationFailedException original = failedException();
 
         // Act
-        ValidationException copy = roundTrip(original);
+        DiwanContractsValidationFailedException copy = roundTrip(original);
 
         // Assert
         assertSame(DiwanContractsErrorCode.VALIDATION_FAILED, copy.errorCode());
@@ -84,10 +89,10 @@ class ValidationExceptionSerializationTest {
     @Test
     void roundTripKeepsContextCounts() throws Exception {
         // Arrange
-        ValidationException original = failedException();
+        DiwanContractsValidationFailedException original = failedException();
 
         // Act
-        ValidationException copy = roundTrip(original);
+        DiwanContractsValidationFailedException copy = roundTrip(original);
 
         // Assert
         assertEquals(original.context(), copy.context());
@@ -98,10 +103,10 @@ class ValidationExceptionSerializationTest {
     @Test
     void errorsAfterRoundTripAreEmptyAndNotNull() throws Exception {
         // Arrange
-        ValidationException original = failedException();
+        DiwanContractsValidationFailedException original = failedException();
 
         // Act
-        ValidationException copy = roundTrip(original);
+        DiwanContractsValidationFailedException copy = roundTrip(original);
 
         // Assert
         assertNotNull(copy.errors());
@@ -112,7 +117,7 @@ class ValidationExceptionSerializationTest {
     @Test
     void errorsOfTheOriginalSurviveSerializingIt() throws Exception {
         // Arrange
-        ValidationException original = failedException();
+        DiwanContractsValidationFailedException original = failedException();
 
         // Act
         roundTrip(original);

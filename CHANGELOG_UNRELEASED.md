@@ -12,10 +12,11 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New package `org.aristonis.diwan.contracts.validation`, the fourth exported package. It holds
   `ValidationRule`, `Failures`, `DataAwareRule`, `ValidatorAwareRule`, `UncompromisedVerifier`,
   `Validator`, `Factory`, `ValidatesWhenResolved`, `ValidationErrors`, `FieldErrors`,
-  `ValidationError` and `ValidationException`. A rule names itself with `ruleName()`, a lowercase
+  `ValidationError`, and the exceptions `DiwanContractsValidationException` (abstract base) and
+  `DiwanContractsValidationFailedException`. A rule names itself with `ruleName()`, a lowercase
   name made of letters, digits and underscores. Errors are structured (field, input, message,
   rule) and grouped by field. `Validator` has six result calls; the sixth, `getMessageBag()`, runs
-  the validation once. `ValidationException.errors()` returns the grouped errors.
+  the validation once. `DiwanContractsValidationFailedException.errors()` returns the grouped errors.
 - `Factory.make(data, rules)` builds a validator. The validator never changes rule text:
   `ValidationError.message()` is the finished sentence the rule reported. An application translates
   by `error.rule().ruleName()` and `error.field()`.
@@ -25,18 +26,18 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - A list index in a rule key is `0|[1-9][0-9]*`. `01`, `+1` and non-ASCII digits name no list item. A map key is matched by `equals`, so a map key `01` is found.
 - `Validator.after(ValidationRule)` adds a rule that runs once after all field rules, with the
   whole input as its value. A result call made from inside a rule throws
-  `ValidationException.runInProgress()`.
+  `new DiwanContractsValidationRunInProgressException()`.
 - The validator gives one read-only view of the input to every data-aware rule, and the rule keeps
   it without copying. `validated()` returns the keys that have a rule of their own, plus the
   parents that hold them, in the shape of the input: a map stays a map, and items kept from a
   list stay a `List` in input order. A present key whose value is null is kept with the value null, and keys come in rule order. A parent key with a rule and no ruled keys under it comes back
   whole.
-- New `MessageProvider`, `MessageBag` and `MessageBagException` in the `support` package.
+- New `MessageProvider`, `MessageBag` and `DiwanContractsMessageBagException` in the `support` package.
   `MessageBag.matching` treats `*` as a wildcard only; a key equal to the pattern text gets no
   special rank.
 - Five error codes in `DiwanContractsErrorCode`: `VALIDATION_FAILED` (context keys `fieldCount` and
   `errorCount`), `VALIDATION_ALREADY_RUN`, `VALIDATION_VERIFIER_UNAVAILABLE`, `MESSAGE_EMPTY`
-  (raised as `MessageBagException`) and `VALIDATION_RUN_IN_PROGRESS`. `DiwanContractsException`
+  (raised as `DiwanContractsMessageEmptyException`) and `VALIDATION_RUN_IN_PROGRESS`. `DiwanContractsException`
   gained protected `context(...)` helpers for subclasses.
 - New `MessageBagContract` in the test kit. It runs named checks for a message bag, under the
   `bag.*` names. Check names do not change once shipped.
@@ -47,7 +48,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `Factory` and the `Validator` it builds, under the `validator.<group>.<name>` names. Run them
   with `new ValidatorContract(MyFactory::new).verifyAll()`. Check names do not change once shipped.
 - New `Jsonable` in the `support` package. `toJson()` returns one compact RFC 8259 value as a
-  `String`. It never returns null and throws `JsonEncodingException` when the object cannot be
+  `String`. It never returns null and throws `DiwanContractsJsonEncodingException` when the object cannot be
   written. The default method `toJson(JsonEncoder)` returns `toJson()`, and an encoder calls
   `value.toJson(this)` for each nested value so the caller's encoder reaches every level. The
   text is trusted code output, placed as it is and never validated. It is not HTML-safe. A type
@@ -61,9 +62,12 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   result is `JSON_UNSUPPORTED_TYPE`, and an unexpected library failure in an adapter is the shared
   `UNKNOWN` code with `causeType` set to the class name, and the library exception is kept as
   the cause.
-- New `JsonEncodingException` in the `support` package, a final class. Its factories are
-  `unsupportedType`, `notFinite`, `keyNotString(type)`, `keyNotString()`, `tooDeep(limit, depth)` and
-  `invalidText`. It never carries the value that failed and never has a cause.
+- New `DiwanContractsJsonEncodingException` in the `support` package, the abstract base of the JSON
+  errors. Each code has its own final class in `support.exception`:
+  `DiwanContractsJsonUnsupportedTypeException`, `DiwanContractsJsonNotFiniteException`,
+  `DiwanContractsJsonKeyNotStringException` (two constructors),
+  `DiwanContractsJsonTooDeepException(limit, depth)` and `DiwanContractsJsonInvalidTextException`.
+  It never carries the value that failed and never has a cause.
 - Five error codes in `DiwanContractsErrorCode`, all of the `USAGE` kind: `JSON_UNSUPPORTED_TYPE`
   (context key `type`), `JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING` (context key `type`),
   `JSON_TOO_DEEP` (context keys `depth` and `limit`) and `JSON_INVALID_TEXT`.
@@ -122,5 +126,20 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   change once shipped.
 
 ### Changed
+- BREAKING: the four family bases are renamed, stay in their own packages and are abstract:
+  `ConfigException` is now `DiwanContractsConfigException`, `JsonEncodingException` is now
+  `DiwanContractsJsonEncodingException`, `ValidationException` is now
+  `DiwanContractsValidationException`, and `MessageBagException` is now
+  `DiwanContractsMessageBagException`. A `catch` of a base still covers all its codes.
+- BREAKING: the static factories of the exceptions are removed. Each error code has its own public
+  final class in its package's `exception` subpackage, named `DiwanContracts` + the code in
+  PascalCase + `Exception`, for example `DiwanContractsConfigKeyMalformedException` or
+  `DiwanContractsJsonTooDeepException(int limit, int depth)`. A throw site writes
+  `new <Class>(...)`. Codes, messages and context keys are unchanged.
+- BREAKING: `errors()` is only on `DiwanContractsValidationFailedException`. A `catch` of
+  `DiwanContractsValidationException` no longer gives `errors()`.
+- BREAKING: an exception serialized under an old class name (`ConfigException`,
+  `JsonEncodingException`, `ValidationException` or `MessageBagException`) does not deserialize
+  into the new class.
 - `ConfigSource.get` Javadoc now agrees with `keys()`: a key that has only child keys has no text
   of its own, and `keys` still lists those children.

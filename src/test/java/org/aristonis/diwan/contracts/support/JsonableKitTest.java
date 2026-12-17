@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.aristonis.diwan.contracts.config.KitCheckNames;
 import org.aristonis.diwan.contracts.config.KitFailureTrace;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.JsonableContract;
 import org.junit.jupiter.api.DynamicTest;
@@ -167,9 +168,9 @@ class JsonableKitTest {
     }
 
     @Test
-    void fixtureThatThrowsJsonEncodingExceptionFailsEveryCheck() {
+    void fixtureThatThrowsDiwanContractsJsonEncodingExceptionFailsEveryCheck() {
         // Arrange
-        RuntimeException failure = JsonEncodingException.notFinite();
+        RuntimeException failure = new DiwanContractsJsonNotFiniteException();
         JsonableContract kit = new JsonableContract(
                 () -> new FixedJsonable(Arrays.asList(GOOD), failure), expected());
 
@@ -181,9 +182,9 @@ class JsonableKitTest {
     }
 
     @Test
-    void thrownJsonEncodingExceptionIsReportedAsAFailureOfTheData() {
+    void thrownDiwanContractsJsonEncodingExceptionIsReportedAsAFailureOfTheData() {
         // Arrange
-        RuntimeException failure = JsonEncodingException.notFinite();
+        RuntimeException failure = new DiwanContractsJsonNotFiniteException();
         JsonableContract kit = new JsonableContract(
                 () -> new FixedJsonable(Arrays.asList(GOOD), failure), expected());
 

@@ -20,9 +20,9 @@ import org.aristonis.diwan.contracts.support.MessageBag;
 import org.aristonis.diwan.contracts.validation.Factory;
 import org.aristonis.diwan.contracts.validation.ValidationError;
 import org.aristonis.diwan.contracts.validation.ValidationErrors;
-import org.aristonis.diwan.contracts.validation.ValidationException;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 
 /**
  * The checks of the text and data a validator hands back: a rule's text reaches {@code errors()}
@@ -227,10 +227,12 @@ final class ValidatorContentChecks {
     private static void throwsFailedWithErrors(Supplier<? extends Factory> factory) {
         Validator validator = make(factory, data(fresh(FIELD), 1),
                 rules(fresh(FIELD), new ValidatorRules.Failing(FAILING_NAME, fresh(SAME_TEXT))));
-        ValidationException fromValidated = Verify.expectCoded(ValidationException.class,
-                DiwanContractsErrorCode.VALIDATION_FAILED, validator::validated);
-        ValidationException fromValidate = Verify.expectCoded(ValidationException.class,
-                DiwanContractsErrorCode.VALIDATION_FAILED, validator::validate);
+        DiwanContractsValidationFailedException fromValidated =
+                Verify.expectCoded(DiwanContractsValidationFailedException.class,
+                        DiwanContractsErrorCode.VALIDATION_FAILED, validator::validated);
+        DiwanContractsValidationFailedException fromValidate =
+                Verify.expectCoded(DiwanContractsValidationFailedException.class,
+                        DiwanContractsErrorCode.VALIDATION_FAILED, validator::validate);
         ValidatorEquality.assertSame(describe(validator.errors()),
                 describe(fromValidated.errors()), "the errors of validated() against errors()");
         ValidatorEquality.assertSame(describe(validator.errors()),
@@ -271,7 +273,8 @@ final class ValidatorContentChecks {
         Verify.isTrue(keptMap.get(fresh("m")) instanceof Map, "a map came back as another type");
     }
 
-    private static void assertTags(Map<String, Object> actual, List<Object> expected, String what) {
+    private static void assertTags(
+            Map<String, Object> actual, List<Object> expected, String what) {
         Object kept = actual.get(fresh(TAGS));
         Verify.isTrue(kept instanceof List, "validated() with " + what + " did not keep a List");
         ValidatorEquality.assertSame(expected, kept, "the kept items of " + what);

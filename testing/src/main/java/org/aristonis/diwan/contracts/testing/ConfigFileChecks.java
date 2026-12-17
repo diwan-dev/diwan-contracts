@@ -13,10 +13,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.contracts.config.ConfigFile;
 import org.aristonis.diwan.contracts.config.ConfigKeys;
 import org.aristonis.diwan.contracts.config.ConfigValues;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 
 /**
  * The checks of the rules of a {@code ConfigFile}: its key is one plain name, {@code values} never
@@ -79,7 +80,7 @@ final class ConfigFileChecks {
     private static boolean isOneSegment(String key) {
         try {
             return ConfigKeys.segments(key).size() == 1;
-        } catch (ConfigException malformed) {
+        } catch (DiwanContractsConfigKeyMalformedException malformed) {
             return false;
         }
     }
@@ -93,7 +94,7 @@ final class ConfigFileChecks {
         Map<String, Object> tree;
         try {
             tree = file.values(new EmptyConfigEnv());
-        } catch (ConfigException refused) {
+        } catch (DiwanContractsConfigException refused) {
             // A refused call returned nothing at all; passesCopyTree reports it.
             return;
         }
@@ -106,7 +107,7 @@ final class ConfigFileChecks {
         Map<String, Object> tree;
         try {
             tree = file.values(new EmptyConfigEnv());
-        } catch (ConfigException refused) {
+        } catch (DiwanContractsConfigException refused) {
             Verify.fail(
                     NEEDS_ENV + ": " + refused.errorCode().caseName(), Verify.valueFree(refused));
             return;
@@ -116,7 +117,7 @@ final class ConfigFileChecks {
         }
         try {
             ConfigValues.copyTree(tree);
-        } catch (ConfigException refused) {
+        } catch (DiwanContractsConfigException refused) {
             Verify.fail(
                     "copyTree refused values(env): " + refused.errorCode().caseName()
                             + " at key " + refused.context().get("key"),
@@ -145,7 +146,7 @@ final class ConfigFileChecks {
     private static Map<String, Object> valuesOf(ConfigFile file) {
         try {
             return file.values(new EmptyConfigEnv());
-        } catch (ConfigException refused) {
+        } catch (DiwanContractsConfigException refused) {
             return null;
         }
     }

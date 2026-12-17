@@ -9,8 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
 import org.aristonis.diwan.contracts.error.ErrorCode;
 
 /**
@@ -27,16 +27,19 @@ final class ConfigVerify {
     private ConfigVerify() {}
 
     /**
-     * Runs an action that must throw a {@link ConfigException} with the given code.
+     * Runs an action that must throw the given config error with the given code.
      *
+     * @param <E> the case class the action must throw
+     * @param type the case class the exception must be an instance of
      * @param code the error code the exception must carry, with its kind
      * @param action the action expected to throw
      * @return the exception thrown, so the caller can check it further
-     * @throws AssertionError if the action does not throw, throws another exception, or throws a
-     *     {@code ConfigException} with another code or kind
+     * @throws AssertionError if the action does not throw, throws another exception,
+     *     or throws an exception of another class or with another code or kind
      */
-    static ConfigException expectConfig(ErrorCode code, Runnable action) {
-        return Verify.expectCoded(ConfigException.class, code, action);
+    static <E extends DiwanContractsConfigException> E expectConfig(
+            Class<E> type, ErrorCode code, Runnable action) {
+        return Verify.expectCoded(type, code, action);
     }
 
     /**
@@ -49,7 +52,8 @@ final class ConfigVerify {
      * @param forbidden the text the error must not contain; not empty
      * @throws AssertionError if the message or a context value contains {@code forbidden}
      */
-    static void neverContains(ConfigException error, String forbidden) {
+    static void neverContains(DiwanContractsConfigException error,
+            String forbidden) {
         Objects.requireNonNull(error, "error");
         Objects.requireNonNull(forbidden, "forbidden");
         Verify.isTrue(!forbidden.isEmpty(), "the forbidden text of a check is never empty");

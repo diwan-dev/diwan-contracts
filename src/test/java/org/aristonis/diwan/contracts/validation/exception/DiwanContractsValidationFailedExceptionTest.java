@@ -1,8 +1,9 @@
 // --- about start ---
-// desc: Tests ValidationException: frozen error copy, code, kind, constant message and counts.
-// outline: ValidationExceptionTest, CountingErrors
+// desc: Tests DiwanContractsValidationFailedException: the frozen error copy, code, kind,
+//   message, counts and the snapshot it keeps.
+// outline: DiwanContractsValidationFailedExceptionTest, CountingErrors
 // --- about end ---
-package org.aristonis.diwan.contracts.validation;
+package org.aristonis.diwan.contracts.validation.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -13,32 +14,29 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.contracts.validation.LiveListErrors;
+import org.aristonis.diwan.contracts.validation.ReferenceError;
+import org.aristonis.diwan.contracts.validation.ReferenceErrors;
+import org.aristonis.diwan.contracts.validation.SampleRules;
+import org.aristonis.diwan.contracts.validation.ValidationError;
+import org.aristonis.diwan.contracts.validation.ValidationErrors;
 import org.junit.jupiter.api.Test;
 
-class ValidationExceptionTest {
+class DiwanContractsValidationFailedExceptionTest {
 
     private static final String SECRET = "secret-value-42";
-
-    private static LiveListErrors twoErrors() {
-        ValidationError first = new ReferenceError(
-                "name", SECRET, "required", new SampleRules.Required());
-        ValidationError second = new ReferenceError(
-                "title", SECRET, "too long", new SampleRules.MaxLength());
-        return new LiveListErrors(Arrays.asList(first, second));
-    }
 
     @Test
     void copyIgnoresLaterChangesOfTheSource() {
         // Arrange
-        LiveListErrors source = twoErrors();
-        ValidationException error = ValidationException.failed(source);
+        LiveListErrors source = LiveListErrors.twoErrors();
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(source);
 
         // Act
         source.live().add(new ReferenceError("extra", SECRET, "x", new SampleRules.Required()));
@@ -55,7 +53,8 @@ class ValidationExceptionTest {
     @Test
     void changingTheCopyThrowsForAll() {
         // Arrange
-        ValidationException error = ValidationException.failed(twoErrors());
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(LiveListErrors.twoErrors());
         ValidationError extra = new ReferenceError(
                 "extra", SECRET, "x", new SampleRules.Required());
 
@@ -66,7 +65,8 @@ class ValidationExceptionTest {
     @Test
     void changingTheCopyThrowsForAFieldList() {
         // Arrange
-        ValidationException error = ValidationException.failed(twoErrors());
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(LiveListErrors.twoErrors());
         ValidationError extra = new ReferenceError(
                 "name", SECRET, "x", new SampleRules.Required());
 
@@ -77,24 +77,40 @@ class ValidationExceptionTest {
 
     @Test
     void errorsIsNeverNull() {
-        // Arrange
-        List<Supplier<ValidationException>> factories = new ArrayList<>();
-        factories.add(() -> ValidationException.failed(twoErrors()));
-        factories.add(() -> ValidationException.failed(ReferenceErrors.empty()));
-        factories.add(ValidationException::alreadyRun);
-        factories.add(ValidationException::verifierUnavailable);
-        factories.add(ValidationException::runInProgress);
+        // Arrange and Act
+        DiwanContractsValidationFailedException filled =
+                new DiwanContractsValidationFailedException(LiveListErrors.twoErrors());
+        DiwanContractsValidationFailedException empty =
+                new DiwanContractsValidationFailedException(ReferenceErrors.empty());
 
-        // Act and Assert
-        for (Supplier<ValidationException> factory : factories) {
-            assertNotNull(factory.get().errors());
-        }
+        // Assert
+        assertNotNull(filled.errors());
+        assertNotNull(empty.errors());
+    }
+
+    @Test
+    void mutatingTheCallersErrorsAfterConstructionLeavesErrorsUnchanged() {
+        // Arrange
+        LiveListErrors source = LiveListErrors.twoErrors();
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(source);
+        ValidationErrors captured = error.errors();
+
+        // Act
+        source.live().add(new ReferenceError("extra", SECRET, "x", new SampleRules.Required()));
+        source.live().clear();
+
+        // Assert
+        assertSame(captured, error.errors());
+        assertEquals(2, error.errors().count());
+        assertEquals(Integer.valueOf(2), error.context().get("errorCount"));
     }
 
     @Test
     void errorsIsTheSameInstanceEachCall() {
         // Arrange
-        ValidationException error = ValidationException.failed(twoErrors());
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(LiveListErrors.twoErrors());
 
         // Act
         ValidationErrors first = error.errors();
@@ -105,38 +121,13 @@ class ValidationExceptionTest {
     }
 
     @Test
-    void emptyErrorsForAlreadyRun() {
-        // Arrange
-        ValidationException error = ValidationException.alreadyRun();
-
-        // Act
-        ValidationErrors errors = error.errors();
-
-        // Assert
-        assertEquals(0, errors.count());
-        assertTrue(errors.fields().isEmpty());
-    }
-
-    @Test
-    void emptyErrorsForVerifierUnavailable() {
-        // Arrange
-        ValidationException error = ValidationException.verifierUnavailable();
-
-        // Act
-        ValidationErrors errors = error.errors();
-
-        // Assert
-        assertEquals(0, errors.count());
-        assertTrue(errors.fields().isEmpty());
-    }
-
-    @Test
     void nullArgumentIsNpe() {
         // Arrange
         ValidationErrors missing = null;
 
         // Act and Assert
-        assertThrows(NullPointerException.class, () -> ValidationException.failed(missing));
+        assertThrows(NullPointerException.class,
+                () -> new DiwanContractsValidationFailedException(missing));
     }
 
     @Test
@@ -145,7 +136,8 @@ class ValidationExceptionTest {
         ValidationErrors empty = ReferenceErrors.empty();
 
         // Act
-        ValidationException error = ValidationException.failed(empty);
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(empty);
 
         // Assert
         assertEquals(Integer.valueOf(0), error.context().get("fieldCount"));
@@ -156,7 +148,8 @@ class ValidationExceptionTest {
     @Test
     void codeOfFailedIsValidationFailed() {
         // Arrange and Act
-        ValidationException error = ValidationException.failed(twoErrors());
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(LiveListErrors.twoErrors());
 
         // Assert
         assertEquals(DiwanContractsErrorCode.VALIDATION_FAILED, error.errorCode());
@@ -165,7 +158,8 @@ class ValidationExceptionTest {
     @Test
     void kindOfFailedIsData() {
         // Arrange and Act
-        ValidationException error = ValidationException.failed(twoErrors());
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(LiveListErrors.twoErrors());
 
         // Assert
         assertEquals(ErrorKind.DATA, error.errorCode().kind());
@@ -174,7 +168,8 @@ class ValidationExceptionTest {
     @Test
     void messageOfFailedIsConstantText() {
         // Arrange and Act
-        ValidationException error = ValidationException.failed(twoErrors());
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(LiveListErrors.twoErrors());
 
         // Assert
         assertEquals("diwan.contracts.VALIDATION_FAILED: Validation failed", error.getMessage());
@@ -183,10 +178,13 @@ class ValidationExceptionTest {
     @Test
     void contextOfFailedHoldsTheSnapshotCountsAsIntegers() {
         // Arrange and Act
-        ValidationException error = ValidationException.failed(twoErrors());
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(LiveListErrors.twoErrors());
 
         // Assert
         assertEquals(2, error.context().size());
+        assertEquals(
+                List.of("fieldCount", "errorCount"), new ArrayList<>(error.context().keySet()));
         assertEquals(Integer.valueOf(error.errors().fields().size()),
                 error.context().get("fieldCount"));
         assertEquals(Integer.valueOf(error.errors().count()), error.context().get("errorCount"));
@@ -197,25 +195,8 @@ class ValidationExceptionTest {
     @Test
     void failedHasNoCause() {
         // Arrange and Act
-        ValidationException error = ValidationException.failed(twoErrors());
-
-        // Assert
-        assertNull(error.getCause());
-    }
-
-    @Test
-    void alreadyRunHasNoCause() {
-        // Arrange and Act
-        ValidationException error = ValidationException.alreadyRun();
-
-        // Assert
-        assertNull(error.getCause());
-    }
-
-    @Test
-    void verifierUnavailableHasNoCause() {
-        // Arrange and Act
-        ValidationException error = ValidationException.verifierUnavailable();
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(LiveListErrors.twoErrors());
 
         // Assert
         assertNull(error.getCause());
@@ -224,10 +205,11 @@ class ValidationExceptionTest {
     @Test
     void contextCountsEqualTheSnapshotWhenTheSourceDisagreesWithItsMap() {
         // Arrange
-        CountingErrors source = new CountingErrors(twoErrors());
+        CountingErrors source = new CountingErrors(LiveListErrors.twoErrors());
 
         // Act
-        ValidationException error = ValidationException.failed(source);
+        DiwanContractsValidationFailedException error =
+                new DiwanContractsValidationFailedException(source);
 
         // Assert
         assertEquals(Integer.valueOf(error.errors().fields().size()),
@@ -239,10 +221,10 @@ class ValidationExceptionTest {
     @Test
     void failedReadsTheSourceMapExactlyOnce() {
         // Arrange
-        CountingErrors source = new CountingErrors(twoErrors());
+        CountingErrors source = new CountingErrors(LiveListErrors.twoErrors());
 
         // Act
-        ValidationException.failed(source);
+        new DiwanContractsValidationFailedException(source);
 
         // Assert
         assertEquals(1, source.toMapCalls);
@@ -251,7 +233,8 @@ class ValidationExceptionTest {
     @Test
     void snapshotOfASnapshotReturnsTheSameInstance() {
         // Arrange
-        ValidationErrors snapshot = ValidationException.failed(twoErrors()).errors();
+        ValidationErrors snapshot =
+                new DiwanContractsValidationFailedException(LiveListErrors.twoErrors()).errors();
 
         // Act
         ValidationErrors again = ErrorsSnapshot.of(snapshot);
@@ -263,7 +246,7 @@ class ValidationExceptionTest {
     @Test
     void snapshotOfAForeignErrorsIsADifferentFrozenInstance() {
         // Arrange
-        LiveListErrors foreign = twoErrors();
+        LiveListErrors foreign = LiveListErrors.twoErrors();
         ValidationError extra = new ReferenceError(
                 "extra", SECRET, "x", new SampleRules.Required());
 

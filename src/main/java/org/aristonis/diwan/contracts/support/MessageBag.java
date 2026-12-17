@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException;
 
 /**
  * A mutable bag of text messages grouped under flat string keys, such as validation errors by
@@ -34,7 +35,7 @@ import java.util.Set;
  *       collection or map is a {@link NullPointerException}. An empty key is a key like any
  *       other.</li>
  *   <li>A key never holds an empty list and a message is never empty. {@link #add} of
- *       {@code ""} throws {@link MessageBagException#emptyMessage(String)} (code
+ *       {@code ""} throws {@link DiwanContractsMessageEmptyException} (code
  *       {@code MESSAGE_EMPTY}) and leaves the bag unchanged, so {@code has}, {@code first},
  *       {@code count} and {@code keys} always agree.</li>
  *   <li>{@link #add} stores the message at the end of the key's list unless
@@ -93,7 +94,7 @@ public interface MessageBag extends Arrayable<String, List<String>> {
      * @param message the message text, not empty
      * @return this bag
      * @throws NullPointerException if the key or the message is null
-     * @throws MessageBagException if the message is empty; the bag is unchanged
+     * @throws DiwanContractsMessageEmptyException if the message is empty; the bag is unchanged
      */
     MessageBag add(String key, String message);
 
@@ -106,7 +107,7 @@ public interface MessageBag extends Arrayable<String, List<String>> {
      * @param provider the provider whose bag is read
      * @return this bag
      * @throws NullPointerException if the provider, its bag, a key or a message is null
-     * @throws MessageBagException if a message is empty; the bag is unchanged
+     * @throws DiwanContractsMessageEmptyException if a message is empty; the bag is unchanged
      */
     MessageBag merge(MessageProvider provider);
 
@@ -119,7 +120,7 @@ public interface MessageBag extends Arrayable<String, List<String>> {
      * @param messages the messages by key
      * @return this bag
      * @throws NullPointerException if the map, a key, a list or a message is null
-     * @throws MessageBagException if a message is empty; the bag is unchanged
+     * @throws DiwanContractsMessageEmptyException if a message is empty; the bag is unchanged
      */
     MessageBag merge(Map<String, List<String>> messages);
 

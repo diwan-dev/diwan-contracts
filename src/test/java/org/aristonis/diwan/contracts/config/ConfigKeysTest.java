@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeSet;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,8 @@ class ConfigKeysTest {
         return new TreeSet<>(List.of(values));
     }
 
-    private static void assertMalformed(ConfigException error, String key) {
+    private static void assertMalformed(
+            DiwanContractsConfigKeyMalformedException error, String key) {
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, error.errorCode());
         assertSame(ErrorKind.USAGE, error.errorCode().kind());
         assertEquals(key, error.context().get("key"));
@@ -57,8 +59,10 @@ class ConfigKeysTest {
     @ValueSource(strings = {"", "a..b", ".a", "a.", ".", "..", "a.b.", "a...b"})
     void requireKeyRejectsAnEmptyKeyOrSegmentAsMalformed(String key) {
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> ConfigKeys.requireKey(key));
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMalformedException.class,
+                        () -> ConfigKeys.requireKey(key));
 
         // Assert
         assertMalformed(error, key);
@@ -84,8 +88,10 @@ class ConfigKeysTest {
     @ValueSource(strings = {"a.", "a..b", ".a", ".", "a.b."})
     void requirePrefixRejectsAnEmptySegmentAsMalformedWithThePrefixInTheKeySlot(String prefix) {
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> ConfigKeys.requirePrefix(prefix));
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMalformedException.class,
+                        () -> ConfigKeys.requirePrefix(prefix));
 
         // Assert
         assertMalformed(error, prefix);
@@ -129,7 +135,10 @@ class ConfigKeysTest {
             assertThrows(NullPointerException.class, () -> ConfigKeys.segments(key));
             return;
         }
-        ConfigException error = assertThrows(ConfigException.class, () -> ConfigKeys.segments(key));
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMalformedException.class,
+                        () -> ConfigKeys.segments(key));
         assertMalformed(error, key);
     }
 

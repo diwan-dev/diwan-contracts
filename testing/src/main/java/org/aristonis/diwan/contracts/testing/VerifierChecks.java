@@ -14,8 +14,9 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.contracts.validation.DiwanContractsValidationException;
 import org.aristonis.diwan.contracts.validation.UncompromisedVerifier;
-import org.aristonis.diwan.contracts.validation.ValidationException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
 
 /**
  * The checks of the threshold rules, the empty-value rule and the unavailable-source rules of an
@@ -129,7 +130,8 @@ final class VerifierChecks {
         boolean failed = verifier(factory, failing).verify(ZERO, LIMIT);
 
         Verify.isTrue(passed, "the value \"0\" must pass when the source count is at the limit");
-        Verify.isTrue(!failed, "the value \"0\" must fail when the source count is above the limit");
+        Verify.isTrue(!failed,
+                "the value \"0\" must fail when the source count is above the limit");
         Verify.isTrue(passing.asked().equals(Collections.singletonList(ZERO)),
                 "the value \"0\" must be sent to the source exactly once");
     }
@@ -138,9 +140,10 @@ final class VerifierChecks {
             Function<VerifierSource, ? extends UncompromisedVerifier> factory, FakeSource source) {
         UncompromisedVerifier verifier = verifier(factory, source);
 
-        ValidationException thrown = Verify.expectCoded(ValidationException.class,
-                DiwanContractsErrorCode.VALIDATION_VERIFIER_UNAVAILABLE,
-                () -> verifier.verify(VALUE_MARKER, LIMIT));
+        DiwanContractsValidationVerifierUnavailableException thrown =
+                Verify.expectCoded(DiwanContractsValidationVerifierUnavailableException.class,
+                        DiwanContractsErrorCode.VALIDATION_VERIFIER_UNAVAILABLE,
+                        () -> verifier.verify(VALUE_MARKER, LIMIT));
 
         Verify.isTrue(thrown.errorCode().kind() == ErrorKind.TRANSIENT,
                 "the unavailable error must have the kind TRANSIENT");
@@ -167,12 +170,12 @@ final class VerifierChecks {
     private static boolean passes(UncompromisedVerifier verifier, int threshold) {
         try {
             return verifier.verify(VALUE_MARKER, threshold);
-        } catch (ValidationException expected) {
+        } catch (DiwanContractsValidationException expected) {
             return false;
         }
     }
 
-    private static List<String> leaks(ValidationException thrown) {
+    private static List<String> leaks(DiwanContractsValidationException thrown) {
         List<String> problems = new ArrayList<>();
         if (thrown.getCause() != null) {
             problems.add("the unavailable error must carry no cause");

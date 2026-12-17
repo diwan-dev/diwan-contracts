@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
 import org.junit.jupiter.api.Test;
 
 class ValidatorSometimesTest {
@@ -135,7 +136,8 @@ class ValidatorSometimesTest {
         // Act
         Validator returned =
                 validator.sometimes(
-                        Arrays.asList("a", "b"), rulesOf(new SampleRules.Counting()), data -> true);
+                        Arrays.asList("a", "b"),
+                        rulesOf(new SampleRules.Counting()), data -> true);
 
         // Assert
         assertSame(validator, returned);
@@ -181,9 +183,9 @@ class ValidatorSometimesTest {
         validator.fails();
 
         // Act
-        ValidationException error =
+        DiwanContractsValidationAlreadyRunException error =
                 assertThrows(
-                        ValidationException.class,
+                        DiwanContractsValidationAlreadyRunException.class,
                         () -> validator.sometimes(
                                 "a", rulesOf(new SampleRules.Counting()), data -> true));
 
@@ -198,9 +200,9 @@ class ValidatorSometimesTest {
         validator.fails();
 
         // Act
-        ValidationException error =
+        DiwanContractsValidationAlreadyRunException error =
                 assertThrows(
-                        ValidationException.class,
+                        DiwanContractsValidationAlreadyRunException.class,
                         () -> validator.sometimes(
                                 "a", rulesOf(new SampleRules.Counting()), data -> true));
 
@@ -215,14 +217,14 @@ class ValidatorSometimesTest {
         validator.fails();
 
         // Act
-        ValidationException error =
+        DiwanContractsValidationAlreadyRunException error =
                 assertThrows(
-                        ValidationException.class,
+                        DiwanContractsValidationAlreadyRunException.class,
                         () -> validator.sometimes(
                                 "a", rulesOf(new SampleRules.Counting()), data -> true));
 
         // Assert
-        assertTrue(error.errors().isEmpty());
+        assertTrue(error.context().isEmpty());
     }
 
     @Test
@@ -232,9 +234,9 @@ class ValidatorSometimesTest {
         validator.fails();
 
         // Act
-        ValidationException error =
+        DiwanContractsValidationAlreadyRunException error =
                 assertThrows(
-                        ValidationException.class,
+                        DiwanContractsValidationAlreadyRunException.class,
                         () -> validator.sometimes(
                                 Arrays.asList("a", "b"),
                                 rulesOf(new SampleRules.Counting()),
@@ -252,8 +254,9 @@ class ValidatorSometimesTest {
 
         // Act
         ValidationRule rule = afterRule(() -> { });
-        ValidationException error =
-                assertThrows(ValidationException.class, () -> validator.after(rule));
+        DiwanContractsValidationAlreadyRunException error =
+                assertThrows(DiwanContractsValidationAlreadyRunException.class,
+                        () -> validator.after(rule));
 
         // Assert
         assertEquals(DiwanContractsErrorCode.VALIDATION_ALREADY_RUN, error.errorCode());
@@ -267,8 +270,9 @@ class ValidatorSometimesTest {
 
         // Act
         ValidationRule rule = afterRule(() -> { });
-        ValidationException error =
-                assertThrows(ValidationException.class, () -> validator.after(rule));
+        DiwanContractsValidationAlreadyRunException error =
+                assertThrows(DiwanContractsValidationAlreadyRunException.class,
+                        () -> validator.after(rule));
 
         // Assert
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
@@ -282,11 +286,12 @@ class ValidatorSometimesTest {
 
         // Act
         ValidationRule rule = afterRule(() -> { });
-        ValidationException error =
-                assertThrows(ValidationException.class, () -> validator.after(rule));
+        DiwanContractsValidationAlreadyRunException error =
+                assertThrows(DiwanContractsValidationAlreadyRunException.class,
+                        () -> validator.after(rule));
 
         // Assert
-        assertTrue(error.errors().isEmpty());
+        assertTrue(error.context().isEmpty());
     }
 
     @Test

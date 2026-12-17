@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.aristonis.diwan.contracts.config.ConfigConversions.Target;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
@@ -67,9 +68,9 @@ class ConfigConversionsNumberTest {
         Class<Integer> type = int.class;
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigValueInvalidException error =
                 assertThrows(
-                        ConfigException.class,
+                        DiwanContractsConfigValueInvalidException.class,
                         () -> ConfigConversions.convert(KEY, type, Target.INT, text));
 
         // Assert
@@ -100,9 +101,9 @@ class ConfigConversionsNumberTest {
         Class<Long> type = Long.class;
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigValueInvalidException error =
                 assertThrows(
-                        ConfigException.class,
+                        DiwanContractsConfigValueInvalidException.class,
                         () -> ConfigConversions.convert(KEY, type, Target.LONG, text));
 
         // Assert
@@ -169,16 +170,17 @@ class ConfigConversionsNumberTest {
         Class<Double> type = double.class;
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigValueInvalidException error =
                 assertThrows(
-                        ConfigException.class,
+                        DiwanContractsConfigValueInvalidException.class,
                         () -> ConfigConversions.convert(KEY, type, Target.DOUBLE, text));
 
         // Assert
         assertValueInvalid(error, "double", text);
     }
 
-    private static void assertValueInvalid(ConfigException error, String typeName, String text) {
+    private static void assertValueInvalid(
+            DiwanContractsConfigValueInvalidException error, String typeName, String text) {
         assertSame(DiwanContractsErrorCode.CONFIG_VALUE_INVALID, error.errorCode());
         assertSame(ErrorKind.CONFIG, error.errorCode().kind());
         assertEquals(KEY, error.context().get("key"));

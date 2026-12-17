@@ -15,6 +15,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeysClashException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotAListException;
 
 /**
  * A test repository that keeps an immutable {@link ConfigTree} behind a {@code volatile} field.
@@ -50,7 +52,7 @@ class InMemoryConfigRepository implements ConfigRepository {
         ConfigTree snapshot = root;
         List<String> segments = ConfigKeys.segments(key);
         if (snapshot.textAt(segments).isPresent()) {
-            throw ConfigException.notAList(key);
+            throw new DiwanContractsConfigNotAListException(key);
         }
         Set<String> names = snapshot.childNames(segments);
         if (names.isEmpty()) {
@@ -58,14 +60,16 @@ class InMemoryConfigRepository implements ConfigRepository {
         }
         OptionalInt size = ConfigKeys.listSize(names);
         if (size.isEmpty()) {
-            throw ConfigException.notAList(key);
+            throw new DiwanContractsConfigNotAListException(key);
         }
         List<String> elements = new ArrayList<>(size.getAsInt());
         for (int index = 0; index < size.getAsInt(); index++) {
             List<String> child = new ArrayList<>(segments);
             child.add(Integer.toString(index));
             // A child without text is a branch or a stored null: both leave a hole in the list.
-            elements.add(snapshot.textAt(child).orElseThrow(() -> ConfigException.notAList(key)));
+            elements.add(
+                    snapshot.textAt(child)
+                            .orElseThrow(() -> new DiwanContractsConfigNotAListException(key)));
         }
         return Collections.unmodifiableList(elements);
     }
@@ -143,7 +147,7 @@ class InMemoryConfigRepository implements ConfigRepository {
                     elements.addAll(current.listValues(segments));
                     break;
                 default:
-                    throw ConfigException.notAList(key);
+                    throw new DiwanContractsConfigNotAListException(key);
             }
             elements.add(isFirst ? 0 : elements.size(), element);
             root = current.withList(segments, Collections.unmodifiableList(elements));
@@ -161,7 +165,8 @@ class InMemoryConfigRepository implements ConfigRepository {
                 }
                 prefix.append(segments.get(depth));
                 if (keys.contains(prefix.toString())) {
-                    throw ConfigException.keysClash(path.getKey(), prefix.toString());
+                    throw new DiwanContractsConfigKeysClashException(
+                            path.getKey(), prefix.toString());
                 }
             }
         }

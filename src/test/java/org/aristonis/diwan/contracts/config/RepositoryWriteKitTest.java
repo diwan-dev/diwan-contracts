@@ -19,8 +19,8 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
-import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
+import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.junit.jupiter.api.Test;
 
 class RepositoryWriteKitTest {
@@ -51,7 +51,7 @@ class RepositoryWriteKitTest {
         return new TreeSet<>(KitCheckNames.failedNames(writeChecks(factory)));
     }
 
-    private static boolean isConflict(ConfigException error) {
+    private static boolean isConflict(DiwanContractsConfigException error) {
         return error.errorCode() == DiwanContractsErrorCode.CONFIG_SET_CONFLICT;
     }
 
@@ -94,7 +94,7 @@ class RepositoryWriteKitTest {
         public void set(String key, Object value) {
             try {
                 super.set(key, value);
-            } catch (ConfigException error) {
+            } catch (DiwanContractsConfigException error) {
                 if (isConflict(error) && key.matches(".*\\.[0-9]+")) {
                     return;
                 }
@@ -149,14 +149,14 @@ class RepositoryWriteKitTest {
         public void setAll(Map<String, ?> values) {
             try {
                 super.setAll(values);
-            } catch (ConfigException error) {
+            } catch (DiwanContractsConfigException error) {
                 if (error.errorCode() != DiwanContractsErrorCode.CONFIG_KEYS_CLASH) {
                     throw error;
                 }
                 for (Map.Entry<String, ?> entry : new ArrayList<>(values.entrySet())) {
                     try {
                         set(entry.getKey(), entry.getValue());
-                    } catch (ConfigException skipped) {
+                    } catch (DiwanContractsConfigException skipped) {
                         // The mutant skips the entry that conflicts, to show the clash is lost.
                     }
                 }

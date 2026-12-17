@@ -10,6 +10,10 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonKeyNotStringException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 
 /**
  * A minimal strict {@link JsonEncoder} for the tests; the kit checks run against it, and
@@ -130,14 +134,14 @@ public class ReferenceJsonEncoder implements JsonEncoder {
         } else if (value instanceof Number) {
             writeNumber(out, (Number) value);
         } else {
-            throw JsonEncodingException.unsupportedType(value.getClass());
+            throw new DiwanContractsJsonUnsupportedTypeException(value.getClass());
         }
     }
 
     private void writeJsonable(StringBuilder out, Jsonable jsonable) {
         String text = jsonable.toJson(this);
         if (text == null) {
-            throw JsonEncodingException.unsupportedType(jsonable.getClass());
+            throw new DiwanContractsJsonUnsupportedTypeException(jsonable.getClass());
         }
         out.append(text);
     }
@@ -160,7 +164,7 @@ public class ReferenceJsonEncoder implements JsonEncoder {
     private void writeArrayable(StringBuilder out, Arrayable<?, ?> value, int indent) {
         Map<?, ?> map = value.toMap();
         if (map == null) {
-            throw JsonEncodingException.unsupportedType(value.getClass());
+            throw new DiwanContractsJsonUnsupportedTypeException(value.getClass());
         }
         writeMap(out, map, indent);
     }
@@ -187,7 +191,7 @@ public class ReferenceJsonEncoder implements JsonEncoder {
         } else if (isWholeNumber(number)) {
             out.append(number.toString());
         } else {
-            throw JsonEncodingException.unsupportedType(number.getClass());
+            throw new DiwanContractsJsonUnsupportedTypeException(number.getClass());
         }
     }
 
@@ -199,7 +203,7 @@ public class ReferenceJsonEncoder implements JsonEncoder {
 
     private static void requireFinite(boolean isNotFinite) {
         if (isNotFinite) {
-            throw JsonEncodingException.notFinite();
+            throw new DiwanContractsJsonNotFiniteException();
         }
     }
 
@@ -222,10 +226,10 @@ public class ReferenceJsonEncoder implements JsonEncoder {
      */
     protected void writeKey(StringBuilder out, Object key) {
         if (key == null) {
-            throw JsonEncodingException.keyNotString();
+            throw new DiwanContractsJsonKeyNotStringException();
         }
         if (!(key instanceof String)) {
-            throw JsonEncodingException.keyNotString(key.getClass());
+            throw new DiwanContractsJsonKeyNotStringException(key.getClass());
         }
         writeString(out, (String) key);
     }
@@ -279,7 +283,7 @@ public class ReferenceJsonEncoder implements JsonEncoder {
     protected void depthEnter() {
         int next = depth.get() + 1;
         if (next > maxDepth()) {
-            throw JsonEncodingException.tooDeep(maxDepth(), next);
+            throw new DiwanContractsJsonTooDeepException(maxDepth(), next);
         }
         depth.set(next);
     }

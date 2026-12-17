@@ -12,8 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.contracts.config.ConfigSource;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotAListException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 
 /**
@@ -166,7 +166,8 @@ final class SourceListChecks {
     }
 
     private static void expectNotAList(ConfigSource config) {
-        ConfigException error = ConfigVerify.expectConfig(
+        DiwanContractsConfigNotAListException error = ConfigVerify.expectConfig(
+                DiwanContractsConfigNotAListException.class,
                 DiwanContractsErrorCode.CONFIG_NOT_A_LIST, () -> config.getStringList(LIST));
         Verify.isTrue(LIST.equals(error.context().get("key")),
                 "the not-a-list error does not name the key of the list");

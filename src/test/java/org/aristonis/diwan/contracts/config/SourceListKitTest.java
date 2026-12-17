@@ -20,8 +20,9 @@ import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.aristonis.diwan.contracts.testing.ContractCheck;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotAListException;
 import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -49,7 +50,8 @@ class SourceListKitTest {
         List<String> elements = new ArrayList<>();
         for (String name : names) {
             elements.add(
-                    source.get(key + "." + name).orElseThrow(() -> ConfigException.notAList(key)));
+                    source.get(key + "." + name)
+                            .orElseThrow(() -> new DiwanContractsConfigNotAListException(key)));
         }
         return Collections.unmodifiableList(elements);
     }
@@ -64,7 +66,7 @@ class SourceListKitTest {
         public List<String> getStringList(String key) {
             Set<String> names = keys(key);
             if (get(key).isPresent()) {
-                throw ConfigException.notAList(key);
+                throw new DiwanContractsConfigNotAListException(key);
             }
             return readChildren(this, key, new ArrayList<>(names));
         }
@@ -108,14 +110,14 @@ class SourceListKitTest {
         @Override
         public List<String> getStringList(String key) {
             if (get(key).isPresent()) {
-                throw ConfigException.notAList(key);
+                throw new DiwanContractsConfigNotAListException(key);
             }
             List<String> names = keys(key).stream()
                     .filter(name -> name.matches("-?[0-9]+"))
                     .sorted(NUMERIC_ORDER)
                     .collect(Collectors.toList());
             if (names.size() != keys(key).size()) {
-                throw ConfigException.notAList(key);
+                throw new DiwanContractsConfigNotAListException(key);
             }
             return readChildren(this, key, names);
         }
@@ -130,7 +132,7 @@ class SourceListKitTest {
         @Override
         public List<String> getStringList(String key) {
             if (get(key).isPresent()) {
-                throw ConfigException.notAList(key);
+                throw new DiwanContractsConfigNotAListException(key);
             }
             List<String> indexes = keys(key).stream()
                     .filter(name -> name.matches(NUMERIC_INDEX))

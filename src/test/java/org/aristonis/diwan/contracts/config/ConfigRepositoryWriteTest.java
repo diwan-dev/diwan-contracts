@@ -17,6 +17,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeysClashException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotAListException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigSetConflictException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedValueException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
@@ -31,7 +36,7 @@ class ConfigRepositoryWriteTest {
     private static final class Custom {}
 
     private static void assertCode(
-            DiwanContractsErrorCode code, ErrorKind kind, ConfigException e) {
+            DiwanContractsErrorCode code, ErrorKind kind, DiwanContractsConfigException e) {
         assertSame(code, e.errorCode());
         assertSame(kind, e.errorCode().kind());
     }
@@ -138,7 +143,10 @@ class ConfigRepositoryWriteTest {
         config.set("a", 1);
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.set("a.b", 2));
+        DiwanContractsConfigSetConflictException error =
+                assertThrows(
+                        DiwanContractsConfigSetConflictException.class,
+                        () -> config.set("a.b", 2));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_SET_CONFLICT, ErrorKind.CONFIG, error);
@@ -153,7 +161,10 @@ class ConfigRepositoryWriteTest {
         config.set("a.b", 1);
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.set("a", 2));
+        DiwanContractsConfigSetConflictException error =
+                assertThrows(
+                        DiwanContractsConfigSetConflictException.class,
+                        () -> config.set("a", 2));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_SET_CONFLICT, ErrorKind.CONFIG, error);
@@ -167,7 +178,10 @@ class ConfigRepositoryWriteTest {
         config.set("b", null);
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.set("b.c", 1));
+        DiwanContractsConfigSetConflictException error =
+                assertThrows(
+                        DiwanContractsConfigSetConflictException.class,
+                        () -> config.set("b.c", 1));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_SET_CONFLICT, ErrorKind.CONFIG, error);
@@ -182,8 +196,10 @@ class ConfigRepositoryWriteTest {
         config.set("servers", List.of("x", "y"));
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.set("servers.0", "z"));
+        DiwanContractsConfigSetConflictException error =
+                assertThrows(
+                        DiwanContractsConfigSetConflictException.class,
+                        () -> config.set("servers.0", "z"));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_SET_CONFLICT, ErrorKind.CONFIG, error);
@@ -209,8 +225,10 @@ class ConfigRepositoryWriteTest {
         InMemoryConfigRepository config = new InMemoryConfigRepository();
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.set("a", Map.of("x", 1)));
+        DiwanContractsConfigUnsupportedValueException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> config.set("a", Map.of("x", 1)));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, ErrorKind.USAGE, error);
@@ -223,8 +241,10 @@ class ConfigRepositoryWriteTest {
         InMemoryConfigRepository config = new InMemoryConfigRepository();
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.set("a", new Custom()));
+        DiwanContractsConfigUnsupportedValueException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> config.set("a", new Custom()));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, ErrorKind.USAGE, error);
@@ -240,8 +260,10 @@ class ConfigRepositoryWriteTest {
         withNull.add(null);
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.set("a", withNull));
+        DiwanContractsConfigUnsupportedValueException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> config.set("a", withNull));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, ErrorKind.USAGE, error);
@@ -255,10 +277,14 @@ class ConfigRepositoryWriteTest {
         InMemoryConfigRepository config = new InMemoryConfigRepository();
 
         // Act
-        ConfigException nested =
-                assertThrows(ConfigException.class, () -> config.set("a", List.of(List.of("x"))));
-        ConfigException notFinite =
-                assertThrows(ConfigException.class, () -> config.set("b", Double.NaN));
+        DiwanContractsConfigUnsupportedValueException nested =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> config.set("a", List.of(List.of("x"))));
+        DiwanContractsConfigUnsupportedValueException notFinite =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> config.set("b", Double.NaN));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, ErrorKind.USAGE, nested);
@@ -379,7 +405,10 @@ class ConfigRepositoryWriteTest {
         values.put("a.b", 2);
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.setAll(values));
+        DiwanContractsConfigKeysClashException error =
+                assertThrows(
+                        DiwanContractsConfigKeysClashException.class,
+                        () -> config.setAll(values));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_KEYS_CLASH, ErrorKind.USAGE, error);
@@ -396,7 +425,10 @@ class ConfigRepositoryWriteTest {
         values.put("a.b", 2);
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.setAll(values));
+        DiwanContractsConfigKeysClashException error =
+                assertThrows(
+                        DiwanContractsConfigKeysClashException.class,
+                        () -> config.setAll(values));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_KEYS_CLASH, ErrorKind.USAGE, error);
@@ -412,7 +444,10 @@ class ConfigRepositoryWriteTest {
         values.put("y", new Custom());
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.setAll(values));
+        DiwanContractsConfigUnsupportedValueException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> config.setAll(values));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, ErrorKind.USAGE, error);
@@ -428,7 +463,10 @@ class ConfigRepositoryWriteTest {
         values.put("a..b", 2);
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.setAll(values));
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMalformedException.class,
+                        () -> config.setAll(values));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, ErrorKind.USAGE, error);
@@ -445,7 +483,10 @@ class ConfigRepositoryWriteTest {
         values.put("a.b", 2);
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.setAll(values));
+        DiwanContractsConfigSetConflictException error =
+                assertThrows(
+                        DiwanContractsConfigSetConflictException.class,
+                        () -> config.setAll(values));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_SET_CONFLICT, ErrorKind.CONFIG, error);
@@ -463,7 +504,10 @@ class ConfigRepositoryWriteTest {
         values.put("c", new Custom());
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.setAll(values));
+        DiwanContractsConfigUnsupportedValueException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedValueException.class,
+                        () -> config.setAll(values));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_VALUE, error.errorCode());
@@ -480,7 +524,10 @@ class ConfigRepositoryWriteTest {
         values.put("a.b", 2);
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.setAll(values));
+        DiwanContractsConfigKeysClashException error =
+                assertThrows(
+                        DiwanContractsConfigKeysClashException.class,
+                        () -> config.setAll(values));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEYS_CLASH, error.errorCode());
@@ -547,8 +594,10 @@ class ConfigRepositoryWriteTest {
         config.setAll(Map.of("servers.name", "a", "servers.port", "b"));
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.push("servers", "x"));
+        DiwanContractsConfigNotAListException error =
+                assertThrows(
+                        DiwanContractsConfigNotAListException.class,
+                        () -> config.push("servers", "x"));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_NOT_A_LIST, ErrorKind.CONFIG, error);
@@ -562,8 +611,10 @@ class ConfigRepositoryWriteTest {
         config.setAll(Map.of("servers.0", "a", "servers.1", "b"));
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.set("servers", List.of("x")));
+        DiwanContractsConfigSetConflictException error =
+                assertThrows(
+                        DiwanContractsConfigSetConflictException.class,
+                        () -> config.set("servers", List.of("x")));
 
         // Assert
         assertCode(DiwanContractsErrorCode.CONFIG_SET_CONFLICT, ErrorKind.CONFIG, error);

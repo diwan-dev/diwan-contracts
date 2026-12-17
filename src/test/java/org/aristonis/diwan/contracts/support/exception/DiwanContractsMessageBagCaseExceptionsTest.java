@@ -1,7 +1,9 @@
 // --- about start ---
-// desc: Tests MessageBagException: code, kind, context, message, shape and serialization.
+// desc: Tests the message bag error case: the empty-message class, code, kind, context, message,
+// null check, shape and serialization.
+// outline: DiwanContractsMessageBagCaseExceptionsTest
 // --- about end ---
-package org.aristonis.diwan.contracts.support;
+package org.aristonis.diwan.contracts.support.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -18,24 +20,27 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.util.Collections;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
-import org.aristonis.diwan.contracts.error.DiwanContractsException;
 import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.contracts.support.DiwanContractsMessageBagException;
+import org.aristonis.diwan.contracts.support.InMemoryMessageBag;
 import org.junit.jupiter.api.Test;
 
-class MessageBagExceptionTest {
+class DiwanContractsMessageBagCaseExceptionsTest {
 
     private static final String KEY = "email";
     private static final String SECRET = "secret-value-42";
 
     @Test
-    void emptyMessageHasTheUsageCodeAndKind() {
+    void emptyMessageRaisesTheMessageEmptyCaseWithUsageCodeAndKind() {
         // Arrange
-        MessageBagException error = MessageBagException.emptyMessage(KEY);
+        InMemoryMessageBag bag = new InMemoryMessageBag();
 
         // Act
-        DiwanContractsErrorCode code = (DiwanContractsErrorCode) error.errorCode();
+        DiwanContractsMessageEmptyException error =
+                assertThrows(DiwanContractsMessageEmptyException.class, () -> bag.add(KEY, ""));
 
         // Assert
+        DiwanContractsErrorCode code = (DiwanContractsErrorCode) error.errorCode();
         assertSame(DiwanContractsErrorCode.MESSAGE_EMPTY, code);
         assertSame(ErrorKind.USAGE, code.kind());
     }
@@ -43,45 +48,50 @@ class MessageBagExceptionTest {
     @Test
     void emptyMessageContextHoldsExactlyTheKey() {
         // Arrange
-        MessageBagException error = MessageBagException.emptyMessage(KEY);
+        InMemoryMessageBag bag = new InMemoryMessageBag();
 
         // Act
-        Object context = error.context();
+        DiwanContractsMessageEmptyException error =
+                assertThrows(DiwanContractsMessageEmptyException.class, () -> bag.add(KEY, ""));
 
         // Assert
-        assertEquals(Collections.singletonMap("key", KEY), context);
+        assertEquals(Collections.singletonMap("key", KEY), error.context());
     }
 
     @Test
     void emptyMessageTextIsFixedAndNeverCarriesTheKey() {
         // Arrange
-        MessageBagException error = MessageBagException.emptyMessage(SECRET);
+        InMemoryMessageBag bag = new InMemoryMessageBag();
 
         // Act
-        String text = error.getMessage();
+        DiwanContractsMessageEmptyException error =
+                assertThrows(DiwanContractsMessageEmptyException.class, () -> bag.add(SECRET, ""));
 
         // Assert
+        String text = error.getMessage();
         assertEquals(
                 "diwan.contracts.MESSAGE_EMPTY: A message bag cannot hold an empty message", text);
         assertFalse(text.contains(SECRET));
     }
 
     @Test
-    void emptyMessageWithNullKeyFailsWithNullPointerException() {
+    void constructorWithNullKeyFailsWithNullPointerException() {
         // Arrange
         String key = null;
 
         // Act and Assert
-        assertThrows(NullPointerException.class, () -> MessageBagException.emptyMessage(key));
+        assertThrows(
+                NullPointerException.class, () -> new DiwanContractsMessageEmptyException(key));
     }
 
     @Test
     void serializationRoundTripKeepsCodeMessageAndContext() throws Exception {
         // Arrange
-        MessageBagException original = MessageBagException.emptyMessage(KEY);
+        DiwanContractsMessageEmptyException original =
+                new DiwanContractsMessageEmptyException(KEY);
 
         // Act
-        MessageBagException copy = roundTrip(original);
+        DiwanContractsMessageEmptyException copy = roundTrip(original);
 
         // Assert
         assertSame(original.errorCode(), copy.errorCode());
@@ -90,22 +100,22 @@ class MessageBagExceptionTest {
     }
 
     @Test
-    void classIsFinalWithOnlyAPrivateConstructor() {
+    void emptyMessageCaseIsFinalAndExtendsTheBagBase() {
         // Arrange
-        Class<?> type = MessageBagException.class;
+        Class<?> type = DiwanContractsMessageEmptyException.class;
 
         // Act
-        Constructor<?>[] constructors = type.getDeclaredConstructors();
+        Constructor<?>[] constructors = type.getConstructors();
 
         // Assert
         assertTrue(Modifier.isFinal(type.getModifiers()));
+        assertTrue(Modifier.isPublic(type.getModifiers()));
         assertEquals(1, constructors.length);
-        assertTrue(Modifier.isPrivate(constructors[0].getModifiers()));
-        assertEquals(0, type.getConstructors().length);
-        assertSame(DiwanContractsException.class, type.getSuperclass());
+        assertSame(DiwanContractsMessageBagException.class, type.getSuperclass());
     }
 
-    private static MessageBagException roundTrip(MessageBagException original)
+    private static DiwanContractsMessageEmptyException roundTrip(
+            DiwanContractsMessageEmptyException original)
             throws IOException, ClassNotFoundException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
@@ -113,7 +123,7 @@ class MessageBagExceptionTest {
         }
         try (ObjectInputStream in =
                 new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            return (MessageBagException) in.readObject();
+            return (DiwanContractsMessageEmptyException) in.readObject();
         }
     }
 }

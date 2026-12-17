@@ -13,6 +13,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMissingException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotAListException;
 
 /**
  * A read-only source of configuration values addressed by dot-separated keys.
@@ -62,8 +65,8 @@ public interface ConfigSource {
      * @param key the full dot-separated key; never {@code null}
      * @return the text exactly as stored, or empty when the key has no value
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
-     *     an empty segment
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
+     *     {@code key} is empty or has an empty segment
      */
     Optional<String> get(String key);
 
@@ -89,8 +92,8 @@ public interface ConfigSource {
      *     null}
      * @return the child names in natural string order, in an unmodifiable set
      * @throws NullPointerException if {@code prefix} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code prefix} is not empty
-     *     and has an empty segment
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
+     *     {@code prefix} is not empty and has an empty segment
      */
     Set<String> keys(String prefix);
 
@@ -106,11 +109,12 @@ public interface ConfigSource {
      * @param key the full dot-separated key; never {@code null}
      * @return the text exactly as stored, never {@code null}
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MISSING} if the key has no value, or with
-     *     code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty segment
+     * @throws DiwanContractsConfigException with code {@code CONFIG_KEY_MISSING} if the key has no
+     *     value, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty
+     *     segment
      */
     default String require(String key) {
-        return get(key).orElseThrow(() -> ConfigException.keyMissing(key));
+        return get(key).orElseThrow(() -> new DiwanContractsConfigKeyMissingException(key));
     }
 
     /**
@@ -132,9 +136,9 @@ public interface ConfigSource {
      * @param type the class to convert to; never {@code null}
      * @return the converted value, or empty when the key has no value
      * @throws NullPointerException if {@code key} or {@code type} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_UNSUPPORTED_TYPE} if {@code type} is not
-     *     supported, with code {@code CONFIG_ENUM_AMBIGUOUS} if an enum type has two constants
-     *     whose names differ only by ASCII letter case, with code {@code
+     * @throws DiwanContractsConfigException with code {@code CONFIG_UNSUPPORTED_TYPE} if {@code
+     *     type} is not supported, with code {@code CONFIG_ENUM_AMBIGUOUS} if an enum type has two
+     *     constants whose names differ only by ASCII letter case, with code {@code
      *     CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty segment, or with code
      *     {@code CONFIG_VALUE_INVALID} if the stored text cannot be converted
      */
@@ -159,8 +163,8 @@ public interface ConfigSource {
      * @param key the full dot-separated key; never {@code null}
      * @return the text exactly as stored, or empty when the key has no value
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
-     *     an empty segment
+     * @throws DiwanContractsConfigKeyMalformedException with code {@code CONFIG_KEY_MALFORMED} if
+     *     {@code key} is empty or has an empty segment
      */
     default Optional<String> getString(String key) {
         return get(key, String.class);
@@ -177,9 +181,9 @@ public interface ConfigSource {
      * @param key the full dot-separated key; never {@code null}
      * @return the value, or empty when the key has no value
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text is not an {@code
-     *     int}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty
-     *     segment
+     * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text is
+     *     not an {@code int}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or
+     *     has an empty segment
      */
     default Optional<Integer> getInt(String key) {
         return get(key, int.class);
@@ -194,9 +198,9 @@ public interface ConfigSource {
      * @param key the full dot-separated key; never {@code null}
      * @return the value, or empty when the key has no value
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text is not a {@code
-     *     long}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty
-     *     segment
+     * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text is
+     *     not a {@code long}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or
+     *     has an empty segment
      */
     default Optional<Long> getLong(String key) {
         return get(key, long.class);
@@ -213,9 +217,9 @@ public interface ConfigSource {
      * @param key the full dot-separated key; never {@code null}
      * @return the value, or empty when the key has no value
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text is not a finite
-     *     {@code double}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
-     *     an empty segment
+     * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text is
+     *     not a finite {@code double}, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is
+     *     empty or has an empty segment
      */
     default Optional<Double> getDouble(String key) {
         return get(key, double.class);
@@ -231,8 +235,9 @@ public interface ConfigSource {
      * @param key the full dot-separated key; never {@code null}
      * @return the value, or empty when the key has no value
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text is not a boolean,
-     *     or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty segment
+     * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text is
+     *     not a boolean, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has
+     *     an empty segment
      */
     default Optional<Boolean> getBoolean(String key) {
         return get(key, boolean.class);
@@ -249,10 +254,10 @@ public interface ConfigSource {
      * @param type the enum class; never {@code null}
      * @return the constant, or empty when the key has no value
      * @throws NullPointerException if {@code key} or {@code type} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text names no constant,
-     *     with code {@code CONFIG_ENUM_AMBIGUOUS} if {@code type} has two constants whose names
-     *     differ only by ASCII letter case, or with code {@code CONFIG_KEY_MALFORMED} if {@code
-     *     key} is empty or has an empty segment
+     * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text
+     *     names no constant, with code {@code CONFIG_ENUM_AMBIGUOUS} if {@code type} has two
+     *     constants whose names differ only by ASCII letter case, or with code {@code
+     *     CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty segment
      */
     default <E extends Enum<E>> Optional<E> getEnum(String key, Class<E> type) {
         return get(key, type);
@@ -269,9 +274,9 @@ public interface ConfigSource {
      * @param key the full dot-separated key; never {@code null}
      * @return the value, or empty when the key has no value
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if the text is not an accepted
-     *     duration, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an
-     *     empty segment
+     * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if the text is
+     *     not an accepted duration, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is
+     *     empty or has an empty segment
      */
     default Optional<Duration> getDuration(String key) {
         return get(key, Duration.class);
@@ -303,15 +308,15 @@ public interface ConfigSource {
      * @return the element texts exactly as stored, in numeric index order, in an unmodifiable
      *     list; empty when the key has no value and no children
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_NOT_A_LIST} if the key holds a single value
-     *     or its children are not exactly the indexes {@code 0} to {@code n-1} with a text each,
-     *     or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an empty
-     *     segment
+     * @throws DiwanContractsConfigException with code {@code CONFIG_NOT_A_LIST} if the key holds a
+     *     single value or its children are not exactly the indexes {@code 0} to {@code n-1} with a
+     *     text each, or with code {@code CONFIG_KEY_MALFORMED} if {@code key} is empty or has an
+     *     empty segment
      */
     default List<String> getStringList(String key) {
         ConfigKeys.requireKey(key);
         if (get(key).isPresent()) {
-            throw ConfigException.notAList(key);
+            throw new DiwanContractsConfigNotAListException(key);
         }
         Set<String> names = keys(key);
         if (names.isEmpty()) {
@@ -319,12 +324,13 @@ public interface ConfigSource {
         }
         OptionalInt size = ConfigKeys.listSize(names);
         if (!size.isPresent()) {
-            throw ConfigException.notAList(key);
+            throw new DiwanContractsConfigNotAListException(key);
         }
         List<String> elements = new ArrayList<>(size.getAsInt());
         for (int index = 0; index < size.getAsInt(); index++) {
             // A child without text is a branch or a stored null: both leave a hole in the list.
-            elements.add(get(key + "." + index).orElseThrow(() -> ConfigException.notAList(key)));
+            elements.add(get(key + "." + index)
+                    .orElseThrow(() -> new DiwanContractsConfigNotAListException(key)));
         }
         return Collections.unmodifiableList(elements);
     }

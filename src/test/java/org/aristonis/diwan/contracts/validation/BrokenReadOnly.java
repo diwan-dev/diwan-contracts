@@ -14,13 +14,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 
 /**
  * Broken variants of the reference validator whose defect hides in a part of a result the checks
  * must still reach: the input value inside the cause or a suppressed exception of the
- * {@code ValidationException}, a map whose {@code put} throws while its entries stay writable, a
- * list whose {@code set} throws while {@code sort} still changes it, and a read-only top map over
- * a nested list that can be changed.
+ * {@code DiwanContractsValidationFailedException}, a map whose {@code put} throws while its
+ * entries stay writable, a list whose {@code set} throws while {@code sort} still changes it, and
+ * a read-only top map over a nested list that can be changed.
  *
  * <p>Each variant is a nested subclass of {@link ReferenceValidator} that overrides
  * {@code validated()} or {@code failed()} and is built through a {@link ReferenceFactory}. The
@@ -87,7 +88,7 @@ final class BrokenReadOnly {
         public Map<String, Object> validated() {
             try {
                 return super.validated();
-            } catch (ValidationException failure) {
+            } catch (DiwanContractsValidationFailedException failure) {
                 failure.initCause(new IllegalStateException(inputsOf(failure.errors())));
                 throw failure;
             }
@@ -106,7 +107,7 @@ final class BrokenReadOnly {
         public Map<String, Object> validated() {
             try {
                 return super.validated();
-            } catch (ValidationException failure) {
+            } catch (DiwanContractsValidationFailedException failure) {
                 failure.addSuppressed(new IllegalStateException(inputsOf(failure.errors())));
                 throw failure;
             }

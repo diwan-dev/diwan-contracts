@@ -3,7 +3,7 @@
 // exception.
 // outline: ErrorsSnapshotTest, MapErrors, StubError, StubRule
 // --- about end ---
-package org.aristonis.diwan.contracts.validation;
+package org.aristonis.diwan.contracts.validation.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -16,6 +16,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.FieldErrors;
+import org.aristonis.diwan.contracts.validation.ValidationError;
+import org.aristonis.diwan.contracts.validation.ValidationErrors;
+import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.junit.jupiter.api.Test;
 
 class ErrorsSnapshotTest {

@@ -15,8 +15,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
-import org.aristonis.diwan.contracts.config.ConfigException;
 import org.aristonis.diwan.contracts.config.ConfigRepository;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 
 /**
@@ -152,7 +152,9 @@ final class RepositoryViewChecks {
     }
 
     private static void expectInvalidAt(String key, Runnable read, String what) {
-        ConfigException error = ConfigVerify.expectConfig(INVALID, read);
+        DiwanContractsConfigValueInvalidException error = ConfigVerify.expectConfig(
+                DiwanContractsConfigValueInvalidException.class,
+                INVALID, read);
         Verify.same(key, error.context().get("key"), what + ": the key of the error context");
     }
 
@@ -172,7 +174,9 @@ final class RepositoryViewChecks {
     }
 
     private static void expectRefused(String key, String valueText, Runnable read) {
-        ConfigException error = ConfigVerify.expectConfig(INVALID, read);
+        DiwanContractsConfigValueInvalidException error = ConfigVerify.expectConfig(
+                DiwanContractsConfigValueInvalidException.class,
+                INVALID, read);
         ConfigVerify.neverContains(error, valueText);
         Verify.same(key, error.context().get("key"), "the key of the error context for " + key);
     }

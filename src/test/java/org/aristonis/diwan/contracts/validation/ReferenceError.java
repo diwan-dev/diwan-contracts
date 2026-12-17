@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Test-only immutable ValidationError that keeps its input and rule by reference.
+// desc: Test-only immutable ValidationError that keeps its input and rule by reference, public
+//   so the exception tests in other packages can record failures.
 // outline: ReferenceError
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -13,7 +14,7 @@ import java.util.Objects;
  *
  * <p>Thread safety: immutable; safe to share between threads.
  */
-final class ReferenceError implements ValidationError {
+public final class ReferenceError implements ValidationError {
 
     private final String field;
     private final Object input;
@@ -28,7 +29,7 @@ final class ReferenceError implements ValidationError {
      * @param message the failure message
      * @param rule the rule that failed
      */
-    ReferenceError(String field, Object input, String message, ValidationRule rule) {
+    public ReferenceError(String field, Object input, String message, ValidationRule rule) {
         this.field = Objects.requireNonNull(field, "field");
         this.input = input;
         this.message = Objects.requireNonNull(message, "message");

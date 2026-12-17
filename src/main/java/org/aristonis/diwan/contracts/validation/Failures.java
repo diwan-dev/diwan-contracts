@@ -4,6 +4,8 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException;
+
 /**
  * Receives the failure messages a validation rule reports during one validate call.
  *
@@ -22,8 +24,9 @@ package org.aristonis.diwan.contracts.validation;
  *           {@link #fail(String, String)} records it under the given path.
  *       <li>The text is used exactly as given: the validator replaces nothing in it.
  *       <li>A null argument throws {@link NullPointerException}. An empty message throws a
- *           {@code MessageBagException} with code {@code MESSAGE_EMPTY}, the same rule as
- *           {@code MessageBag.add}, so the validator can mirror the errors in its message bag.
+ *           {@code DiwanContractsMessageEmptyException} with code {@code MESSAGE_EMPTY}, the same
+ *           rule as {@code MessageBag.add}, so the validator can mirror the errors in its message
+ *           bag.
  *       <li>The instance is valid only during the validate call it was passed to and is not
  *           thread-safe; a rule must not keep it.
  *     </ol>
@@ -38,8 +41,8 @@ public interface Failures {
      *
      * @param message the failure text, used as given; never null and never empty
      * @throws NullPointerException if {@code message} is null
-     * @throws org.aristonis.diwan.contracts.support.MessageBagException if {@code message} is
-     *     empty, with code {@code MESSAGE_EMPTY}
+     * @throws DiwanContractsMessageEmptyException if
+     *     {@code message} is empty, with code {@code MESSAGE_EMPTY}
      */
     void fail(String message);
 
@@ -52,8 +55,8 @@ public interface Failures {
      * @param attribute the field path the failure belongs to, with dots for nesting; never null
      * @param message the failure text, used as given; never null and never empty
      * @throws NullPointerException if {@code attribute} or {@code message} is null
-     * @throws org.aristonis.diwan.contracts.support.MessageBagException if {@code message} is
-     *     empty, with code {@code MESSAGE_EMPTY}
+     * @throws DiwanContractsMessageEmptyException if
+     *     {@code message} is empty, with code {@code MESSAGE_EMPTY}
      */
     void fail(String attribute, String message);
 }
