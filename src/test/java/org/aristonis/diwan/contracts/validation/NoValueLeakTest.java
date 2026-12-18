@@ -11,7 +11,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.aristonis.diwan.contracts.config.KitFailureTrace;
+import org.aristonis.diwan.contracts.internal.KitFailureTrace;
 import org.aristonis.diwan.contracts.support.InMemoryMessageBag;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;

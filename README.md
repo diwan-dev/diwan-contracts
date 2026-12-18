@@ -98,12 +98,14 @@ A key or prefix may have at most `maxKeyDepth()` segments (`DEFAULT_MAX_KEY_DEPT
 is refused with `CONFIG_KEY_TOO_DEEP`.
 
 The test kit is the separate artifact `org.aristonis:diwan-contracts-testing`, in the package
-`org.aristonis.diwan.contracts.testing`. It holds `ConfigSourceContract`,
-`ConfigRepositoryContract` (the repository kit takes a supplier of an empty repository),
-`ConfigFileContract` (the config definition kit takes a supplier of a `ConfigFile`),
-`MessageBagContract`, `UncompromisedVerifierContract` (with its `VerifierSource`), `ValidatorContract`,
-`KernelContract` (with its `KernelFixture` and `KitCommand`),
-`ContractCheck` and `ErrorCodePin`. It is not part of the main JAR. Add it to the test classpath in Gradle with:
+`org.aristonis.diwan.contracts.testing` and one package per group below it. It holds, in
+`testing.config`, `ConfigSourceContract`,
+`ConfigRepositoryContract` (the repository kit takes a supplier of an empty repository) and
+`ConfigFileContract` (the config definition kit takes a supplier of a `ConfigFile`); in
+`testing.support`, `MessageBagContract`, `JsonEncoderContract` and `JsonableContract`; in
+`testing.validation`, `UncompromisedVerifierContract` (with its `VerifierSource`) and
+`ValidatorContract`; in `testing.console`, `KernelContract` (with its `KernelFixture` and
+`KitCommand`); in `testing.error`, `ErrorCodePin`; and in `testing`, `ContractCheck`. It is not part of the main JAR. Add it to the test classpath in Gradle with:
 
 ```kotlin
 testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")

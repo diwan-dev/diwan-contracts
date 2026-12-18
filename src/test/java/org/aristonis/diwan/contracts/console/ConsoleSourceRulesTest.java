@@ -2,14 +2,14 @@
 // desc: Text scans of the console main folder: two files only, no record or sealed type, no
 // reflection or discovery, no implementation of ConsoleKernel, imports limited to PrintWriter and
 // List, no exception class and no unfinished-work wording.
-// outline: ConsoleSourceRulesTest, consoleFiles, mainTreeFiles, importsOf, namesOf
+// outline: ConsoleSourceRulesTest, consoleFiles, mainTreeFiles, importsOf
 // --- about end ---
 package org.aristonis.diwan.contracts.console;
 
-import static org.aristonis.diwan.contracts.config.KitSources.findHits;
-import static org.aristonis.diwan.contracts.config.KitSources.javaFilesIn;
-import static org.aristonis.diwan.contracts.config.KitSources.readSource;
-import static org.aristonis.diwan.contracts.config.KitSources.stripComments;
+import static org.aristonis.diwan.contracts.internal.KitSources.findHits;
+import static org.aristonis.diwan.contracts.internal.KitSources.javaFilesIn;
+import static org.aristonis.diwan.contracts.internal.KitSources.readSource;
+import static org.aristonis.diwan.contracts.internal.KitSources.stripComments;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.contracts.internal.KitSources;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -85,7 +86,7 @@ class ConsoleSourceRulesTest {
         Path folder = Paths.get(CONSOLE_DIR);
 
         // Act
-        List<String> names = namesOf(consoleFiles(folder));
+        List<String> names = KitSources.namesOf(consoleFiles(folder));
 
         // Assert
         assertEquals(EXPECTED_FILES, names, "Console folder files");
@@ -129,7 +130,8 @@ class ConsoleSourceRulesTest {
         List<String> hits = findHits(files, Arrays.asList(KERNEL_IMPLEMENTATION));
 
         // Assert
-        assertTrue(namesOf(files).contains(KERNEL_FILE), "The scan did not reach the kernel");
+        assertTrue(KitSources.namesOf(files).contains(KERNEL_FILE),
+                "The scan did not reach the kernel");
         assertTrue(hits.isEmpty(), "A main file implements ConsoleKernel: " + hits);
     }
 
@@ -237,13 +239,5 @@ class ConsoleSourceRulesTest {
             imports.add(matcher.group(1));
         }
         return imports;
-    }
-
-    private static List<String> namesOf(List<Path> files) {
-        List<String> names = new ArrayList<>();
-        for (Path file : files) {
-            names.add(file.getFileName().toString());
-        }
-        return names;
     }
 }

@@ -42,7 +42,7 @@ natural string order); every other method is a default built on those two. A sou
 can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()`).
 `ConfigKeys` holds the key and prefix checks. A list reads as indexed children
 (`key.0`, `key.1`, ...); a repository stores a list as a `List`, and `toMap()` keeps write order. To test your own source, add the artifact `org.aristonis:diwan-contracts-testing` (package
-`org.aristonis.diwan.contracts.testing`) as a test dependency and run
+`org.aristonis.diwan.contracts.testing.config`) as a test dependency and run
 `new ConfigSourceContract(MySource::new).verifyAll()`. For a repository run
 `new ConfigRepositoryContract(MyRepository::new).verifyAll()` (the repository kit takes a
 supplier of an empty repository). A repository calls `ConfigValues.copyForSet` or
@@ -58,7 +58,7 @@ prefix and runs `ConfigValues.copyTree(file.values(env))` once, never reading `e
 `copyTree` allows depth `ConfigSource.DEFAULT_MAX_KEY_DEPTH` (32), read through `maxKeyDepth()`; a list
 counts one level, and a tree deeper than the limit fails with `CONFIG_KEY_TOO_DEEP`. `copyTree(tree, maxDepth)`
 sets another depth, and a depth outside 3 to 1024 is refused. Apps override a config class by copying it. Test it with
-`new ConfigFileContract(MyConfigFile::new).verifyAll()` (artifact `diwan-contracts-testing`), or in
+`new ConfigFileContract(MyConfigFile::new).verifyAll()` (artifact `diwan-contracts-testing`, package `org.aristonis.diwan.contracts.testing.config`), or in
 Kotlin `ConfigFileContract(::MyConfigFile).verifyAll()`.
 
 ## Validation entry point
@@ -115,9 +115,9 @@ negative threshold is an `IllegalArgumentException`.
 wildcard and nothing else (a key equal to the pattern text has no special rank; use `get(key)` for
 one exact key); `DiwanContractsMessageEmptyException` has the code
 `MESSAGE_EMPTY` (kind `USAGE`, context key `key`). To test your own bag, add
-`org.aristonis:diwan-contracts-testing` as a test dependency and run
-`new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks in `BagAddChecks`,
-`BagMergeChecks`, `BagReadChecks`, `BagOrderChecks`, `BagMatchingChecks` and `BagSafetyChecks`.
+`org.aristonis:diwan-contracts-testing` (package `org.aristonis.diwan.contracts.testing.support`) as a test dependency and run
+`new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks by name prefix, such as
+`bag.add.` and `bag.merge.`.
 
 To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 56
 checks, named `validator.<group>.<name>`, grouped in `ValidatorRunChecks`,

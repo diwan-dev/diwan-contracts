@@ -5,14 +5,14 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
+import static org.aristonis.diwan.contracts.config.ConfigAssertions.assertCode;
+import static org.aristonis.diwan.contracts.config.ConfigAssertions.ordered;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,20 +24,6 @@ import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
 
 class ConfigRepositoryIndexWriteTest {
-
-    private static void assertCode(
-            DiwanContractsErrorCode code, ErrorKind kind, DiwanContractsConfigException e) {
-        assertSame(code, e.errorCode());
-        assertSame(kind, e.errorCode().kind());
-    }
-
-    private static Map<String, Object> ordered(Object... pairs) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        for (int i = 0; i < pairs.length; i += 2) {
-            map.put((String) pairs[i], pairs[i + 1]);
-        }
-        return map;
-    }
 
     private static InMemoryConfigRepository listOfTwo() {
         InMemoryConfigRepository config = new InMemoryConfigRepository();

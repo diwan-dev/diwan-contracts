@@ -5,6 +5,8 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
+import static org.aristonis.diwan.contracts.config.ConfigAssertions.assertCode;
+import static org.aristonis.diwan.contracts.config.ConfigAssertions.ordered;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -36,20 +38,6 @@ class ConfigRepositoryWriteTest {
     }
 
     private static final class Custom {}
-
-    private static void assertCode(
-            DiwanContractsErrorCode code, ErrorKind kind, DiwanContractsConfigException e) {
-        assertSame(code, e.errorCode());
-        assertSame(kind, e.errorCode().kind());
-    }
-
-    private static Map<String, Object> ordered(Object... pairs) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        for (int i = 0; i < pairs.length; i += 2) {
-            map.put((String) pairs[i], pairs[i + 1]);
-        }
-        return map;
-    }
 
     @Test
     void hasIsTrueForValueAndStoredNullAndFalseForMissingKey() {

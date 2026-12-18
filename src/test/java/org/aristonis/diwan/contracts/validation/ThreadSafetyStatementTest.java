@@ -6,12 +6,12 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
-import static org.aristonis.diwan.contracts.validation.SourceFiles.JAVA_SUFFIX;
-import static org.aristonis.diwan.contracts.validation.SourceFiles.SOURCE_DIR;
-import static org.aristonis.diwan.contracts.validation.SourceFiles.TYPE_DECLARATION;
-import static org.aristonis.diwan.contracts.validation.SourceFiles.sourceFile;
-import static org.aristonis.diwan.contracts.validation.SourceFiles.sourceRoot;
-import static org.aristonis.diwan.contracts.validation.SourceFiles.typeJavadoc;
+import static org.aristonis.diwan.contracts.internal.SourceFiles.JAVA_SUFFIX;
+import static org.aristonis.diwan.contracts.internal.SourceFiles.SOURCE_DIR;
+import static org.aristonis.diwan.contracts.internal.SourceFiles.TYPE_DECLARATION;
+import static org.aristonis.diwan.contracts.internal.SourceFiles.sourceFile;
+import static org.aristonis.diwan.contracts.internal.SourceFiles.sourceRoot;
+import static org.aristonis.diwan.contracts.internal.SourceFiles.typeJavadoc;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;

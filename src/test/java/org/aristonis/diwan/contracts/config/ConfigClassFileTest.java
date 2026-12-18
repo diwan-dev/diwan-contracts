@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.internal.ClassFiles;
 import org.junit.jupiter.api.Test;
 
 class ConfigClassFileTest {
@@ -42,19 +43,21 @@ class ConfigClassFileTest {
             ERROR_DIR + "DiwanContractsException",
             ERROR_DIR + "DiwanContractsErrorCode");
     private static final String KIT_DIR = "org/aristonis/diwan/contracts/testing/";
+    private static final String KIT_ERROR_DIR = KIT_DIR + "error/";
+    private static final String KIT_CONFIG_DIR = KIT_DIR + "config/";
     private static final List<String> PIN_KIT_NAMES = List.of(
-            KIT_DIR + "ErrorCodePin",
-            KIT_DIR + "PinSpec",
-            KIT_DIR + "PinSpec$Column",
-            KIT_DIR + "PinFile",
-            KIT_DIR + "PinLine",
-            KIT_DIR + "PinConstant",
-            KIT_DIR + "PinFileChecks",
-            KIT_DIR + "PinEnumChecks");
+            KIT_ERROR_DIR + "ErrorCodePin",
+            KIT_ERROR_DIR + "PinSpec",
+            KIT_ERROR_DIR + "PinSpec$Column",
+            KIT_ERROR_DIR + "PinFile",
+            KIT_ERROR_DIR + "PinLine",
+            KIT_ERROR_DIR + "PinConstant",
+            KIT_ERROR_DIR + "PinFileChecks",
+            KIT_ERROR_DIR + "PinEnumChecks");
     private static final List<String> CONFIG_KIT_NAMES = List.of(
-            KIT_DIR + "ConfigFileContract",
-            KIT_DIR + "ConfigFileChecks",
-            KIT_DIR + "EmptyConfigEnv");
+            KIT_CONFIG_DIR + "ConfigFileContract",
+            KIT_CONFIG_DIR + "ConfigFileChecks",
+            KIT_CONFIG_DIR + "EmptyConfigEnv");
     private static final List<String> FORBIDDEN_EXACT = List.of(
             "java/lang/ProcessBuilder", "java/lang/Runtime", "java/io/File");
     private static final List<String> FORBIDDEN_FILE_PARTS = List.of(

@@ -7,9 +7,9 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
-import static org.aristonis.diwan.contracts.config.KitSources.findHits;
-import static org.aristonis.diwan.contracts.config.KitSources.readSource;
-import static org.aristonis.diwan.contracts.config.KitSources.stripComments;
+import static org.aristonis.diwan.contracts.internal.KitSources.findHits;
+import static org.aristonis.diwan.contracts.internal.KitSources.readSource;
+import static org.aristonis.diwan.contracts.internal.KitSources.stripComments;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.contracts.internal.ClassFiles;
 import org.junit.jupiter.api.Test;
 
 /**

@@ -12,9 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.atomic.AtomicInteger;
-import org.aristonis.diwan.contracts.config.KitFailureTrace;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
+import org.aristonis.diwan.contracts.internal.KitFailureTrace;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
 import org.junit.jupiter.api.Test;

@@ -11,8 +11,8 @@
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
-import static org.aristonis.diwan.contracts.validation.SourceFiles.sourceFile;
-import static org.aristonis.diwan.contracts.validation.SourceFiles.typeJavadoc;
+import static org.aristonis.diwan.contracts.internal.SourceFiles.sourceFile;
+import static org.aristonis.diwan.contracts.internal.SourceFiles.typeJavadoc;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 

@@ -359,7 +359,7 @@ key, a value of an unsupported type). The error names the full dotted key and ne
 To override a config class, copy it into the application's own config folder and edit the copy.
 There is no merge and no extension point.
 
-Test it with `ConfigFileContract` (package `org.aristonis.diwan.contracts.testing`, artifact
+Test it with `ConfigFileContract` (package `org.aristonis.diwan.contracts.testing.config`, artifact
 `diwan-contracts-testing`). It takes a `Supplier<ConfigFile>` and calls `values` with an env that
 holds no name at all.
 
@@ -382,7 +382,7 @@ once shipped. Use `checks()` for one test case per rule.
 ## Run the kit
 
 The test kit classes `ConfigSourceContract` and `ConfigRepositoryContract` (package
-`org.aristonis.diwan.contracts.testing`) check that a source or a repository follows every rule.
+`org.aristonis.diwan.contracts.testing.config`) check that a source or a repository follows every rule.
 A source kit takes a factory: a function from a flat `Map<String, String>` (a `null` value is a
 stored null) to a new source. A repository kit takes a `Supplier` with no arguments that returns a
 fresh empty repository; the kit fills it with `setAll` using flat dot keys and text values, so the
@@ -411,7 +411,7 @@ It adds no third-party dependency.
 Java:
 
 ```java
-import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
 import org.junit.jupiter.api.Test;
 
 class MapSourceTest {
@@ -425,7 +425,7 @@ class MapSourceTest {
 Kotlin:
 
 ```kotlin
-import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
 import org.junit.jupiter.api.Test
 
 class MapSourceTest {
@@ -459,7 +459,7 @@ that prefix out to keep only the stable rules. Check names outside that prefix n
 
 ## Pin the shipped error codes
 
-`ErrorCodePin` (package `org.aristonis.diwan.contracts.testing`, in the same testing artifact) checks
+`ErrorCodePin` (package `org.aristonis.diwan.contracts.testing.error`, in the same testing artifact) checks
 the error-code enums of one package against that package's pin file. The pin file lists every code the
 package has shipped, one line each: `<code> <KIND> <keys>`. Fields are separated by one space, and `-`
 stands for a code with no context keys. The file is UTF-8 with LF or CRLF line ends, printable ASCII only. An empty line and a
@@ -483,7 +483,7 @@ The caller's supplier opens the pin file, so pass a resource of your own class, 
 Java:
 
 ```java
-import org.aristonis.diwan.contracts.testing.ErrorCodePin;
+import org.aristonis.diwan.contracts.testing.error.ErrorCodePin;
 import org.junit.jupiter.api.Test;
 
 class MyCodesPinTest {
@@ -501,7 +501,7 @@ class MyCodesPinTest {
 Kotlin:
 
 ```kotlin
-import org.aristonis.diwan.contracts.testing.ErrorCodePin
+import org.aristonis.diwan.contracts.testing.error.ErrorCodePin
 
 fun verifyShippedCodes() {
     ErrorCodePin(

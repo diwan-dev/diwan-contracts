@@ -183,5 +183,22 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `branchReadsLikeList` now expects a `List` in `toMap()`. New repository kit checks:
   `keyBelowListIndexRefused`, `setAllWritesInOrder`, `createdNodeShapeFollowsWriteOrder`,
   `keysStaySorted`, `outOfOrderIndexMapBecomesList` and `nonIndexMapNotAList`.
+- BREAKING: the test kit classes move from the one package `org.aristonis.diwan.contracts.testing`
+  into one package per group, mirroring `src/main`. Only `ContractCheck` stays. Check names, check
+  bodies and check order do not change. The new package is also the new import:
+  `ConfigSourceContract`, `ConfigRepositoryContract` and `ConfigFileContract` are now in
+  `org.aristonis.diwan.contracts.testing.config`; `KernelContract`, `KernelFixture` and `KitCommand`
+  in `org.aristonis.diwan.contracts.testing.console`; `ErrorCodePin` in
+  `org.aristonis.diwan.contracts.testing.error`; `MessageBagContract`, `JsonEncoderContract` and
+  `JsonableContract` in `org.aristonis.diwan.contracts.testing.support`; `ValidatorContract`,
+  `UncompromisedVerifierContract` and `VerifierSource` in
+  `org.aristonis.diwan.contracts.testing.validation`. The module exports these six packages. The
+  check classes and helpers are package-private or in the unexported `internal` package.
+- New public constructor `ContractCheck(String name, Runnable body)` and public static
+  `ContractCheck.verifyAll(List<ContractCheck>, String label)` in the `diwan-contracts-testing` kit,
+  for kit code that builds its own checks. A test class of a client uses the kit's `checks()` and
+  `verifyAll()` methods instead.
+- The kits' shared helpers (`Verify` and the like) now sit in the unexported package
+  `org.aristonis.diwan.contracts.testing.internal`. They are not API.
 - `ConfigSource.get` Javadoc now agrees with `keys()`: a key that has only child keys has no text
   of its own, and `keys` still lists those children.

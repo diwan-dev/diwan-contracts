@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
-import org.aristonis.diwan.contracts.config.ClassFiles;
+import org.aristonis.diwan.contracts.internal.ClassFiles;
 import org.junit.jupiter.api.Test;
 
 class ValidationClassFileTest {

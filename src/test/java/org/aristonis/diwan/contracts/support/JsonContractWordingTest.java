@@ -17,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import org.aristonis.diwan.contracts.config.KitSources;
-import org.aristonis.diwan.contracts.validation.SourceFiles;
+import org.aristonis.diwan.contracts.internal.KitSources;
+import org.aristonis.diwan.contracts.internal.SourceFiles;
 import org.junit.jupiter.api.Test;
 
 class JsonContractWordingTest {
