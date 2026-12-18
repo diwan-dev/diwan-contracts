@@ -18,6 +18,12 @@ dependencies {
 val javaComponent = components["java"] as AdhocComponentWithVariants
 javaComponent.withVariantsFromConfiguration(configurations["testFixturesApiElements"]) { skip() }
 javaComponent.withVariantsFromConfiguration(configurations["testFixturesRuntimeElements"]) { skip() }
+// The publishing plugin adds the fixtures' sources variant late, so skip it after evaluation.
+afterEvaluate {
+    javaComponent.withVariantsFromConfiguration(configurations["testFixturesSourcesElements"]) {
+        skip()
+    }
+}
 
 // Main code of both projects: the library here and the testing project's kits.
 val mainSourceDirs = listOf("src/main/java", "testing/src/main/java")

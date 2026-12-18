@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.aristonis.diwan.contracts.config.ConfigRepository;
 import org.aristonis.diwan.contracts.config.InMemoryConfigRepository;
@@ -81,9 +82,13 @@ class ConfigRepositoryKitBrokenTest {
         return all.stream();
     }
 
+    // Only the checks in the row's scope run: the rest are never compared, and the full kit
+    // holds threaded checks that would make every row pay for the whole kit.
     private static List<ContractCheck> kitChecks(
             BrokenCase<? extends Supplier<? extends ConfigRepository>> row) {
-        return new ConfigRepositoryContract(row.factory()).checks();
+        return new ConfigRepositoryContract(row.factory()).checks().stream()
+                .filter(check -> row.covers(check.name()))
+                .collect(Collectors.toList());
     }
 
     @ParameterizedTest(name = "{0}")

@@ -8,3 +8,8 @@ dependencies {
     api(project(":"))
     testImplementation(testFixtures(project(":")))
 }
+
+// The internal package is not API and the module does not export it.
+tasks.javadoc {
+    exclude("org/aristonis/diwan/contracts/testing/internal/**")
+}
