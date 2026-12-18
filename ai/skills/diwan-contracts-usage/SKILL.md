@@ -152,9 +152,16 @@ The typed reads are `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`,
 
 ## Implement a source
 
-Write only `get(String)` and `keys(String)`. Call `ConfigKeys.requireKey(key, maxKeyDepth())` in `get` and
-`ConfigKeys.requirePrefix(prefix, maxKeyDepth())` in `keys` first, so a malformed key is one error everywhere. Never
-return `null`: a missing value is `Optional.empty()` and no children is an empty set.
+Write `get(String)`, `keys(String)` and `snapshot(String)`. In `get`, build the full key with
+`ConfigKeys.join(prefix(), key)` and call `ConfigKeys.requireKey(full, maxKeyDepth())` on it first. In `keys`, call
+`ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(prefix(), prefix), maxKeyDepth())` first. A malformed key is then one
+error everywhere. Never return `null`: a missing value is `Optional.empty()` and no children is an empty set.
+
+`snapshot(prefix)` returns a source for one branch. Its keys are relative to the branch, an error names the full
+key (`ConfigKeys.join(prefix(), key)`, `ConfigKeys.joinPrefix(prefix(), prefix)`), `prefix()` is the full path of
+the branch, `maxKeyDepth()` is the same as the parent, a missing branch gives an empty source, and the result is
+fixed at the call: later changes to the parent do not show in it. In `get` and `keys`, check the full key
+(`prefix()` plus the key) against `maxKeyDepth()`.
 
 A source built from flat keys keeps both a key's value and its child keys (`a` and `a.b`); a repository refuses that shape.
 
@@ -173,24 +180,45 @@ import org.aristonis.diwan.contracts.config.ConfigSource;
 public final class MapSource implements ConfigSource {
     private final Map<String, String> values;
 
+    private final String prefix;
+
     public MapSource(Map<String, String> values) {
+        this(values, "");
+    }
+
+    private MapSource(Map<String, String> values, String prefix) {
         this.values = new LinkedHashMap<>(values);
+        this.prefix = prefix;
+    }
+
+    @Override
+    public String prefix() {
+        return prefix;
+    }
+
+    @Override
+    public ConfigSource snapshot(String branch) {
+        String full = ConfigKeys.joinPrefix(prefix, branch);
+        ConfigKeys.requirePrefix(full, maxKeyDepth());
+        return new MapSource(values, full);
     }
 
     @Override
     public Optional<String> get(String key) {
-        ConfigKeys.requireKey(key, maxKeyDepth());
-        return Optional.ofNullable(values.get(key));
+        String full = ConfigKeys.join(prefix, key);
+        ConfigKeys.requireKey(full, maxKeyDepth());
+        return Optional.ofNullable(values.get(full));
     }
 
     @Override
-    public Set<String> keys(String prefix) {
-        ConfigKeys.requirePrefix(prefix, maxKeyDepth());
-        String start = prefix.isEmpty() ? "" : prefix + ".";
+    public Set<String> keys(String child) {
+        String full = ConfigKeys.joinPrefix(prefix, child);
+        ConfigKeys.requirePrefix(full, maxKeyDepth());
+        String start = full.isEmpty() ? "" : full + ".";
         Set<String> names = new TreeSet<>();
-        for (String full : values.keySet()) {
-            if (full.startsWith(start)) {
-                String rest = full.substring(start.length());
+        for (String stored : values.keySet()) {
+            if (stored.startsWith(start)) {
+                String rest = stored.substring(start.length());
                 int dot = rest.indexOf('.');
                 names.add(dot < 0 ? rest : rest.substring(0, dot));
             }
@@ -209,27 +237,48 @@ import java.util.TreeSet
 import org.aristonis.diwan.contracts.config.ConfigKeys
 import org.aristonis.diwan.contracts.config.ConfigSource
 
-class MapSource(values: Map<String, String?>) : ConfigSource {
+class MapSource(values: Map<String, String?>, private val prefix: String = "") : ConfigSource {
     private val values: Map<String, String?> = LinkedHashMap(values)
 
-    override fun get(key: String): Optional<String> {
-        ConfigKeys.requireKey(key, maxKeyDepth())
-        return Optional.ofNullable(values[key])
+    override fun prefix(): String = prefix
+
+    override fun snapshot(branch: String): ConfigSource {
+        val full = ConfigKeys.joinPrefix(prefix, branch)
+        ConfigKeys.requirePrefix(full, maxKeyDepth())
+        return MapSource(values, full)
     }
 
-    override fun keys(prefix: String): Set<String> {
-        ConfigKeys.requirePrefix(prefix, maxKeyDepth())
-        val start = if (prefix.isEmpty()) "" else "$prefix."
+    override fun get(key: String): Optional<String> {
+        val full = ConfigKeys.join(prefix, key)
+        ConfigKeys.requireKey(full, maxKeyDepth())
+        return Optional.ofNullable(values[full])
+    }
+
+    override fun keys(child: String): Set<String> {
+        val full = ConfigKeys.joinPrefix(prefix, child)
+        ConfigKeys.requirePrefix(full, maxKeyDepth())
+        val start = if (full.isEmpty()) "" else "$full."
         val names = TreeSet<String>()
-        for (full in values.keys) {
-            if (full.startsWith(start)) {
-                names.add(full.substring(start.length).substringBefore('.'))
+        for (stored in values.keys) {
+            if (stored.startsWith(start)) {
+                names.add(stored.substring(start.length).substringBefore('.'))
             }
         }
         return Collections.unmodifiableSet(names)
     }
 }
 ```
+
+## Read a branch
+
+`snapshot(prefix)` narrows a source to one branch, with keys relative to it:
+
+```java
+ConfigSource main = env.snapshot("database.connections.main");
+String host = main.require("host");   // reads database.connections.main.host
+```
+
+A missing branch gives an empty source. `main.prefix()` is `database.connections.main`, and the result does not change when the parent does.
 
 ## Implement a repository
 
@@ -386,7 +435,8 @@ The test kit classes `ConfigSourceContract` and `ConfigRepositoryContract` (pack
 A source kit takes a factory: a function from a flat `Map<String, String>` (a `null` value is a
 stored null) to a new source. A repository kit takes a `Supplier` with no arguments that returns a
 fresh empty repository; the kit fills it with `setAll` using flat dot keys and text values, so the
-repository must accept that. Call `verifyAll()`. It runs every check and reports all failures in
+repository must accept that. An implementation with a configurable key depth limit also runs the source kit with a
+factory whose limit is not the default. Call `verifyAll()`. It runs every check and reports all failures in
 one `AssertionError`.
 
 The kit is the separate artifact `org.aristonis:diwan-contracts-testing`. Gradle (Kotlin DSL):
@@ -435,6 +485,8 @@ class MapSourceTest {
     }
 }
 ```
+
+The source kit runs `source.snapshot.*` (13 checks: relative keys, full-key errors, `prefix()`, same depth, empty source for a missing branch, fixed at the call) and `source.shape.snapshotKeepsParentValue`. The repository kit also runs the source checks, including `source.snapshot.*`, and `repository.snapshot.*` (2 checks: a snapshot never sees a later `set`, `setAll`, `push` or `prepend`, and never shows half of a `setAll`).
 
 To check a repository, use `ConfigRepositoryContract` with the supplier.
 
@@ -1036,7 +1088,7 @@ new KernelContract(fixture -> {
 - Under R8 or ProGuard, keep `values()` of every enum read with `getEnum`, or the read fails with
   `CONFIG_ENUM_UNAVAILABLE`.
 - `set` and `setAll` copy the caller's list. `setAll` is all or nothing.
-- A source that can change must override `getStringList` to read one snapshot.
+- A source that can change must override `getStringList` to read one consistent state.
 - A `ConfigFile` holds the one default of each key, as a literal; no value comes from a constant,
   a limit included. Consuming code never adds a second default (no `orElse(DEFAULT)` on the copied map).
 - A `ConfigFile` never calls `env.require()`; a required key fails in the consuming package's

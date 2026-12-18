@@ -57,14 +57,15 @@ import org.aristonis.diwan.contracts.support.Arrayable;
  * text {@code null} and never as an error, while {@link #has(String)} is {@code true} for it. A
  * {@code null} is a value: setting a key below it is a conflict, as it is below any single value.
  *
- * @implSpec An implementation writes nine methods: {@link #get(String)}, {@link #keys(String)},
+ * @implSpec An implementation writes ten methods: {@link #get(String)}, {@link #keys(String)},
  *     {@link #getStringList(String)}, {@link #has(String)}, {@link #set(String, Object)},
- *     {@link #setAll(Map)}, {@link #prepend(String, Object)}, {@link #push(String, Object)} and
- *     {@link #toMap()}. The write methods have no default: a default {@code prepend} or {@code
- *     push} built on reads would read the list and write it back in two steps, so two threads
- *     could lose an element, and it would turn typed elements into text. The typed reads are
- *     defaults that derive from {@link #get(String)}, so an implementation that stores native
- *     values needs no override. It follows these rules:
+ *     {@link #setAll(Map)}, {@link #prepend(String, Object)}, {@link #push(String, Object)},
+ *     {@link #toMap()} and {@link #snapshot(String)}, which {@link ConfigSource} declares. The
+ *     write methods have no default: a default {@code prepend} or
+ *     {@code push} built on reads would read the list and write it back in two steps, so two
+ *     threads could lose an element, and it would turn typed elements into text. The typed
+ *     reads are defaults that derive from {@link #get(String)}, so an implementation that stores
+ *     native values needs no override. It follows these rules:
  *     <ol>
  *       <li>Reads and writes are safe to mix across threads without locking by the caller. A read
  *           that runs during a write sees the state before the write or the state after it, never
@@ -81,11 +82,15 @@ import org.aristonis.diwan.contracts.support.Arrayable;
  *       <li>A write that fails changes nothing.
  *       <li>The text view and the typed views agree, as described above.
  *       <li>Both of the methods that read more than one element, {@link #getStringList(String)}
- *           and {@link #toMap()}, read one snapshot.
+ *           and {@link #toMap()}, read one consistent state.
  *       <li>Every method calls {@link ConfigKeys#requireKey(String, int)} or {@link
  *           ConfigKeys#requirePrefix(String, int)} first, with {@link #maxKeyDepth()} as the
  *           limit, as for a {@link ConfigSource}, and a {@code null} key is refused at once with a
  *           {@link NullPointerException}.
+ *       <li>{@link #snapshot(String)} is fixed at the call and never shows a mix of two writes;
+ *           reading one root once is one way to do it. It returns a read-only {@link
+ *           ConfigSource}, never a repository, so the result cannot be written through.
+ *       <li>A repository never overrides {@link #prefix()}: it is empty for a repository.
  *     </ol>
  *
  * @implNote The reference approach is an immutable nested tree behind a {@code volatile}
@@ -277,7 +282,7 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
     void push(String key, Object value);
 
     /**
-     * Returns the values of the indexed children of a key, in index order, from one snapshot.
+     * Returns the values of the indexed children of a key, in index order, read once.
      *
      * <p>The result and the errors are those of {@link ConfigSource#getStringList(String)}. It is
      * declared again without a default because the default of the source reads the key several
@@ -300,7 +305,7 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
     List<String> getStringList(String key);
 
     /**
-     * Returns the stored content as a nested, unmodifiable snapshot.
+     * Returns the stored content as a nested, unmodifiable copy.
      *
      * <p>The keys are the first segments, and a branch is a nested unmodifiable {@link Map} of the
      * same shape. A stored list is an unmodifiable {@link List}, and so is a node whose keys were
@@ -313,14 +318,15 @@ public interface ConfigRepository extends ConfigSource, Arrayable<String, Object
      *
      * <p>The keys of every map are iterated in write order. An input without a defined order, such
      * as a hash map, gives no defined order in the result. The result is never {@code null} and
-     * has no {@code null} key. Each call returns one snapshot, and a later write never changes a
-     * map already returned; a sequence of calls is not atomic, so two calls may see two states.
+     * has no {@code null} key. Each call returns one consistent read, and a later write never
+     * changes a map already returned; a sequence of calls is not atomic, so two calls may see two
+     * states.
      * Callers must not modify the result, and any attempt to do so fails.
      *
      * @implSpec An implementation builds the result so that a {@code null} value is kept and every
      *     map iterates in write order. It may return its immutable internal tree when that tree is
-     *     never changed after a write, because that is already a valid snapshot.
-     * @return the nested snapshot of the stored content; never {@code null}, empty for an empty
+     *     never changed after a write, because that is already a valid result.
+     * @return the nested copy of the stored content; never {@code null}, empty for an empty
      *     repository
      */
     @Override

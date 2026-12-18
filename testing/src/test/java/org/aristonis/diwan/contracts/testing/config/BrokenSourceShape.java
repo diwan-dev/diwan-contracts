@@ -19,7 +19,10 @@ import org.aristonis.diwan.contracts.testing.internal.BrokenCase;
  * it, so a key with a value and children loses its value.
  *
  * <p>The holder lists 1 row; the runner pins that count.
- * The row is judged against the checks whose name starts with {@code source.shape.}.
+ * The row is judged against the checks whose name starts with {@code source.shape.}. Its
+ * expected failures are {@code valueAndChildren} (the value of a key with keys below it is
+ * lost) and {@code snapshotKeepsParentValue} (the parent of a snapshot reads empty, so its
+ * value is lost too).
  *
  * <p>Thread safety: the holder has no state; every variant is a fresh, unshared object.
  */
@@ -38,7 +41,7 @@ final class BrokenSourceShape {
         List<BrokenCase<Function<Map<String, String>, ? extends ConfigSource>>> cases =
                 new ArrayList<>();
         cases.add(new BrokenCase<>("DropsValueOfBranch", SCOPE, DropsValueOfBranch::new,
-                SCOPE + "valueAndChildren"));
+                SCOPE + "valueAndChildren", SCOPE + "snapshotKeepsParentValue"));
         return cases;
     }
 

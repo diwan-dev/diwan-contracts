@@ -60,24 +60,33 @@ class PackageUsageTest {
         }
     }
 
-    /** A source that writes only the two abstract methods. */
-    private static final class TwoMethodSource implements ConfigSource {
+    /** A source that writes only the three abstract methods: get, keys and snapshot. */
+    private static final class ThreeMethodSource implements ConfigSource {
         private final Map<String, String> entries;
+        private final String prefix;
 
-        TwoMethodSource(Map<String, String> entries) {
+        ThreeMethodSource(Map<String, String> entries) {
+            this(entries, "");
+        }
+
+        private ThreeMethodSource(Map<String, String> entries, String prefix) {
             this.entries = new HashMap<>(entries);
+            this.prefix = prefix;
         }
 
         @Override
         public Optional<String> get(String key) {
-            ConfigKeys.requireKey(key);
-            return Optional.ofNullable(entries.get(key));
+            String full = ConfigKeys.join(prefix, key);
+            ConfigKeys.requireKey(full, maxKeyDepth());
+            return Optional.ofNullable(entries.get(full));
         }
 
         @Override
         public Set<String> keys(String prefix) {
-            ConfigKeys.requirePrefix(prefix);
-            List<String> head = prefix.isEmpty() ? List.of() : ConfigKeys.segments(prefix);
+            Objects.requireNonNull(prefix, "prefix");
+            String full = ConfigKeys.joinPrefix(this.prefix, prefix);
+            ConfigKeys.requirePrefix(full, maxKeyDepth());
+            List<String> head = full.isEmpty() ? List.of() : ConfigKeys.segments(full);
             Set<String> names = new TreeSet<>();
             for (String key : entries.keySet()) {
                 List<String> parts = ConfigKeys.segments(key);
@@ -86,6 +95,19 @@ class PackageUsageTest {
                 }
             }
             return names;
+        }
+
+        @Override
+        public String prefix() {
+            return prefix;
+        }
+
+        @Override
+        public ConfigSource snapshot(String prefix) {
+            Objects.requireNonNull(prefix, "prefix");
+            String full = ConfigKeys.joinPrefix(this.prefix, prefix);
+            ConfigKeys.requirePrefix(full, maxKeyDepth());
+            return new ThreeMethodSource(entries, full);
         }
     }
 
@@ -113,7 +135,8 @@ class PackageUsageTest {
     }
 
     private static List<ConfigSource> sources() {
-        return List.of(new InMemoryConfigSource(flat()), repository(), new TwoMethodSource(flat()));
+        return List.of(
+                new InMemoryConfigSource(flat()), repository(), new ThreeMethodSource(flat()));
     }
 
     private static <E extends DiwanContractsConfigException> E failure(
@@ -178,5 +201,20 @@ class PackageUsageTest {
             assertEquals(expected, new Consumer(source).names("db"), source.getClass().getName());
             assertEquals(Set.of("db"), new Consumer(source).names(""));
         }
+    }
+
+    @Test
+    void threeMethodSourceSnapshotReadsFullKeysRelativeToItsPrefix() {
+        // Arrange
+        ConfigSource source = new ThreeMethodSource(flat());
+
+        // Act
+        ConfigSource branch = source.snapshot("db");
+
+        // Assert
+        assertEquals("db", branch.prefix());
+        assertEquals(source.get("db.host"), branch.get("host"));
+        assertEquals(Set.of("0", "1"), branch.keys("replicas"));
+        assertEquals("db.replicas", branch.snapshot("replicas").prefix());
     }
 }

@@ -35,6 +35,7 @@ class ConfigRepositoryKitBrokenTest {
     private static final int SET_ALL_ROWS = 3;
     private static final int VIEW_ROWS = 20;
     private static final int CONCURRENCY_ROWS = 6;
+    private static final int SNAPSHOT_ROWS = 1;
     private static final int DEPTH_ROWS = 7;
     private static final int LIST_ROWS = 9;
 
@@ -68,6 +69,8 @@ class ConfigRepositoryKitBrokenTest {
                 new Group("BrokenRepositoryView", VIEW_ROWS, BrokenRepositoryView.cases()),
                 new Group("BrokenRepositoryConcurrency", CONCURRENCY_ROWS,
                         BrokenRepositoryConcurrency.cases()),
+                new Group("BrokenRepositorySnapshot", SNAPSHOT_ROWS,
+                        BrokenRepositorySnapshot.cases()),
                 new Group("BrokenRepositoryDepth", DEPTH_ROWS, BrokenRepositoryDepth.cases()),
                 new Group("BrokenRepositoryList", LIST_ROWS, BrokenRepositoryList.cases()));
     }

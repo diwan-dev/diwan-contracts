@@ -403,4 +403,94 @@ class ConfigKeysTest {
         assertEquals(1, constructors.length);
         assertTrue(Modifier.isPrivate(constructors[0].getModifiers()));
     }
+
+    @Test
+    void joinReturnsTheKeyWhenThePrefixIsEmpty() {
+        // Act
+        String result = ConfigKeys.join("", "a.b");
+
+        // Assert
+        assertEquals("a.b", result);
+    }
+
+    @Test
+    void joinPutsADotBetweenAPrefixAndAKey() {
+        // Act and Assert
+        assertEquals("a.b", ConfigKeys.join("a", "b"));
+        assertEquals("a.b.c.d", ConfigKeys.join("a.b", "c.d"));
+    }
+
+    @Test
+    void joinWithAnEmptyKeyUnderAPrefixGivesAMalformedKey() {
+        // Act
+        String joined = ConfigKeys.join("a.b", "");
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMalformedException.class,
+                        () -> ConfigKeys.requireKey(joined));
+
+        // Assert
+        assertEquals("a.b.", joined);
+        assertMalformed(error, "a.b.");
+    }
+
+    @Test
+    void joinRejectsANullPrefixNamingTheParameter() {
+        // Act
+        NullPointerException error =
+                assertThrows(NullPointerException.class, () -> ConfigKeys.join(null, "a"));
+
+        // Assert
+        assertEquals("prefix", error.getMessage());
+    }
+
+    @Test
+    void joinRejectsANullKeyNamingTheParameter() {
+        // Act
+        NullPointerException error =
+                assertThrows(NullPointerException.class, () -> ConfigKeys.join("a", null));
+
+        // Assert
+        assertEquals("key", error.getMessage());
+    }
+
+    @Test
+    void joinPrefixReturnsTheChildWhenThePrefixIsEmpty() {
+        // Act and Assert
+        assertEquals("a.b", ConfigKeys.joinPrefix("", "a.b"));
+    }
+
+    @Test
+    void joinPrefixReturnsThePrefixWhenTheChildIsEmpty() {
+        // Act and Assert
+        assertEquals("a.b", ConfigKeys.joinPrefix("a.b", ""));
+        assertEquals("", ConfigKeys.joinPrefix("", ""));
+    }
+
+    @Test
+    void joinPrefixPutsADotBetweenAPrefixAndAChild() {
+        // Act and Assert
+        assertEquals("a.b", ConfigKeys.joinPrefix("a", "b"));
+        assertEquals("a.b.c.d", ConfigKeys.joinPrefix("a.b", "c.d"));
+    }
+
+    @Test
+    void joinPrefixRejectsANullPrefixNamingTheParameter() {
+        // Act
+        NullPointerException error =
+                assertThrows(NullPointerException.class, () -> ConfigKeys.joinPrefix(null, "a"));
+
+        // Assert
+        assertEquals("prefix", error.getMessage());
+    }
+
+    @Test
+    void joinPrefixRejectsANullChildNamingTheParameter() {
+        // Act
+        NullPointerException error =
+                assertThrows(NullPointerException.class, () -> ConfigKeys.joinPrefix("a", null));
+
+        // Assert
+        assertEquals("child", error.getMessage());
+    }
 }

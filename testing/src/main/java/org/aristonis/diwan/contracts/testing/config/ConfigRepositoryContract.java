@@ -90,11 +90,13 @@ public final class ConfigRepositoryContract {
         all.addAll(SourceListChecks.of(filled));
         all.addAll(SourceSafetyChecks.of(filled));
         all.addAll(SourceDepthChecks.of(filled));
+        all.addAll(SourceSnapshotChecks.of(filled));
         all.addAll(RepositoryHasChecks.of(factory));
         all.addAll(RepositorySetChecks.of(factory));
         all.addAll(RepositorySetAllChecks.of(factory));
         all.addAll(RepositoryListChecks.of(factory));
         all.addAll(RepositoryViewChecks.of(factory));
+        all.addAll(RepositorySnapshotChecks.of(factory));
         all.addAll(RepositoryConcurrencyChecks.of(factory));
         all.addAll(RepositoryDepthChecks.of(factory));
         return Collections.unmodifiableList(all);

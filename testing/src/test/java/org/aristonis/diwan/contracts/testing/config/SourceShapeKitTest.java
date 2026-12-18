@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests the shape check of the source kit against a correct source and its absence from
+// desc: Tests the shape checks of the source kit against a correct source and its absence from
 // the repository kit; the broken source is a row in BrokenSourceShape.
 // outline: SourceShapeKitTest
 // --- about end ---
@@ -25,6 +25,7 @@ class SourceShapeKitTest {
 
     private static final String PREFIX = "source.shape.";
     private static final String VALUE_AND_CHILDREN = PREFIX + "valueAndChildren";
+    private static final String SNAPSHOT_KEEPS_PARENT_VALUE = PREFIX + "snapshotKeepsParentValue";
 
     private static List<ContractCheck> shapeChecks(List<ContractCheck> all) {
         return all.stream()
@@ -38,13 +39,14 @@ class SourceShapeKitTest {
     }
 
     @Test
-    void correctSourcePassesTheShapeCheck() {
+    void correctSourcePassesBothShapeChecks() {
         // Arrange
         List<ContractCheck> checks = sourceChecks(InMemoryConfigSource::new);
 
         // Act and Assert
-        assertEquals(1, checks.size());
+        assertEquals(2, checks.size());
         assertEquals(VALUE_AND_CHILDREN, checks.get(0).name());
+        assertEquals(SNAPSHOT_KEEPS_PARENT_VALUE, checks.get(1).name());
         checks.forEach(ContractCheck::run);
     }
 

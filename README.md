@@ -87,7 +87,8 @@ List-shaped types do not implement `Arrayable`. A `java.util.List` is already pl
 
 The config package holds six types. `ConfigSource` reads values by key: `get`, `require`, the
 typed reads such as `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum` and `getDuration`,
-and `getStringList` for indexed lists. `ConfigRepository` adds `set`, `setAll`, `prepend`, `push`
+and `getStringList` for indexed lists, and `snapshot(prefix)` for a fixed, relative view of one branch.
+`ConfigRepository` adds `set`, `setAll`, `prepend`, `push`
 and `has`, and it is an `Arrayable<String, Object>`. `ConfigFile` is a package's config
 definition: its top key and one nested map of every key the package reads, with the default of
 each. `ConfigKeys` checks key syntax, `ConfigValues` checks and renders the values a repository

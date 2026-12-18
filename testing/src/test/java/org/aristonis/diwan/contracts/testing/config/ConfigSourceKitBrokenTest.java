@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Runs every broken source of the seven source holders against the source kit: each fails
+// desc: Runs every broken source of the eight source holders against the source kit: each fails
 // exactly the checks listed for it within its scope, and the correct source fails none.
 // outline: ConfigSourceKitBrokenTest, Row, Holder
 // --- about end ---
@@ -37,6 +37,7 @@ class ConfigSourceKitBrokenTest {
     private static final int DEPTH_ROWS = 6;
     private static final int GRAMMAR_ROWS = 4;
     private static final int SHAPE_ROWS = 1;
+    private static final int SNAPSHOT_ROWS = 4;
     private static final int LIST_ROWS = 5;
     private static final int READ_ROWS = 11;
     private static final int TYPED_ROWS = 20;
@@ -77,6 +78,7 @@ class ConfigSourceKitBrokenTest {
                 new Holder("BrokenSourceDepth", DEPTH_ROWS, BrokenSourceDepth::cases),
                 new Holder("BrokenSourceGrammar", GRAMMAR_ROWS, BrokenSourceGrammar::cases),
                 new Holder("BrokenSourceShape", SHAPE_ROWS, BrokenSourceShape::cases),
+                new Holder("BrokenSourceSnapshot", SNAPSHOT_ROWS, BrokenSourceSnapshot::cases),
                 new Holder("BrokenSourceList", LIST_ROWS, BrokenSourceList::cases),
                 new Holder("BrokenSourceRead", READ_ROWS, BrokenSourceRead::cases),
                 new Holder("BrokenSourceTyped", TYPED_ROWS, BrokenSourceTyped::cases),

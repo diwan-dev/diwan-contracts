@@ -1,6 +1,7 @@
 // --- about start ---
-// desc: A map-backed ConfigSource for tests; other test sources extend it to break one rule.
-// outline: InMemoryConfigSource, maxKeyDepth, get, keys, toString
+// desc: A map-backed ConfigSource for tests, with a snapshot over one branch; other test sources
+// extend it to break one rule.
+// outline: InMemoryConfigSource, maxKeyDepth, prefix, get, keys, snapshot, toString
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -9,11 +10,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * A test source that holds flat dot keys in a copied map and implements only the two reads.
+ * A test source that holds flat dot keys in a copied map, with reads and a branch snapshot.
  *
  * <p>A map value of {@code null} is a stored null and reads as empty. A key may be both a value
  * and a prefix of other keys; the text of a pure branch key is empty. The class is not final and
@@ -23,6 +25,7 @@ public class InMemoryConfigSource implements ConfigSource {
 
     private final Map<String, String> entries;
     private final int maxKeyDepth;
+    private final String prefix;
 
     /**
      * Creates a source from flat dot keys.
@@ -41,11 +44,31 @@ public class InMemoryConfigSource implements ConfigSource {
      * @throws IllegalArgumentException if {@code maxKeyDepth} is below 3 or above 1024
      */
     public InMemoryConfigSource(Map<String, String> entries, int maxKeyDepth) {
+        this(entries, maxKeyDepth, "");
+    }
+
+    /**
+     * Creates a source over a branch, for a subclass that returns its own kind from a snapshot.
+     *
+     * @param entries the flat dot keys from the root and their values; copied, so later changes
+     *     are not seen
+     * @param maxKeyDepth the most segments a key may have, from 3 to 1024
+     * @param prefix the full dot-separated path of the branch; the empty prefix is the root
+     * @throws IllegalArgumentException if {@code maxKeyDepth} is below 3 or above 1024
+     */
+    protected InMemoryConfigSource(Map<String, String> entries, int maxKeyDepth, String prefix) {
         if (maxKeyDepth < 3 || maxKeyDepth > 1024) {
             throw new IllegalArgumentException("maxKeyDepth must be 3..1024: " + maxKeyDepth);
         }
         this.entries = Collections.unmodifiableMap(new HashMap<>(entries));
         this.maxKeyDepth = maxKeyDepth;
+        this.prefix = Objects.requireNonNull(prefix, "prefix");
+    }
+
+    private InMemoryConfigSource(InMemoryConfigSource parent, String fullPrefix) {
+        this.entries = parent.entries;
+        this.maxKeyDepth = parent.maxKeyDepth;
+        this.prefix = fullPrefix;
     }
 
     @Override
@@ -54,15 +77,23 @@ public class InMemoryConfigSource implements ConfigSource {
     }
 
     @Override
+    public String prefix() {
+        return prefix;
+    }
+
+    @Override
     public Optional<String> get(String key) {
-        ConfigKeys.requireKey(key, maxKeyDepth());
-        return Optional.ofNullable(entries.get(key));
+        String full = ConfigKeys.join(prefix, key);
+        ConfigKeys.requireKey(full, maxKeyDepth());
+        return Optional.ofNullable(entries.get(full));
     }
 
     @Override
     public Set<String> keys(String prefix) {
-        ConfigKeys.requirePrefix(prefix, maxKeyDepth());
-        List<String> head = prefix.isEmpty() ? List.of() : ConfigKeys.segments(prefix);
+        Objects.requireNonNull(prefix, "prefix");
+        String full = ConfigKeys.joinPrefix(this.prefix, prefix);
+        ConfigKeys.requirePrefix(full, maxKeyDepth());
+        List<String> head = full.isEmpty() ? List.of() : ConfigKeys.segments(full);
         int depth = head.size();
         Set<String> names = new TreeSet<>();
         for (String key : entries.keySet()) {
@@ -72,6 +103,14 @@ public class InMemoryConfigSource implements ConfigSource {
             }
         }
         return Collections.unmodifiableSet(names);
+    }
+
+    @Override
+    public ConfigSource snapshot(String prefix) {
+        Objects.requireNonNull(prefix, "prefix");
+        String full = ConfigKeys.joinPrefix(this.prefix, prefix);
+        ConfigKeys.requirePrefix(full, maxKeyDepth());
+        return new InMemoryConfigSource(this, full);
     }
 
     @Override

@@ -190,7 +190,8 @@ final class BrokenSourceTyped {
                 new String[] {
                     "source.typed.missingIsEmpty",
                     "source.typed.storedNullIsEmpty",
-                    "source.safety.neverNull"},
+                    "source.safety.neverNull",
+                    "source.snapshot.readsEqualParent"},
                 (key, type, text) -> {
                         if (text == null && type == int.class) {
                             throw new DiwanContractsConfigKeyMissingException(key);

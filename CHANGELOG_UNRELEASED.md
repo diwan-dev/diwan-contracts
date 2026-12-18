@@ -139,8 +139,21 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `ConfigFile`: `configFile.key.oneSegment`, `configFile.values.neverNull`,
   `configFile.values.passesCopyTree` and `configFile.values.sameOnTwoCalls`. Check names do not
   change once shipped.
+- New `ConfigSource.snapshot(String prefix)`, which returns a read-only `ConfigSource` for one
+  branch of a source. Its keys are relative to the prefix, and its values are fixed at the call,
+  so a later write to the parent is not seen. An error names the full key in the parent source,
+  not the relative key.
+- New `ConfigSource.prefix()`, the prefix a source was read at. It is empty for a whole source.
+- New `ConfigKeys.join(prefix, key)` and `ConfigKeys.joinPrefix(prefix, child)`, which build the
+  full key of a read from a snapshot.
+- New check groups `source.snapshot` (13 checks) and `repository.snapshot` (2 checks) in the
+  `diwan-contracts-testing` kit, and the row `source.shape.snapshotKeepsParentValue` in the
+  source shape group. These checks are new: an implementation that passed the 0.3 kit can fail
+  them, so run the kit again after adding `snapshot`.
 
 ### Changed
+- BREAKING: `ConfigSource` (released in 0.3.0) gains the abstract method `snapshot(String prefix)`.
+  Every `ConfigSource` and `ConfigRepository` implementation must add it.
 - BREAKING: `ConfigKeys.requireKey(String)` and `ConfigKeys.requirePrefix(String)`, released in
   0.3.0, now refuse a key or prefix of more than 32 segments with `CONFIG_KEY_TOO_DEEP`. Pass
   `maxKeyDepth()` with the two-argument forms to use another limit.

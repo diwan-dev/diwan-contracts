@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: The shape check of the source contract: a key may hold a value and have keys below it.
+// desc: The shape checks of the source contract: a key may hold a value and have keys below it,
+// also through a snapshot.
 // outline: SourceShapeChecks, of
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.config;
@@ -25,6 +26,8 @@ import org.aristonis.diwan.contracts.testing.internal.Verify;
  * gives {@code b}); a repository refuses that shape, and {@code setAll} reports {@code
  * CONFIG_KEYS_CLASH}.
  *
+ * <p>A snapshot of such a key holds only the keys below it, and its parent still reads the value.
+ *
  * <p>Check names have the shape {@code source.shape.<rule>} and never change once shipped.
  */
 final class SourceShapeChecks {
@@ -43,6 +46,8 @@ final class SourceShapeChecks {
     static List<ContractCheck> of(Function<Map<String, String>, ? extends ConfigSource> factory) {
         List<ContractCheck> checks = new ArrayList<>();
         checks.add(new ContractCheck(GROUP + "valueAndChildren", () -> valueAndChildren(factory)));
+        checks.add(new ContractCheck(GROUP + "snapshotKeepsParentValue",
+                () -> snapshotKeepsParentValue(factory)));
         return Collections.unmodifiableList(checks);
     }
 
@@ -53,6 +58,15 @@ final class SourceShapeChecks {
         Verify.same(Optional.of("y"), source.get("a.b"), "the value of a key below another key");
         Verify.same(names("b"), namesOf(source, "a"), "keys(\"a\")");
         Verify.same(names("a"), namesOf(source, ""), "keys of the empty prefix");
+    }
+
+    private static void snapshotKeepsParentValue(
+            Function<Map<String, String>, ? extends ConfigSource> factory) {
+        ConfigSource source = ConfigVerify.source(factory, Verify.entries("a", "x", "a.b", "y"));
+        ConfigSource snapshot = source.snapshot("a");
+        Verify.same(names("b"), namesOf(snapshot, ""), "keys of snapshot(\"a\")");
+        Verify.same(Optional.of("y"), snapshot.get("b"), "the value of b in snapshot(\"a\")");
+        Verify.same(Optional.of("x"), source.get("a"), "the parent value of a after a snapshot");
     }
 
     private static List<String> namesOf(ConfigSource source, String prefix) {

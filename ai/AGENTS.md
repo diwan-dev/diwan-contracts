@@ -35,8 +35,14 @@ class and must return a new stream on every call.
 
 `org.aristonis.diwan.contracts.config.ConfigSource` is a read-only source of values addressed by
 dot-separated keys such as `database.connections.main.host`. An implementer writes `get(String)`
-(the stored text, or empty) and `keys(String)` (the child names one level below a prefix, in
-natural string order); every other method is a default built on those two. A source built from flat keys keeps both a key's value and its child keys (`a` and `a.b`); a repository refuses that shape. Typed reads are
+(the stored text, or empty), `keys(String)` (the child names one level below a prefix, in
+natural string order) and `snapshot(String)`; every other method is a default built on `get`, `keys` and
+`prefix()`.
+`snapshot(prefix)` returns a source for one branch: its keys are relative to the branch, errors name the full
+key, `prefix()` is the branch path, `maxKeyDepth()` is unchanged, a missing branch gives an empty source, and
+the result is fixed at the call. Build keys with `ConfigKeys.join(prefix(), key)` and
+`ConfigKeys.joinPrefix(prefix(), prefix)`. A source built from flat keys keeps both a key's value and its child
+keys (`a` and `a.b`); a repository refuses that shape. Typed reads are
 `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum`, `getDuration` and
 `getStringList`, plus `require` for a text that must exist. `ConfigRepository` is a source that
 can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()`).
@@ -195,7 +201,7 @@ Always:
 - Read config through the named getters. From Kotlin call `getInt`, never
   `get(key, Int::class.java)`.
 - Override `getStringList` in a source that can change, also one that wraps a repository, so one
-  call reads one snapshot.
+  call reads one consistent state.
 - Keep the `values()` method of every enum you read with `getEnum` when R8 shrinks the app. Without
   it `getEnum` fails with `CONFIG_ENUM_UNAVAILABLE`.
 - Classify a config failure by `errorCode()` and `kind()`, never by its message.

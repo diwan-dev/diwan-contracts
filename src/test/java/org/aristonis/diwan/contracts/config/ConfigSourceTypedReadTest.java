@@ -13,6 +13,7 @@ import java.time.Period;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigEnumAmbiguousException;
@@ -279,20 +280,65 @@ class ConfigSourceTypedReadTest {
     }
 
     @Test
-    void sourceWithOnlyGetAndKeysReadsEveryType() {
+    void sourceWithOnlyGetKeysAndSnapshotReadsEveryType() {
         // Arrange
         ConfigSource config =
                 new ConfigSource() {
                     @Override
                     public Optional<String> get(String key) {
-                        ConfigKeys.requireKey(key);
+                        ConfigKeys.requireKey(ConfigKeys.join(prefix(), key), maxKeyDepth());
                         return key.equals("v") ? Optional.of("1") : Optional.empty();
                     }
 
                     @Override
                     public Set<String> keys(String prefix) {
-                        ConfigKeys.requirePrefix(prefix);
+                        Objects.requireNonNull(prefix, "prefix");
+                        ConfigKeys.requirePrefix(
+                                ConfigKeys.joinPrefix(prefix(), prefix), maxKeyDepth());
                         return Set.of();
+                    }
+
+                    @Override
+                    public ConfigSource snapshot(String prefix) {
+                        Objects.requireNonNull(prefix, "prefix");
+                        ConfigKeys.requirePrefix(
+                                ConfigKeys.joinPrefix(prefix(), prefix), maxKeyDepth());
+                        if (prefix.isEmpty()) {
+                            return this;
+                        }
+                        ConfigSource self = this;
+                        return new ConfigSource() {
+                            @Override
+                            public Optional<String> get(String key) {
+                                ConfigKeys.requireKey(
+                                        ConfigKeys.join(prefix(), key), maxKeyDepth());
+                                return Optional.empty();
+                            }
+
+                            @Override
+                            public Set<String> keys(String childPrefix) {
+                                Objects.requireNonNull(childPrefix, "prefix");
+                                ConfigKeys.requirePrefix(
+                                        ConfigKeys.joinPrefix(prefix(), childPrefix),
+                                        maxKeyDepth());
+                                return Set.of();
+                            }
+
+                            @Override
+                            public String prefix() {
+                                return ConfigKeys.joinPrefix(self.prefix(), prefix);
+                            }
+
+                            @Override
+                            public ConfigSource snapshot(String childPrefix) {
+                                Objects.requireNonNull(childPrefix, "prefix");
+                                ConfigKeys.requirePrefix(
+                                        ConfigKeys.joinPrefix(prefix(), childPrefix),
+                                        maxKeyDepth());
+                                return self.snapshot(
+                                        ConfigKeys.joinPrefix(prefix(), childPrefix));
+                            }
+                        };
                     }
                 };
 

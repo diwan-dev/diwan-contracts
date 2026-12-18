@@ -47,6 +47,13 @@ import org.aristonis.diwan.contracts.testing.internal.KitLocale;
  * source whose {@code maxKeyDepth()} is below 4 fails some checks of the other groups; run the
  * depth group on its own for such a source, by filtering {@link #checks()} on that prefix.
  *
+ * <p>The {@code source.snapshot.} group checks {@link ConfigSource#snapshot(String)} and {@link
+ * ConfigSource#prefix()}: reads, full keys in errors, depth, odd branches and read-only results.
+ *
+ * <p>The kit builds fixed sources, so it does not prove that a snapshot of a changing source is
+ * fixed; the repository kit does. An implementation with a configurable key depth limit also runs
+ * this kit with a factory whose limit is not the default.
+ *
  * <p>The kit is published as the separate testing artifact {@code
  * org.aristonis:diwan-contracts-testing:<version>}, in the same version as the contracts jar. Add
  * it in test scope. The runtime jar never holds the kit.
@@ -103,6 +110,7 @@ public final class ConfigSourceContract {
         all.addAll(SourceSafetyChecks.of(factory));
         all.addAll(SourceDepthChecks.of(factory));
         all.addAll(SourceShapeChecks.of(factory));
+        all.addAll(SourceSnapshotChecks.of(factory));
         return Collections.unmodifiableList(all);
     }
 

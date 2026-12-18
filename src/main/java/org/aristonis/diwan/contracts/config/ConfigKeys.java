@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Key and list-shape rules every config implementation calls: key checks, depth, segments.
-// outline: requireKey, requirePrefix, segments, listSize, countSegments
+// desc: Key and list-shape rules every config implementation calls: checks, depth, joins.
+// outline: requireKey, requirePrefix, join, joinPrefix, segments, listSize, countSegments
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -33,6 +33,7 @@ public final class ConfigKeys {
     private static final char SEPARATOR = '.';
     private static final String KEY = "key";
     private static final String PREFIX = "prefix";
+    private static final String CHILD = "child";
     private static final String CHILD_NAMES = "childNames";
     private static final String MAX_DEPTH = "maxDepth";
 
@@ -126,6 +127,45 @@ public final class ConfigKeys {
             requireDepth(countSegments(prefix), maxDepth);
         }
         return prefix;
+    }
+
+    /**
+     * Joins a snapshot prefix and a key into the full key.
+     *
+     * <p>The result is the key itself when the prefix is empty, else the prefix, a dot, the key.
+     * No rule is checked here: an empty key under a non-empty prefix gives a key such as
+     * {@code a.b.}, which {@link #requireKey(String)} reports as malformed.
+     *
+     * @param prefix the prefix of a snapshot; the empty prefix names the top level
+     * @param key the key relative to the prefix
+     * @return the full key
+     * @throws NullPointerException if {@code prefix} or {@code key} is {@code null}
+     */
+    public static String join(String prefix, String key) {
+        Objects.requireNonNull(prefix, PREFIX);
+        Objects.requireNonNull(key, KEY);
+        return prefix.isEmpty() ? key : prefix + SEPARATOR + key;
+    }
+
+    /**
+     * Joins a snapshot prefix and a child prefix into the full prefix.
+     *
+     * <p>It works like {@link #join(String, String)}, but an empty child returns the prefix
+     * itself, so asking a snapshot for the empty prefix gives the same prefix back. No rule is
+     * checked here.
+     *
+     * @param prefix the prefix of a snapshot; the empty prefix names the top level
+     * @param child the prefix relative to {@code prefix}; the empty child names the same level
+     * @return the full prefix
+     * @throws NullPointerException if {@code prefix} or {@code child} is {@code null}
+     */
+    public static String joinPrefix(String prefix, String child) {
+        Objects.requireNonNull(prefix, PREFIX);
+        Objects.requireNonNull(child, CHILD);
+        if (child.isEmpty()) {
+            return prefix;
+        }
+        return prefix.isEmpty() ? child : prefix + SEPARATOR + child;
     }
 
     /**

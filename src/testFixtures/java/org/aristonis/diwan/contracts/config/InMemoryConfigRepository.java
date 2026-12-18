@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: A tree-backed ConfigRepository for tests; the reference implementation of the contract.
-// outline: InMemoryConfigRepository, maxKeyDepth, get, keys, getStringList, has, set, setAll,
-// prepend, push, toMap, toString
+// outline: InMemoryConfigRepository, maxKeyDepth, get, keys, getStringList, snapshot, has, set,
+// setAll, prepend, push, toMap, toString, TreeSnapshot
 // --- about end ---
 package org.aristonis.diwan.contracts.config;
 
@@ -97,6 +97,14 @@ public class InMemoryConfigRepository implements ConfigRepository {
                             .orElseThrow(() -> new DiwanContractsConfigNotAListException(key)));
         }
         return Collections.unmodifiableList(elements);
+    }
+
+    @Override
+    public ConfigSource snapshot(String prefix) {
+        Objects.requireNonNull(prefix, "prefix");
+        ConfigKeys.requirePrefix(prefix, maxKeyDepth());
+        // The field is read once: a second read later would be a live view of the repository.
+        return new TreeSnapshot(root, prefix, maxKeyDepth());
     }
 
     @Override
@@ -206,6 +214,58 @@ public class InMemoryConfigRepository implements ConfigRepository {
                             path.getKey(), prefix.toString());
                 }
             }
+        }
+    }
+
+    /** A read-only source over one fixed tree, narrowed to the branch at its prefix. */
+    private static final class TreeSnapshot implements ConfigSource {
+
+        private final ConfigTree tree;
+        private final String prefix;
+        private final int maxKeyDepth;
+
+        TreeSnapshot(ConfigTree tree, String prefix, int maxKeyDepth) {
+            this.tree = tree;
+            this.prefix = prefix;
+            this.maxKeyDepth = maxKeyDepth;
+        }
+
+        @Override
+        public int maxKeyDepth() {
+            return maxKeyDepth;
+        }
+
+        @Override
+        public String prefix() {
+            return prefix;
+        }
+
+        @Override
+        public Optional<String> get(String key) {
+            String full = ConfigKeys.join(prefix, key);
+            ConfigKeys.requireKey(full, maxKeyDepth);
+            return tree.textAt(ConfigKeys.segments(full));
+        }
+
+        @Override
+        public Set<String> keys(String child) {
+            Objects.requireNonNull(child, "prefix");
+            String full = ConfigKeys.joinPrefix(prefix, child);
+            ConfigKeys.requirePrefix(full, maxKeyDepth);
+            return tree.childNames(full.isEmpty() ? List.of() : ConfigKeys.segments(full));
+        }
+
+        @Override
+        public ConfigSource snapshot(String child) {
+            Objects.requireNonNull(child, "prefix");
+            String full = ConfigKeys.joinPrefix(prefix, child);
+            ConfigKeys.requirePrefix(full, maxKeyDepth);
+            return new TreeSnapshot(tree, full, maxKeyDepth);
+        }
+
+        @Override
+        public String toString() {
+            return "TreeSnapshot[prefix=" + prefix + "]";
         }
     }
 }
