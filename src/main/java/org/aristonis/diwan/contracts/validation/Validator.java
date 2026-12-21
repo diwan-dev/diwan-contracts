@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Contract for a validator that runs its rules once and hands out the result.
+// desc: Contract for a validator that runs rules once, type rules first, and returns the result.
 // outline: Validator, fails, validate, validated, failed, sometimes, after, errors
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -12,6 +12,7 @@ import org.aristonis.diwan.contracts.support.MessageProvider;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationTypeRuleDuplicateException;
 
 /**
  * Runs a set of {@link ValidationRule} objects over input data and reports the outcome.
@@ -25,8 +26,12 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *
  * <ol>
  *   <li>Run once. The first call of {@link #fails()}, {@link #errors()}, {@link #failed()},
- *       {@link #validated()}, {@link #validate()} or {@link #getMessageBag()} runs the rules. Every
- *       rule of a field runs by default, so a rule that fails does not skip the rules after it; a
+ *       {@link #validated()}, {@link #validate()} or {@link #getMessageBag()} runs the rules.
+ *       In each rule list its {@link TypeRule}, at most one, is called first at each path its
+ *       key expands to, whatever its place in the list. A failed cast skips the other rules of
+ *       that list at that path, and is recorded under the type rule's
+ *       {@link ValidationRule#ruleName()}; the other rules of that list get the cast value.
+ *       Apart from that every rule of a field runs, a plain rule's failure skips nothing, and a
  *       rule that stops early is a rule that wraps others. Later calls return the same result
  *       without running a rule or the {@code after} rule again.
  *   <li>{@code sometimes} and {@code after} called before the run are stored, in call order.
@@ -64,7 +69,12 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       of their own, plus the parent maps or lists needed to hold them. A parent key with a rule
  *       and no rule under it comes back with its whole value; when a parent and keys under it
  *       both have rules, only the ruled keys under it come back. A present key whose value is
- *       null is kept with the value null. It keeps the input shape: a map stays a map, and
+ *       null is kept with the value null. A path whose rule list has a type rule holds the cast
+ *       value (a null cast is kept), any other path its input value; when two rule lists with
+ *       type rules reach the same path, the cast of the last list in run order is kept. A field
+ *       missing from the input stays out of the result, even when an implicit type rule was
+ *       called for it. The caller's input, the data-aware view and the data given to {@code
+ *       after} rules stay the input values. It keeps the input shape: a map stays a map, and
  *       the items kept from a list stay a {@link List}, in input order and renumbered from 0, so a
  *       rule on {@code tags.1} alone gives {@code tags -> [item]}. A dotted rule key keeps its
  *       nesting, so {@code address.city} gives {@code address -> {city}}.
@@ -100,8 +110,8 @@ public interface Validator extends MessageProvider {
      *
      * <p>Reads as "check and get data". It returns the same map as {@link #validated()}.
      *
-     * @return the validated data as an unmodifiable nested copy in rule order, in the shape of the
-     *     input; never null
+     * @return the validated data, with cast values for paths that have a type rule, as an
+     *     unmodifiable nested copy in rule order, in the shape of the input; never null
      * @throws DiwanContractsValidationFailedException if any rule failed, with code
      *     {@code VALIDATION_FAILED}
      * @throws RuntimeException if a rule threw an exception during the run, the same object on
@@ -117,8 +127,8 @@ public interface Validator extends MessageProvider {
      *
      * <p>Reads as "I already know it passed". It returns the same map as {@link #validate()}.
      *
-     * @return the validated data as an unmodifiable nested copy in rule order, in the shape of the
-     *     input; never null
+     * @return the validated data, with cast values for paths that have a type rule, as an
+     *     unmodifiable nested copy in rule order, in the shape of the input; never null
      * @throws DiwanContractsValidationFailedException if any rule failed, with code
      *     {@code VALIDATION_FAILED}
      * @throws RuntimeException if a rule threw an exception during the run, the same object on
@@ -153,6 +163,8 @@ public interface Validator extends MessageProvider {
      * @return this validator, for chaining; never null
      * @throws DiwanContractsValidationAlreadyRunException if the validator has already run,
      *     with code {@code VALIDATION_ALREADY_RUN}
+     * @throws DiwanContractsValidationTypeRuleDuplicateException if {@code rules} holds more than
+     *     one {@link TypeRule}, with code {@code VALIDATION_TYPE_RULE_DUPLICATE}
      * @throws NullPointerException if an argument is null
      */
     Validator sometimes(
@@ -170,6 +182,8 @@ public interface Validator extends MessageProvider {
      * @return this validator, for chaining; never null
      * @throws DiwanContractsValidationAlreadyRunException if the validator has already run,
      *     with code {@code VALIDATION_ALREADY_RUN}
+     * @throws DiwanContractsValidationTypeRuleDuplicateException if {@code rules} holds more than
+     *     one {@link TypeRule}, with code {@code VALIDATION_TYPE_RULE_DUPLICATE}
      * @throws NullPointerException if an argument is null
      */
     Validator sometimes(

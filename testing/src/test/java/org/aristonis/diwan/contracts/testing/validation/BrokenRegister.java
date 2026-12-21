@@ -69,7 +69,8 @@ final class BrokenRegister {
                 new BrokenCase<>(
                         "KeepsCallerList",
                         new ReferenceFactory(KeepsCallerList::new),
-                        "validator.sometimes.copiesListsAtCall"));
+                        "validator.sometimes.copiesListsAtCall",
+                        "validator.type.duplicateRejectedAtSometimes"));
         cases.add(
                 new BrokenCase<>(
                         "StoresBeforeCondition",
@@ -90,7 +91,8 @@ final class BrokenRegister {
                 new BrokenCase<>(
                         "PassesNullInput",
                         new ReferenceFactory(PassesNullInput::new),
-                        "validator.after.attributeEmptyAndInputView"));
+                        "validator.after.attributeEmptyAndInputView",
+                        "validator.type.inputUnchanged"));
         cases.add(
                 new BrokenCase<>(
                         "DropsRuleName",

@@ -44,7 +44,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New `UncompromisedVerifierContract` and `VerifierSource` in the test kit. It runs named checks
   for a verifier, under the `verifier.*` names, including that a source failure becomes
   `verifierUnavailable()` with no cause.
-- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 56 named checks for a
+- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 66 named checks for a
   `Factory` and the `Validator` it builds, under the `validator.<group>.<name>` names. Run them
   with `new ValidatorContract(MyFactory::new).verifyAll()`. Check names do not change once shipped.
 - New `Jsonable` in the `support` package. `toJson()` returns one compact RFC 8259 value as a
@@ -150,6 +150,17 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `diwan-contracts-testing` kit, and the row `source.shape.snapshotKeepsParentValue` in the
   source shape group. These checks are new: an implementation that passed the 0.3 kit can fail
   them, so run the kit again after adding `snapshot`.
+- New `TypeRule<T>`, a `ValidationRule` whose `cast(attribute, value, fail)` turns the input into
+  the type the other rules of its list check. A cast failed when the rule called `fail`; a null
+  return without `fail` is a valid null cast.
+- New error code `VALIDATION_TYPE_RULE_DUPLICATE` (kind `USAGE`) and its exception
+  `DiwanContractsValidationTypeRuleDuplicateException`: `Factory.make` and `Validator.sometimes`
+  throw it when one rule list holds two type rules.
+- New kit group `validator.type` (10 checks) in `ValidatorContract`: `runsFirst`,
+  `failedCastSkipsListRules`, `otherRulesGetCastValue`, `validatedHoldsCastValue`, `inputUnchanged`,
+  `nullCastKept`, `duplicateRejectedAtMake`, `duplicateRejectedAtSometimes`,
+  `missingFieldStaysAbsent` and `lastListCastWins`. An implementation
+  that passed the earlier kit can fail them.
 
 ### Changed
 - BREAKING: `ConfigSource` (released in 0.3.0) gains the abstract method `snapshot(String prefix)`.
@@ -215,3 +226,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `org.aristonis.diwan.contracts.testing.internal`. They are not API.
 - `ConfigSource.get` Javadoc now agrees with `keys()`: a key that has only child keys has no text
   of its own, and `keys` still lists those children.
+- `Validator` run order: in each rule list a `TypeRule` runs first at each path, whatever its
+  place. A failed cast is recorded under the type rule's `ruleName()` and skips the other rules of
+  that list at that path; the other rules get the cast value.
+- `Validator.validate()` and `validated()` return the cast value for a path whose rule list has a
+  type rule, and the input value for any other path. The input map is never changed.

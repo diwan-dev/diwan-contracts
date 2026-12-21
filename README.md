@@ -15,7 +15,7 @@ run time. It also adds the test kit artifact `org.aristonis:diwan-contracts-test
 Version 0.4.0 adds the validation package `org.aristonis.diwan.contracts.validation`, which holds
 the rule and error types that validation libraries share, and the support package
 `org.aristonis.diwan.contracts.support` with `MessageProvider`, `MessageBag` and
-`DiwanContractsMessageBagException`. The validation package also holds `ValidatesWhenResolved`, `DataAwareRule`,
+`DiwanContractsMessageBagException`. The validation package also holds `TypeRule`, `ValidatesWhenResolved`, `DataAwareRule`,
 `ValidatorAwareRule` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
 checking a message bag, `UncompromisedVerifierContract` for checking a verifier, and
 `ValidatorContract` for checking a validator factory, and `KernelContract` for checking a

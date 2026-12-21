@@ -1,11 +1,12 @@
 // --- about start ---
-// desc: Contract for building a validator from input data and rules.
+// desc: Contract for building a validator from input data and rules, with one type rule at most.
 // outline: Factory, make
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationTypeRuleDuplicateException;
 
 /**
  * Builds a {@link Validator} from input data and the rules for its fields.
@@ -41,6 +42,8 @@ import java.util.Map;
  *       data-aware rule.
  *   <li>Null. A null argument, or a null key or element in {@code rules}, is a
  *       {@link NullPointerException}.
+ *   <li>Type rules. A rule list holds at most one {@link TypeRule}; see {@link TypeRule} and
+ *       {@link Validator} for its run order and for the cast values.
  *   <li>Nothing runs. {@code make} runs no rule; the first result call of the returned validator
  *       does.
  * </ol>
@@ -58,6 +61,9 @@ public interface Factory {
      *     element
      * @return a validator that has not run yet; never null
      * @throws NullPointerException if an argument, or a key or element in {@code rules}, is null
+     * @throws DiwanContractsValidationTypeRuleDuplicateException if a rule list holds more than
+     *     one {@link TypeRule}, with code {@code VALIDATION_TYPE_RULE_DUPLICATE}; checked after
+     *     the null checks
      */
     Validator make(Map<String, Object> data, Map<String, List<ValidationRule>> rules);
 }

@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, write a ConfigFile (a package's config keys and defaults), check one with ConfigValues.copyTree, test it with ConfigFileContract, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch DiwanContractsJsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, DiwanContractsConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or ConfigFile, ConfigFileContract or ConfigValues.copyTree, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, DiwanContractsValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, DiwanContractsJsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, write a ConfigFile (a package's config keys and defaults), check one with ConfigValues.copyTree, test it with ConfigFileContract, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch DiwanContractsJsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, DiwanContractsConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or ConfigFile, ConfigFileContract or ConfigValues.copyTree, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, TypeRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, DiwanContractsValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, DiwanContractsJsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
 ---
 
 # Use Diwan Contracts
@@ -602,7 +602,7 @@ running anything, so retry with a new validator.
 Handle a throwing rule: any `Throwable` from a rule (an exception or an `Error`) ends the run and is
 rethrown as it is, never counted as a pass. A `VirtualMachineError` (`StackOverflowError`,
 `OutOfMemoryError`) passes through unstored: do not use the validator after one. Every rule runs by
-default; to stop after a first failure, use a rule that wraps other rules. To handle a throw for one rule, wrap that rule in
+default, except that a failed type-rule cast skips that list's other rules at that path; to stop after a first failure, use a rule that wraps other rules. To handle a throw for one rule, wrap that rule in
 another rule that catches it and then reports a failure.
 
 Java (API 28 safe: no pattern `instanceof`):
@@ -657,6 +657,13 @@ or `ValidatorAwareRule` (`setValidator(Validator)`) to reach the validator. The 
 read-only copy of the input and passes that same view to every data-aware rule, before each validate
 call. Keep the map as given and never copy it; any change throws `UnsupportedOperationException`.
 A data-aware or validator-aware rule holds state, so never share one instance between validators.
+
+A `TypeRule<T>` (extends `ValidationRule`) implements `T cast(String attribute, Object value,
+Failures fail)`. Call `fail` and return anything to fail the cast; return `null` without `fail` for
+a valid null. Keep one per rule list. The validator runs it first, skips the list's other rules at a
+failed path, gives them the cast value and returns cast values from `validate()` and `validated()`.
+Two in one list throw `VALIDATION_TYPE_RULE_DUPLICATE` (`DiwanContractsValidationTypeRuleDuplicateException`)
+at `make` or `sometimes`. A rule that wraps a type rule must implement `TypeRule` and return the wrapped cast. A field missing from the input stays out of `validated()`; the last list's cast wins on a shared path.
 
 An after rule is an ordinary `ValidationRule` registered with `validator.after(rule)`. It runs once
 after all field rules, with attribute `""` and the read-only input map as its value. It reports with
@@ -741,7 +748,7 @@ try {
   what its rule checked. When a parent and keys under it both have rules, only the ruled keys under
   it come back. A present key whose value is null is kept with the value null. The keys come in rule order.
 - The validation exceptions have one class per code, with these codes: `VALIDATION_FAILED` (kind `DATA`), `VALIDATION_ALREADY_RUN`
-  (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`) and `VALIDATION_VERIFIER_UNAVAILABLE`
+  (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`), `VALIDATION_TYPE_RULE_DUPLICATE` (kind `USAGE`) and `VALIDATION_VERIFIER_UNAVAILABLE`
   (kind `TRANSIENT`). `ValidatesWhenResolved.validateResolved()` returns on a pass and throws
   `DiwanContractsValidationFailedException` on a failure. Only `DiwanContractsValidationFailedException` has `errors()`, a frozen copy that is empty after
   deserialization. Its message is constant.
@@ -764,7 +771,7 @@ try {
 - `DiwanContractsValidationFailedException.errors()` is transient: never deserialize untrusted data into it.
 
 To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()` from the testing
-artifact. It runs 56 checks, named `validator.<group>.<name>`.
+artifact. It runs 66 checks, named `validator.<group>.<name>`.
 
 ## Message bag
 

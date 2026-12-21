@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Contract for one validation check of one input value.
+// desc: Contract for one validation check of one input value, or of its cast value.
 // outline: validate, ruleName, implicit
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -13,7 +13,9 @@ package org.aristonis.diwan.contracts.validation;
  *   <li>{@code attribute} is the concrete field path, with dots for nesting and {@code tags.1}
  *       for a list item; it is never null. {@code value} is an {@code Object}: null means the
  *       field is present and null. A field missing from the input reaches only a rule whose
- *       {@link #implicit()} is true, and then with a null value.
+ *       {@link #implicit()} is true, and then with a null value. When the rule list has a
+ *       {@link TypeRule}, {@code value} is that rule's cast value at the path; errors still
+ *       report the input.
  *   <li>Each rule documents the value types it accepts. A value of another type is a rule
  *       failure reported through {@link Failures}, never a thrown exception.
  *   <li>A call that never calls {@code fail} means the value passed. A rule may call
@@ -45,8 +47,8 @@ public interface ValidationRule {
      * through {@code fail}.
      *
      * @param attribute the concrete field path, with dots for nesting; never null
-     * @param value the field value; null when the field is present and null, or when it is
-     *     missing and this rule is implicit
+     * @param value the field value, or its cast value when the rule list has a {@link TypeRule};
+     *     null when the field is present and null, or when it is missing and this rule is implicit
      * @param fail the sink for failure messages, valid only during this call; never null
      */
     void validate(String attribute, Object value, Failures fail);

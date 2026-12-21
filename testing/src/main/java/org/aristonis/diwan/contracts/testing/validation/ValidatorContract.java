@@ -22,7 +22,11 @@ import org.aristonis.diwan.contracts.validation.Factory;
  * a test framework finds tests by annotation and a base class without annotations would run
  * nothing.
  *
- * <p>The kit runs 56 checks, named {@code validator.<group>.<rule>}.
+ * <p>The kit runs 66 checks, named {@code validator.<group>.<rule>}. The last group, {@code type},
+ * checks the type rule: it runs first in its list, a failed cast skips the other rules of that
+ * list, the other rules and the validated data hold the cast value, the input stays unchanged, a
+ * field missing from the input stays out of the result, the last list in run order keeps its cast,
+ * and a list with two type rules is refused.
  *
  * <p>The supplier returns a validation factory, for example the constructor reference
  * {@code MyFactory::new} or the lambda {@code () -> new MyFactory()}. The kit calls it for every
@@ -94,6 +98,7 @@ public final class ValidatorContract {
         all.addAll(ValidatorPathChecks.of(factory));
         all.addAll(ValidatorContentChecks.of(factory));
         all.addAll(ValidatorResultChecks.of(factory));
+        all.addAll(ValidatorTypeChecks.of(factory));
         return Collections.unmodifiableList(all);
     }
 

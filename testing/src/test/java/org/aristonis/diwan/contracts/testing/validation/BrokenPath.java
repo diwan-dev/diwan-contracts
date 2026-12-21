@@ -56,7 +56,9 @@ final class BrokenPath {
                         "validator.wildcard.concretePathPerItem",
                         "validator.wildcard.mapValuesAndListOrder",
                         "validator.wildcard.nonContainerItemIsMissing",
-                        "validator.wildcard.twoStarsCrossProduct"));
+                        "validator.wildcard.twoStarsCrossProduct",
+                        "validator.type.runsFirst",
+                        "validator.type.failedCastSkipsListRules"));
         cases.add(
                 new BrokenCase<>(
                         "RunsImplicitOnEmpty",

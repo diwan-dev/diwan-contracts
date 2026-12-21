@@ -1,6 +1,8 @@
 // --- about start ---
-// desc: Test-only Validator that runs its rules once, in overridable steps, and stores the result.
-// outline: ReferenceValidator, run, runRule, runAtPath, callFieldRule, callAfterRule, sneaky
+// desc: Test-only Validator that runs its rules once, type rules first, in overridable steps.
+// outline: ReferenceValidator, run, runRuleList, castAtPath, callTypeRule, recordCast,
+// runCastAtPath, valueForRule, validatedValue, checkOneTypeRule, requireOneTypeRule, runRule,
+// runAtPath, callFieldRule, callAfterRule, sneaky, CountingSink
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -9,9 +11,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
 import org.aristonis.diwan.contracts.support.InMemoryMessageBag;
 import org.aristonis.diwan.contracts.support.MessageBag;
@@ -19,6 +23,7 @@ import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmpt
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationTypeRuleDuplicateException;
 
 /**
  * A reference {@link Validator} used only by tests: the first result call runs every rule once.
@@ -37,6 +42,7 @@ public class ReferenceValidator implements Validator {
     private final List<ValidationRule> afterRules = new ArrayList<>();
     private final List<ValidationError> recorded = new ArrayList<>();
     private final Map<String, List<ValidationRule>> failed = new LinkedHashMap<>();
+    private final Map<String, Object> casts = new LinkedHashMap<>();
     private final InMemoryMessageBag bag = new InMemoryMessageBag();
     private boolean ran;
     private boolean running;
@@ -75,7 +81,8 @@ public class ReferenceValidator implements Validator {
         Map<String, Object> result = new LinkedHashMap<>();
         for (String path : paths) {
             if (!hasRuledDescendant(paths, path)) {
-                ReferencePaths.put(data, result, path, ReferencePaths.deepCopy(lookup(path)));
+                Object value = ReferencePaths.deepCopy(validatedValue(path));
+                ReferencePaths.put(data, result, path, value);
             }
         }
         return ReferencePaths.unmodifiableDeep(ReferencePaths.settle(result));
@@ -133,12 +140,18 @@ public class ReferenceValidator implements Validator {
         if (ran) {
             throw new DiwanContractsValidationAlreadyRunException();
         }
+        for (String attribute : attributes) {
+            Objects.requireNonNull(attribute, "attribute");
+        }
+        for (ValidationRule rule : rules) {
+            Objects.requireNonNull(rule, "rule");
+        }
+        checkOneTypeRule(rules);
         if (condition.test(data)) {
             for (String attribute : attributes) {
                 pending.add(
                         new AbstractMap.SimpleImmutableEntry<>(
-                                Objects.requireNonNull(attribute, "attribute"),
-                                new ArrayList<>(rules)));
+                                attribute, new ArrayList<>(rules)));
             }
         }
         return this;
@@ -182,9 +195,7 @@ public class ReferenceValidator implements Validator {
         try {
             addSometimesRules();
             for (Map.Entry<String, List<ValidationRule>> entry : runList) {
-                for (ValidationRule rule : entry.getValue()) {
-                    runRule(entry.getKey(), rule);
-                }
+                runRuleList(entry.getKey(), entry.getValue());
             }
             runAfterRules();
         } catch (VirtualMachineError fatal) {
@@ -214,6 +225,163 @@ public class ReferenceValidator implements Validator {
         for (ValidationRule rule : afterRules) {
             callAfterRule(rule, data, new Sink("", rule));
         }
+    }
+
+    /**
+     * Throws when the list holds two or more type rules.
+     *
+     * @param rules the rule list to check
+     * @throws DiwanContractsValidationTypeRuleDuplicateException if the list holds two or more
+     *     {@link TypeRule} objects
+     */
+    protected void checkOneTypeRule(List<ValidationRule> rules) {
+        requireOneTypeRule(rules);
+    }
+
+    /**
+     * Throws when the list holds two or more type rules; shared with {@link ReferenceFactory}.
+     *
+     * @param rules the rule list to check
+     */
+    static void requireOneTypeRule(List<ValidationRule> rules) {
+        int count = 0;
+        for (ValidationRule rule : rules) {
+            if (rule instanceof TypeRule<?>) {
+                count++;
+            }
+        }
+        if (count > 1) {
+            throw new DiwanContractsValidationTypeRuleDuplicateException();
+        }
+    }
+
+    /**
+     * Runs one rule list: the type rule first at every path, then the other rules in list order.
+     *
+     * @param ruleKey the rule key the list belongs to
+     * @param rules the rules of the list
+     */
+    protected void runRuleList(String ruleKey, List<ValidationRule> rules) {
+        TypeRule<?> typeRule = null;
+        for (ValidationRule rule : rules) {
+            if (rule instanceof TypeRule<?>) {
+                typeRule = (TypeRule<?>) rule;
+            }
+        }
+        if (typeRule == null) {
+            for (ValidationRule rule : rules) {
+                runRule(ruleKey, rule);
+            }
+            return;
+        }
+        Map<String, Object> listCasts = new LinkedHashMap<>();
+        Set<String> failedPaths = new LinkedHashSet<>();
+        for (String path : expand(ruleKey)) {
+            castAtPath(path, typeRule, listCasts, failedPaths);
+        }
+        for (ValidationRule rule : rules) {
+            if (rule == typeRule) {
+                continue;
+            }
+            for (String path : expand(ruleKey)) {
+                if (failedPaths.contains(path)) {
+                    continue;
+                }
+                if (listCasts.containsKey(path)) {
+                    runCastAtPath(path, rule, listCasts.get(path));
+                } else {
+                    runAtPath(path, rule);
+                }
+            }
+        }
+    }
+
+    /**
+     * Casts the value at one path, skipping an absent path unless the type rule is implicit.
+     *
+     * <p>A cast that did not fail goes into {@code listCasts} and is recorded for the result; a
+     * cast during which {@code fail} was called goes into {@code failedPaths}.
+     *
+     * @param path the concrete data path
+     * @param rule the type rule of the list
+     * @param listCasts the cast values of this list by path, filled by this method
+     * @param failedPaths the paths whose cast failed, filled by this method
+     */
+    protected void castAtPath(String path, TypeRule<?> rule, Map<String, Object> listCasts,
+            Set<String> failedPaths) {
+        boolean isPresent = present(path);
+        if (!isPresent && !rule.implicit()) {
+            return;
+        }
+        Object value = isPresent ? lookup(path) : null;
+        CountingSink sink = new CountingSink(new Sink(path, rule));
+        Object cast = callTypeRule(rule, path, value, sink);
+        if (sink.count > 0) {
+            failedPaths.add(path);
+            return;
+        }
+        listCasts.put(path, cast);
+        recordCast(path, cast);
+    }
+
+    /**
+     * Calls the cast of a type rule.
+     *
+     * @param rule the type rule
+     * @param path the concrete data path
+     * @param value the input value, null when the path is absent
+     * @param failures the sink for the failures of this call
+     * @return the cast value
+     */
+    protected Object callTypeRule(TypeRule<?> rule, String path, Object value,
+            Failures failures) {
+        callAware(rule);
+        return rule.cast(path, value, failures);
+    }
+
+    /**
+     * Stores a successful cast for the result; a later cast at the same path replaces it.
+     *
+     * @param path the concrete data path
+     * @param cast the cast value, which may be null
+     */
+    protected void recordCast(String path, Object cast) {
+        casts.put(path, cast);
+    }
+
+    /**
+     * Runs one other rule of a list with a type rule at one path, with the cast value.
+     *
+     * @param path the concrete data path
+     * @param rule the rule to run
+     * @param cast the cast value of the path
+     */
+    protected void runCastAtPath(String path, ValidationRule rule, Object cast) {
+        if (!present(path) && !rule.implicit()) {
+            return;
+        }
+        callFieldRule(rule, path, valueForRule(path, cast), new Sink(path, rule));
+    }
+
+    /**
+     * Picks the value a rule next to a type rule receives.
+     *
+     * @param path the concrete data path
+     * @param cast the cast value of the path
+     * @return the cast value
+     */
+    protected Object valueForRule(String path, Object cast) {
+        return cast;
+    }
+
+    /**
+     * Picks the value the result holds at a path.
+     *
+     * @param path the concrete data path
+     * @return the last cast value of the path, else the input value
+     */
+    protected Object validatedValue(String path) {
+        return casts.containsKey(path) ? casts.get(path) : lookup(path);
     }
 
     /** Runs one rule at every path its key expands to. */
@@ -292,6 +460,29 @@ public class ReferenceValidator implements Validator {
             }
         }
         return false;
+    }
+
+    /** Counts the failures that pass through to the sink it wraps. */
+    private static final class CountingSink implements Failures {
+
+        private final Failures inner;
+        private int count;
+
+        CountingSink(Failures inner) {
+            this.inner = inner;
+        }
+
+        @Override
+        public void fail(String message) {
+            count++;
+            inner.fail(message);
+        }
+
+        @Override
+        public void fail(String attribute, String message) {
+            count++;
+            inner.fail(attribute, message);
+        }
     }
 
     /** The sink one rule call reports to; a failure without an attribute goes to its path. */

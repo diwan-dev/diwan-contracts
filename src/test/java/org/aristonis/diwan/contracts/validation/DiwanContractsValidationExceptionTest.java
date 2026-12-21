@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
@@ -19,6 +20,7 @@ import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationTypeRuleDuplicateException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
 import org.junit.jupiter.api.Test;
 
@@ -77,6 +79,33 @@ class DiwanContractsValidationExceptionTest {
     }
 
     @Test
+    void typeRuleDuplicateHasCodeKindEmptyContextAndNoCause() {
+        // Arrange
+        DiwanContractsValidationTypeRuleDuplicateException error =
+                new DiwanContractsValidationTypeRuleDuplicateException();
+
+        // Act and Assert
+        assertSame(DiwanContractsErrorCode.VALIDATION_TYPE_RULE_DUPLICATE, error.errorCode());
+        assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+        assertEquals(Collections.emptyMap(), error.context());
+        assertNull(error.getCause());
+    }
+
+    @Test
+    void typeRuleDuplicateMessageIsConstant() {
+        // Arrange
+        DiwanContractsValidationTypeRuleDuplicateException error =
+                new DiwanContractsValidationTypeRuleDuplicateException();
+
+        // Act
+        String message = error.getMessage();
+
+        // Assert
+        assertEquals("diwan.contracts.VALIDATION_TYPE_RULE_DUPLICATE: A rule list holds more"
+                + " than one type rule; keep one type rule per field", message);
+    }
+
+    @Test
     void everyCaseIsCaughtThroughTheBase() {
         // Arrange
         List<Supplier<DiwanContractsValidationException>> cases = new ArrayList<>();
@@ -84,6 +113,7 @@ class DiwanContractsValidationExceptionTest {
         cases.add(DiwanContractsValidationAlreadyRunException::new);
         cases.add(DiwanContractsValidationVerifierUnavailableException::new);
         cases.add(DiwanContractsValidationRunInProgressException::new);
+        cases.add(DiwanContractsValidationTypeRuleDuplicateException::new);
 
         // Act and Assert
         for (Supplier<DiwanContractsValidationException> thrown : cases) {

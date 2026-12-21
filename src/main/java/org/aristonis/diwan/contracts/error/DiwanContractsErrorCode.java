@@ -5,7 +5,7 @@
 // CONFIG_ENUM_AMBIGUOUS, CONFIG_ENUM_UNAVAILABLE, VALIDATION_FAILED, VALIDATION_ALREADY_RUN,
 // VALIDATION_VERIFIER_UNAVAILABLE, MESSAGE_EMPTY,
 // VALIDATION_RUN_IN_PROGRESS, JSON_UNSUPPORTED_TYPE, JSON_NOT_FINITE, JSON_KEY_NOT_STRING,
-// JSON_TOO_DEEP, JSON_INVALID_TEXT, CONFIG_KEY_TOO_DEEP
+// JSON_TOO_DEEP, JSON_INVALID_TEXT, CONFIG_KEY_TOO_DEEP, VALIDATION_TYPE_RULE_DUPLICATE
 // --- about end ---
 package org.aristonis.diwan.contracts.error;
 
@@ -183,7 +183,15 @@ public enum DiwanContractsErrorCode implements ErrorCode {
      * holds the limit in force. The key itself is not in the context, because a refused key can
      * be very long.
      */
-    CONFIG_KEY_TOO_DEEP(ErrorKind.USAGE, "depth", "limit");
+    CONFIG_KEY_TOO_DEEP(ErrorKind.USAGE, "depth", "limit"),
+
+    /**
+     * A rule list given to {@code make} or {@code sometimes} holds two or more type rules, where
+     * one at most is allowed.
+     *
+     * <p>The context is empty: like every validation error, it names no field.
+     */
+    VALIDATION_TYPE_RULE_DUPLICATE(ErrorKind.USAGE);
 
     private static final String NAMESPACE = "diwan.contracts";
 

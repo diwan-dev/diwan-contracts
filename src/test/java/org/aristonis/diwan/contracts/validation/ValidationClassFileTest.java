@@ -36,6 +36,7 @@ class ValidationClassFileTest {
             VALIDATION_DIR + "exception/DiwanContractsValidationAlreadyRunException",
             VALIDATION_DIR + "exception/DiwanContractsValidationVerifierUnavailableException",
             VALIDATION_DIR + "exception/DiwanContractsValidationRunInProgressException",
+            VALIDATION_DIR + "exception/DiwanContractsValidationTypeRuleDuplicateException",
             VALIDATION_DIR + "exception/ErrorsSnapshot",
             VALIDATION_DIR + "exception/ErrorsSnapshot$Errors",
             VALIDATION_DIR + "exception/ErrorsSnapshot$Field",

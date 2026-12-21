@@ -1,13 +1,14 @@
 // --- about start ---
-// desc: Package doc: what belongs in the validation package.
+// desc: Package doc: what belongs in the validation package, type rules included.
 // --- about end ---
 /**
  * Validation contracts: the interfaces a Diwan package uses to write rules, build a validator and
  * read its errors, without depending on a validator implementation.
  *
- * <p>This package holds the rule interfaces ({@code ValidationRule}, {@code Failures}, {@code
- * DataAwareRule}, {@code ValidatorAwareRule}), the verifier hook ({@code UncompromisedVerifier}),
- * the validator and its factory, the input-object hook ({@code ValidatesWhenResolved}), the error
+ * <p>This package holds the rule interfaces ({@code ValidationRule}, {@code TypeRule}, {@code
+ * Failures}, {@code DataAwareRule}, {@code ValidatorAwareRule}), the verifier hook ({@code
+ * UncompromisedVerifier}), the validator and its factory, the input-object hook ({@code
+ * ValidatesWhenResolved}), the error
  * result ({@code ValidationErrors}, {@code FieldErrors}, {@code ValidationError}) and the
  * exceptions: the abstract {@link DiwanContractsValidationException}, whose four codes each have a
  * final class in the {@code validation.exception} package, with {@code errors()} only on the

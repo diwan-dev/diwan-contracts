@@ -19,6 +19,7 @@ import org.aristonis.diwan.contracts.error.DiwanContractsException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationTypeRuleDuplicateException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +29,8 @@ class DiwanContractsValidationExceptionShapeTest {
             DiwanContractsValidationFailedException.class,
             DiwanContractsValidationAlreadyRunException.class,
             DiwanContractsValidationVerifierUnavailableException.class,
-            DiwanContractsValidationRunInProgressException.class);
+            DiwanContractsValidationRunInProgressException.class,
+            DiwanContractsValidationTypeRuleDuplicateException.class);
 
     @Test
     void baseIsPublicAbstractAndExtendsDiwanContractsException() {

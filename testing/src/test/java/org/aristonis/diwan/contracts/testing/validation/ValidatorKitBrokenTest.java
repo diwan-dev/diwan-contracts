@@ -32,6 +32,7 @@ class ValidatorKitBrokenTest {
         all.addAll(BrokenPath.cases());
         all.addAll(BrokenResult.cases());
         all.addAll(BrokenReadOnly.cases());
+        all.addAll(BrokenType.cases());
         return all;
     }
 
@@ -45,6 +46,7 @@ class ValidatorKitBrokenTest {
     private static final int PATH_ROWS = 9;
     private static final int RESULT_ROWS = 18;
     private static final int READ_ONLY_ROWS = 5;
+    private static final int TYPE_ROWS = 10;
 
     @Test
     void holdersKeepTheirRowCounts() {
@@ -55,6 +57,7 @@ class ValidatorKitBrokenTest {
         assertEquals(PATH_ROWS, BrokenPath.cases().size());
         assertEquals(RESULT_ROWS, BrokenResult.cases().size());
         assertEquals(READ_ONLY_ROWS, BrokenReadOnly.cases().size());
+        assertEquals(TYPE_ROWS, BrokenType.cases().size());
     }
 
     @Test

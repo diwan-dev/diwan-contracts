@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Test-only broken validators that break how often or when the run happens, how a
-// throwing rule is handled, and what a result call made during the run gets.
+// throwing rule is handled, and what a result call made during the run gets. A rerun goes
+// through the rule-list step, so a type rule is cast and not called as a field rule.
 // outline: BrokenRun, cases, RerunsEveryCall, BagDoesNotRun, RunsAtMake, ChangesResult,
 // SwallowsRuleException, WrapsException, RerunsAfterThrow, KeepsRunningAfterThrow,
 // CatchesRuntimeOnly, RethrowsEqualCopy, SwallowsAfterRuleException, ReentersFreely,
@@ -84,7 +85,9 @@ final class BrokenRun {
                         "validator.after.runsOnceAfterFieldRulesInOrder",
                         "validator.after.attributeEmptyAndInputView",
                         "validator.after.errorsCarryRuleNameAndAttribute",
-                        "validator.leak.fullTraceAndFieldPath"));
+                        "validator.leak.fullTraceAndFieldPath",
+                        "validator.type.inputUnchanged",
+                        "validator.type.duplicateRejectedAtSometimes"));
         cases.add(
                 new BrokenCase<>(
                         "ChangesResult",
@@ -100,7 +103,8 @@ final class BrokenRun {
                         "validator.make.copiesDataAndRules",
                         "validator.wildcard.mapValuesAndListOrder",
                         "validator.validated.throwsFailedWithErrors",
-                        "validator.readOnly.errorsAndFieldResults"));
+                        "validator.readOnly.errorsAndFieldResults",
+                        "validator.type.failedCastSkipsListRules"));
         cases.add(
                 new BrokenCase<>(
                         "SwallowsRuleException",
@@ -199,9 +203,7 @@ final class BrokenRun {
             isRerunning = true;
             try {
                 for (Map.Entry<String, List<ValidationRule>> entry : ruleMap.entrySet()) {
-                    for (ValidationRule rule : entry.getValue()) {
-                        runRule(entry.getKey(), rule);
-                    }
+                    runRuleList(entry.getKey(), entry.getValue());
                 }
             } finally {
                 isRerunning = false;
@@ -408,9 +410,7 @@ final class BrokenRun {
         protected void run() {
             if (hasForgotten) {
                 for (Map.Entry<String, List<ValidationRule>> entry : ruleMap.entrySet()) {
-                    for (ValidationRule rule : entry.getValue()) {
-                        runRule(entry.getKey(), rule);
-                    }
+                    runRuleList(entry.getKey(), entry.getValue());
                 }
             }
             super.run();

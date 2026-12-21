@@ -73,7 +73,11 @@ final class BrokenInput {
                         "validator.validated.parentAndChildInEitherOrder",
                         "validator.validated.parentBringsNoUncheckedChildren",
                         "validator.validated.listStaysList",
-                        "validator.readOnly.validatedAndFailed"));
+                        "validator.readOnly.validatedAndFailed",
+                        "validator.type.failedCastSkipsListRules",
+                        "validator.type.validatedHoldsCastValue",
+                        "validator.type.nullCastKept",
+                        "validator.type.missingFieldStaysAbsent"));
         cases.add(
                 new BrokenCase<>(
                         "DropsSecondFail",
@@ -90,7 +94,8 @@ final class BrokenInput {
                         "RecordsUnderRuleField",
                         new ReferenceFactory(RecordsUnderRuleField::new),
                         "validator.after.errorsCarryRuleNameAndAttribute",
-                        "validator.report.failUnderGivenAttribute"));
+                        "validator.report.failUnderGivenAttribute",
+                        "validator.type.failedCastSkipsListRules"));
         cases.add(
                 new BrokenCase<>(
                         "KeysByClassName",
@@ -142,12 +147,14 @@ final class BrokenInput {
                 new BrokenCase<>(
                         "KeepsCallerNested",
                         new KeepsCallerFactory(),
-                        "validator.make.copiesDataAndRules"));
+                        "validator.make.copiesDataAndRules",
+                        "validator.type.duplicateRejectedAtMake"));
         cases.add(
                 new BrokenCase<>(
                         "CoercesValues",
                         new ReferenceFactory(CoercesValues::new),
-                        "validator.input.presentFalsyValuesReachRules"));
+                        "validator.input.presentFalsyValuesReachRules",
+                        "validator.type.otherRulesGetCastValue"));
         cases.add(
                 new BrokenCase<>(
                         "KeysByIdentity",
@@ -163,7 +170,8 @@ final class BrokenInput {
                         "validator.wildcard.mapValuesAndListOrder",
                         "validator.messages.ruleTextUnchanged",
                         "validator.messages.bagDedupsIdenticalTexts",
-                        "validator.readOnly.errorsAndFieldResults"));
+                        "validator.readOnly.errorsAndFieldResults",
+                        "validator.type.failedCastSkipsListRules"));
         cases.add(
                 new BrokenCase<>(
                         "RuleNameByIdentity",
@@ -173,7 +181,8 @@ final class BrokenInput {
                 new BrokenCase<>(
                         "KeepsCallerRules",
                         new KeepsCallerRulesFactory(),
-                        "validator.make.copiesDataAndRules"));
+                        "validator.make.copiesDataAndRules",
+                        "validator.type.duplicateRejectedAtMake"));
         return cases;
     }
 

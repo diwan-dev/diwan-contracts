@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Test-only Factory that copies its inputs and hands them to a Maker.
+// desc: Test-only Factory that copies its inputs, rejects two type rules, and calls a Maker.
 // outline: ReferenceFactory, make, Maker
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -54,6 +54,9 @@ public final class ReferenceFactory implements Factory {
                 list.add(Objects.requireNonNull(rule, "rule"));
             }
             copy.put(key, list);
+        }
+        for (List<ValidationRule> list : copy.values()) {
+            ReferenceValidator.requireOneTypeRule(list);
         }
         return copy;
     }

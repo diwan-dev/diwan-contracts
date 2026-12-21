@@ -65,3 +65,13 @@ validator.readOnly.errorsAndFieldResults
 validator.readOnly.exceptionErrors
 validator.leak.errorTexts
 validator.leak.fullTraceAndFieldPath
+validator.type.runsFirst
+validator.type.failedCastSkipsListRules
+validator.type.otherRulesGetCastValue
+validator.type.validatedHoldsCastValue
+validator.type.inputUnchanged
+validator.type.nullCastKept
+validator.type.duplicateRejectedAtMake
+validator.type.duplicateRejectedAtSometimes
+validator.type.missingFieldStaysAbsent
+validator.type.lastListCastWins

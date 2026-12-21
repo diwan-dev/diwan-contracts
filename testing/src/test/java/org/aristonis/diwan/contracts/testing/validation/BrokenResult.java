@@ -90,41 +90,56 @@ final class BrokenResult {
                 new BrokenCase<>(
                         "KeepsAllInput",
                         new ReferenceFactory(KeepsAllInput::new),
-                        "validator.validated.onlyOwnRuleKeys"));
+                        "validator.validated.onlyOwnRuleKeys",
+                        "validator.type.nullCastKept"));
         cases.add(
                 new BrokenCase<>(
                         "DropsNull",
                         new ReferenceFactory(DropsNull::new),
-                        "validator.validated.nestingNullAndMissing"));
+                        "validator.validated.nestingNullAndMissing",
+                        "validator.type.nullCastKept"));
         cases.add(
                 new BrokenCase<>(
                         "OrderDependentMerge",
                         new ReferenceFactory(OrderDependentMerge::new),
-                        "validator.validated.parentAndChildInEitherOrder"));
+                        "validator.validated.parentAndChildInEitherOrder",
+                        "validator.type.validatedHoldsCastValue",
+                        "validator.type.nullCastKept",
+                        "validator.type.lastListCastWins"));
         cases.add(
                 new BrokenCase<>(
                         "KeepsUncheckedChildren",
                         new ReferenceFactory(KeepsUncheckedChildren::new),
                         "validator.validated.parentBringsNoUncheckedChildren",
-                        "validator.validated.parentAndChildInEitherOrder"));
+                        "validator.validated.parentAndChildInEitherOrder",
+                        "validator.type.validatedHoldsCastValue",
+                        "validator.type.nullCastKept",
+                        "validator.type.lastListCastWins"));
         cases.add(
                 new BrokenCase<>(
                         "ReturnsPartial",
                         new ReferenceFactory(ReturnsPartial::new),
                         "validator.validated.throwsFailedWithErrors",
                         "validator.readOnly.exceptionErrors",
-                        "validator.leak.fullTraceAndFieldPath"));
+                        "validator.leak.fullTraceAndFieldPath",
+                        "validator.type.validatedHoldsCastValue",
+                        "validator.type.nullCastKept",
+                        "validator.type.lastListCastWins"));
         cases.add(
                 new BrokenCase<>(
                         "ListBecomesMap",
                         new ReferenceFactory(ListBecomesMap::new),
-                        "validator.validated.listStaysList"));
+                        "validator.validated.listStaysList",
+                        "validator.type.validatedHoldsCastValue",
+                        "validator.type.nullCastKept",
+                        "validator.type.lastListCastWins"));
         cases.add(
                 new BrokenCase<>(
                         "SortsKeys",
                         new ReferenceFactory(SortsKeys::new),
                         "validator.order.errorsFailedBagInRecordedOrder",
-                        "validator.wildcard.mapValuesAndListOrder"));
+                        "validator.wildcard.mapValuesAndListOrder",
+                        "validator.type.failedCastSkipsListRules"));
         cases.add(
                 new BrokenCase<>(
                         "CopiesRule",

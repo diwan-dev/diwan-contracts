@@ -5,7 +5,7 @@ types that the Diwan libraries implement and accept. It has no runtime dependenc
 Java 17 or later and on Android 9 (API 28) or later. It holds `Arrayable<K, V>`, the error
 package (`DiwanException`, `ErrorKind`, the error codes) and the config package (`ConfigSource`,
 `ConfigRepository`, `ConfigKeys`, `DiwanContractsConfigException`) with a test kit for config sources. It also
-holds the validation package (`ValidationRule`, `Failures`, `Validator`, `Factory`,
+holds the validation package (`ValidationRule`, `TypeRule`, `Failures`, `Validator`, `Factory`,
 `ValidationErrors`, `DiwanContractsValidationException`, `ValidatesWhenResolved`, `DataAwareRule`,
 `ValidatorAwareRule`, `UncompromisedVerifier`) and the support types `MessageBag` and
 `MessageProvider`, with test kits for message bags (`MessageBagContract`), for verifiers
@@ -80,8 +80,19 @@ input. The validator never changes rule text: an application translates by `rule
 Any exception or `Error` from a rule ends the run: the first result call rethrows it as it is, every later
 result call throws the same one without running anything, and a retry needs a new validator. A `VirtualMachineError`
 (`StackOverflowError`, `OutOfMemoryError`) passes through unstored: do not use the validator after one. Every rule runs
-by default; a rule that stops its siblings after a first failure is a rule that wraps other rules. A result call made from inside a rule throws
+by default, except that a failed type-rule cast skips the other rules of that list at that path; a rule that stops its siblings after a first failure is a rule that wraps other rules. A result call made from inside a rule throws
 `new DiwanContractsValidationRunInProgressException()` (`VALIDATION_RUN_IN_PROGRESS`).
+
+A `TypeRule<T>` turns the input into the type the other rules check. Implement
+`T cast(String attribute, Object value, Failures fail)`: call `fail` and return anything to fail the
+cast; return `null` without calling `fail` for a valid null. A rule list holds one type rule; a
+validator runs it first, skips that list's other rules at a path whose cast failed (the failure
+carries the type rule's `ruleName()`), gives the other rules the cast value, and returns cast values
+from `validate()` and `validated()`. A validator rejects two type rules in a list at `make` and
+`sometimes` with `new DiwanContractsValidationTypeRuleDuplicateException()`
+(`VALIDATION_TYPE_RULE_DUPLICATE`). The input, the data-aware view and the after-rule data stay
+unchanged; `ValidatorContract` checks this under `validator.type`.
+A rule that wraps a type rule (nullable, message, stop early) must itself implement `TypeRule` and return the wrapped cast; a nullable wrapper returns `null` without `fail`. A field missing from the input stays out of `validate()` and `validated()`, even when an implicit type rule was called for it. When two rule lists with type rules reach one path, `validated()` holds the cast of the last list in run order.
 
 A rule that implements `DataAwareRule` gets `setData(Map<String, Object>)` before each validate
 call. The map is one read-only view shared by every data-aware rule: keep it as given, never copy
@@ -108,7 +119,7 @@ missing), `message()` and `rule()`. `failed()` is a `Map<String, List<Validation
 
 `validate()` throws `DiwanContractsValidationFailedException` on failure. Catch it and classify by `errorCode()`:
 `VALIDATION_FAILED` (kind `DATA`, context `fieldCount` and `errorCount`),
-`VALIDATION_ALREADY_RUN` (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`) and
+`VALIDATION_ALREADY_RUN` (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`), `VALIDATION_TYPE_RULE_DUPLICATE` (kind `USAGE`) and
 `VALIDATION_VERIFIER_UNAVAILABLE` (kind `TRANSIENT`, no cause). `errors()` of `DiwanContractsValidationFailedException` is a frozen copy with a constant message.
 `ValidatesWhenResolved.validateResolved()` returns on a pass and throws `VALIDATION_FAILED`.
 
@@ -125,7 +136,7 @@ one exact key); `DiwanContractsMessageEmptyException` has the code
 `new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks by name prefix, such as
 `bag.add.` and `bag.merge.`.
 
-To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 56
+To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 66
 checks, named `validator.<group>.<name>`, grouped in `ValidatorRunChecks`,
 `ValidatorRegisterChecks`, `ValidatorReportChecks`, `ValidatorInputChecks`,
 `ValidatorPathChecks`, `ValidatorContentChecks` and `ValidatorResultChecks`.

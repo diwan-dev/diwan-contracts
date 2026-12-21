@@ -1,16 +1,21 @@
 // --- about start ---
 // desc: The sample validation rules the validator checks run, each with a fixed behaviour;
-//   the failing rule takes pairs with or without an attribute.
-// outline: ValidatorRules, Counting, Failing, Throwing, KitFault, KitError, ReentryProbe
+//   the failing rule takes pairs with or without an attribute, and the casting rule is a type
+//   rule; the marking rule is a type rule that casts every value to a fixed marker.
+// outline: ValidatorRules, Counting, Failing, Throwing, KitFault, KitError, ReentryProbe, Casting,
+//   Marking, Viewing
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.testing.internal.Verify;
+import org.aristonis.diwan.contracts.validation.DataAwareRule;
 import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.TypeRule;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
 import org.aristonis.diwan.contracts.validation.ValidatorAwareRule;
@@ -18,8 +23,8 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
 
 /**
  * The rules the validator checks hand to an implementation, kept in one place so no check group
- * repeats them. Each rule has a fixed behaviour: it counts, fails, throws or probes the validator
- * that runs it.
+ * repeats them. Each rule has a fixed behaviour: it counts, fails, throws, casts, marks, keeps the
+ * data view it was given or probes the validator that runs it.
  *
  * <p>No rule keeps a {@link Failures} sink after its {@code validate} method returns. Rule names
  * match {@code [a-z][a-z0-9_]*}, and every text a rule reports is a fixed English sentence that
@@ -31,10 +36,19 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
 final class ValidatorRules {
 
     private static final int MAX_DEPTH = 3;
+    /** The rule name of {@link Casting}. */
+    static final String CAST_NAME = "kit_cast";
+
+    /** The fixed failure sentence of {@link Casting}; it holds no input value. */
+    static final String CAST_TEXT = "the kit cast rule needs a text of digits";
+
+    private static final int MAX_CAST_DIGITS = 9;
+    private static final String VIEW_NAME = "kit_view";
     private static final String COUNT_NAME = "kit_count";
     private static final String IMPLICIT_NAME = "kit_implicit";
     private static final String THROW_NAME = "kit_throw";
     private static final String PROBE_NAME = "kit_probe";
+    private static final String MARK_NAME = "kit_mark";
     private static final String FAULT_TEXT = "the kit rule threw its fault";
     private static final String ERROR_TEXT = "the kit rule threw its error";
 
@@ -412,6 +426,203 @@ final class ValidatorRules {
          */
         List<String> problems() {
             return new ArrayList<>(problems);
+        }
+    }
+
+    /**
+     * A type rule that casts a text of one to nine ASCII digits to an {@link Integer} and fails
+     * with {@link ValidatorRules#CAST_TEXT} for any other value. The nullable variant never fails
+     * and always casts to null. Both record every call.
+     */
+    static final class Casting implements TypeRule<Integer> {
+
+        private final boolean nullable;
+        private final List<String> log;
+        private final List<String> attributes = new ArrayList<>();
+        private final List<Object> values = new ArrayList<>();
+
+        /**
+         * Builds the digit-text cast with no shared log.
+         */
+        Casting() {
+            this(false, null);
+        }
+
+        /**
+         * Builds the digit-text cast with a shared log.
+         *
+         * @param log a shared list that receives {@code name:attribute} on every call; the list is
+         *     kept, not copied; not null
+         */
+        Casting(List<String> log) {
+            this(false, Objects.requireNonNull(log, "log"));
+        }
+
+        private Casting(boolean nullable, List<String> log) {
+            this.nullable = nullable;
+            this.log = log;
+        }
+
+        /**
+         * Builds a cast that returns null on every call without reporting a failure.
+         *
+         * @return the new rule; never null
+         */
+        static Casting nullable() {
+            return new Casting(true, null);
+        }
+
+        @Override
+        public Integer cast(String attribute, Object value, Failures fail) {
+            attributes.add(attribute);
+            values.add(value);
+            if (log != null) {
+                log.add(ruleName() + ":" + attribute);
+            }
+            if (nullable) {
+                return null;
+            }
+            Integer digits = digitsOf(value);
+            if (digits == null) {
+                fail.fail(CAST_TEXT);
+            }
+            return digits;
+        }
+
+        private static Integer digitsOf(Object value) {
+            if (!(value instanceof String)) {
+                return null;
+            }
+            String text = (String) value;
+            if (text.isEmpty() || text.length() > MAX_CAST_DIGITS) {
+                return null;
+            }
+            for (int i = 0; i < text.length(); i++) {
+                char digit = text.charAt(i);
+                if (digit < '0' || digit > '9') {
+                    return null;
+                }
+            }
+            return Integer.valueOf(text);
+        }
+
+        @Override
+        public String ruleName() {
+            return CAST_NAME;
+        }
+
+        /**
+         * Tells how often the rule ran.
+         *
+         * @return the number of calls to {@code cast}
+         */
+        int calls() {
+            return attributes.size();
+        }
+
+        /**
+         * Lists the attribute of every call.
+         *
+         * @return a copy of the attributes in call order; never null
+         */
+        List<String> attributes() {
+            return new ArrayList<>(attributes);
+        }
+
+        /**
+         * Lists the value of every call, each held by reference.
+         *
+         * @return a copy of the list, in call order, holding the very objects the rule was given
+         */
+        List<Object> values() {
+            return new ArrayList<>(values);
+        }
+    }
+
+    /**
+     * A type rule that casts every value to a fixed marker and never fails. It records the value
+     * of every call, and it can be implicit so that it also runs for a missing field.
+     */
+    static final class Marking implements TypeRule<Object> {
+
+        private final Object marker;
+        private final boolean implicit;
+        private final List<Object> values = new ArrayList<>();
+
+        /**
+         * Builds the marking cast.
+         *
+         * @param marker the value every call returns; may be null
+         * @param implicit whether the rule also runs for a field missing from the input
+         */
+        Marking(Object marker, boolean implicit) {
+            this.marker = marker;
+            this.implicit = implicit;
+        }
+
+        @Override
+        public Object cast(String attribute, Object value, Failures fail) {
+            values.add(value);
+            return marker;
+        }
+
+        @Override
+        public boolean implicit() {
+            return implicit;
+        }
+
+        @Override
+        public String ruleName() {
+            return MARK_NAME;
+        }
+
+        /**
+         * Tells how often the rule ran.
+         *
+         * @return the number of calls to {@code cast}
+         */
+        int calls() {
+            return values.size();
+        }
+
+        /**
+         * Lists the value of every call.
+         *
+         * @return a copy of the list, in call order; a missing field gives null
+         */
+        List<Object> values() {
+            return new ArrayList<>(values);
+        }
+    }
+
+    /** A rule that never fails and keeps the read-only data view the validator gives it. */
+    static final class Viewing implements ValidationRule, DataAwareRule {
+
+        private Map<String, Object> view;
+
+        @Override
+        public void setData(Map<String, Object> data) {
+            this.view = data;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            // The rule only keeps the view; it never reports a failure.
+        }
+
+        @Override
+        public String ruleName() {
+            return VIEW_NAME;
+        }
+
+        /**
+         * Gives the view the rule was last given.
+         *
+         * @return the very map the validator passed to {@code setData}, or {@code null} when the
+         *     validator never called it
+         */
+        Map<String, Object> view() {
+            return view;
         }
     }
 }
