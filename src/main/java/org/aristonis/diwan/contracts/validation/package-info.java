@@ -6,9 +6,9 @@
  * read its errors, without depending on a validator implementation.
  *
  * <p>This package holds the rule interfaces ({@code ValidationRule}, {@code TypeRule}, {@code
- * Failures}, {@code DataAwareRule}, {@code ValidatorAwareRule}), the verifier hook ({@code
- * UncompromisedVerifier}), the validator and its factory, the input-object hook ({@code
- * ValidatesWhenResolved}), the error
+ * Failures}, {@code DataAwareRule}, {@code CastAwareRule}), the view of cast values ({@code
+ * CastValues}), the verifier hook ({@code UncompromisedVerifier}), the validator and its
+ * factory, the input-object hook ({@code ValidatesWhenResolved}), the error
  * result ({@code ValidationErrors}, {@code FieldErrors}, {@code ValidationError}) and the
  * exceptions: the abstract {@link DiwanContractsValidationException}, whose four codes each have a
  * final class in the {@code validation.exception} package, with {@code errors()} only on the

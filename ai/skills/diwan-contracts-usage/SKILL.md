@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, write a ConfigFile (a package's config keys and defaults), check one with ConfigValues.copyTree, test it with ConfigFileContract, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, ValidatorAwareRule), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch DiwanContractsJsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, DiwanContractsConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or ConfigFile, ConfigFileContract or ConfigValues.copyTree, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, TypeRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, ValidatorAwareRule, UncompromisedVerifier, UncompromisedVerifierContract, DiwanContractsValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, DiwanContractsJsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, write a ConfigFile (a package's config keys and defaults), check one with ConfigValues.copyTree, test it with ConfigFileContract, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, DataAwareRule, CastAwareRule, allowsNull, stopsOnFailure), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch DiwanContractsJsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, DiwanContractsConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or ConfigFile, ConfigFileContract or ConfigValues.copyTree, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, TypeRule, Failures, Validator, ValidatesWhenResolved, DataAwareRule, CastAwareRule, CastValues, allowsNull(), stopsOnFailure(), stopOnFirstFailure(), UncompromisedVerifier, UncompromisedVerifierContract, DiwanContractsValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, DiwanContractsJsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
 ---
 
 # Use Diwan Contracts
@@ -594,15 +594,15 @@ never changes rule text; an application translates by `ruleName()` and field.
 first, then lowercase letters, digits and underscores, no dot and no colon.
 
 A missing attribute reaches only a rule whose `implicit()` returns `true` (the default is `false`). A
-value that is present and `null` is passed as `null`. A value of the wrong type is a failure of the
+value that is present and `null` is passed as `null`, unless a rule of the path allows it. A value of the wrong type is a failure of the
 rule, not an exception. A rule must not throw for bad input. If a rule does throw, the run ends: the
 first result call throws that exception and every later result call throws the same one without
 running anything, so retry with a new validator.
 
 Handle a throwing rule: any `Throwable` from a rule (an exception or an `Error`) ends the run and is
 rethrown as it is, never counted as a pass. A `VirtualMachineError` (`StackOverflowError`,
-`OutOfMemoryError`) passes through unstored: do not use the validator after one. Every rule runs by
-default, except that a failed type-rule cast skips that list's other rules at that path; to stop after a first failure, use a rule that wraps other rules. To handle a throw for one rule, wrap that rule in
+`OutOfMemoryError`) passes through unstored: do not use the validator after one; every later result call throws `VALIDATION_RUN_IN_PROGRESS`. A failure skips
+nothing by default, apart from a failed type-rule cast and a failed implicit rule. To handle a throw for one rule, wrap that rule in
 another rule that catches it and then reports a failure.
 
 Java (API 28 safe: no pattern `instanceof`):
@@ -652,23 +652,86 @@ class MinLength(private val length: Int) : ValidationRule {
 
 The validator does not replace any placeholder: it keeps the text exactly as the rule gave it.
 
+Two more declarations, both `false` by default and returning the same value on every call:
+
+- `boolean allowsNull()`: a present `null` at the path reaches only the implicit rules. A type rule
+  that is not implicit is not called and the result keeps `null`. Only a real `null` counts.
+- `boolean stopsOnFailure()`: the first failure at the path, by any rule running there, skips the
+  rest of the path.
+
+Both cover every rule list that reaches the path (`sometimes` lists included), whatever the place of
+the declaring rule, and are not read on an `after` rule. Use them instead of a wrapper; a wrapper
+forwards `implicit()`, `allowsNull()` and `stopsOnFailure()`. The contracts ship no nullable or bail
+rule, so define your own:
+
+```java
+import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+public final class Nullable implements ValidationRule {
+    @Override public String ruleName() { return "nullable"; }
+
+    @Override public boolean allowsNull() { return true; }
+
+    @Override public void validate(String attribute, Object value, Failures fail) { }
+}
+```
+
+Run order: path by path. At a path, the implicit rules that are not type rules run first (every list
+that reaches it, input value; one failing ends the path), then each list's type rule, then its other
+rules with the cast value.
+
 A rule can also implement `DataAwareRule` (`setData(Map<String, Object>)`) to read the whole input,
-or `ValidatorAwareRule` (`setValidator(Validator)`) to reach the validator. The validator builds one
+or `CastAwareRule` (`setCasts(CastValues)`) to read another field as its type rule casts it. The validator builds one
 read-only copy of the input and passes that same view to every data-aware rule, before each validate
 call. Keep the map as given and never copy it; any change throws `UnsupportedOperationException`.
-A data-aware or validator-aware rule holds state, so never share one instance between validators.
+A data-aware or cast-aware rule holds state, so never share one instance between validators.
+
+`CastValues` has `boolean has(String path)` and `Object get(String path)`; use it only during the
+validate call that follows `setCasts`. `has` is `false` for a missing field or a failed cast, and
+`get` is then `null`; a path without a type rule gives the input value. Maps and lists are read-only.
+Each list casts a path at most once per run, on demand or at its turn. `setCasts` is never called on
+a type rule. A cast that throws on demand ends the run even when the rule catches it. Here `start`
+has your own type rule that casts to `LocalDate`:
+
+```java
+import java.time.LocalDate;
+import org.aristonis.diwan.contracts.validation.CastAwareRule;
+import org.aristonis.diwan.contracts.validation.CastValues;
+import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+public final class AfterStart implements ValidationRule, CastAwareRule {
+    private CastValues casts;
+
+    @Override public void setCasts(CastValues casts) { this.casts = casts; }
+
+    @Override public String ruleName() { return "after_start"; }
+
+    @Override public void validate(String attribute, Object value, Failures fail) {
+        Object start = casts.get("start");
+        if (!(value instanceof LocalDate) || !(start instanceof LocalDate)
+                || !((LocalDate) value).isAfter((LocalDate) start)) {
+            fail.fail("The " + attribute + " must be a date after the start field.");
+        }
+    }
+}
+```
+
+In Kotlin keep the view in a `private lateinit var` (a public `var casts` clashes with `setCasts`)
+and read it as `casts["start"]`.
 
 A `TypeRule<T>` (extends `ValidationRule`) implements `T cast(String attribute, Object value,
 Failures fail)`. Call `fail` and return anything to fail the cast; return `null` without `fail` for
 a valid null. Keep one per rule list. The validator runs it first, skips the list's other rules at a
-failed path, gives them the cast value and returns cast values from `validate()` and `validated()`.
+failed path, gives those that are not implicit the cast value and returns cast values from `validate()` and `validated()`.
 Two in one list throw `VALIDATION_TYPE_RULE_DUPLICATE` (`DiwanContractsValidationTypeRuleDuplicateException`)
-at `make` or `sometimes`. A rule that wraps a type rule must implement `TypeRule` and return the wrapped cast. A field missing from the input stays out of `validated()`; the last list's cast wins on a shared path.
+at `make` or `sometimes`. A rule that wraps a type rule must implement `TypeRule`, return the wrapped cast and forward the three declarations. A field missing from the input stays out of `validated()`; the last list's cast wins on a shared path.
 
 An after rule is an ordinary `ValidationRule` registered with `validator.after(rule)`. It runs once
 after all field rules, with attribute `""` and the read-only input map as its value. It reports with
 `fail.fail(attribute, message)`; `fail.fail(message)` records under `""`. Its errors carry its
-`ruleName()`, and it may also implement `DataAwareRule`.
+`ruleName()`, and it may also implement `DataAwareRule` and `CastAwareRule`.
 
 ## Validate and read errors
 
@@ -679,8 +742,10 @@ sign and no leading zero. Any other segment, such as `01`, names no list item. T
 list segment; a map key is matched by `equals`, so a map key `01` is found.
 
 The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or `getMessageBag()`
-runs every rule once. Later calls return the same result. Calling `sometimes(...)` or `after(...)`
-after the run throws `DiwanContractsValidationAlreadyRunException` (code `VALIDATION_ALREADY_RUN`). A result call made
+runs the rules once. Later calls return the same result. `stopOnFirstFailure()` ends the run at its
+first failure: the list in progress finishes its path, then no path, list or `after` rule runs.
+Calling `sometimes(...)`, `after(...)` or `stopOnFirstFailure()`
+once the run has started throws `DiwanContractsValidationAlreadyRunException` (code `VALIDATION_ALREADY_RUN`). A result call made
 from inside a rule (while the run is in progress) throws `new DiwanContractsValidationRunInProgressException()`,
 code `VALIDATION_RUN_IN_PROGRESS`.
 
@@ -755,7 +820,7 @@ try {
 - If a `sometimes()` condition throws, the exception leaves `sometimes(...)` and the validator stays
   usable. If a rule (a field rule or an after rule) throws any `Throwable`, the first result call
   rethrows it as it is, and every later result call throws the same object again without running
-  anything. A `VirtualMachineError` passes through unstored; do not use the validator after one.
+  anything. A `VirtualMachineError` passes through unstored; do not use the validator after one; every later result call throws `VALIDATION_RUN_IN_PROGRESS`.
 - `UncompromisedVerifier.verify(value, threshold)` returns `true` when the value was seen at most
   `threshold` times. An empty value returns `false` without asking. An unreachable answer becomes
   `new DiwanContractsValidationVerifierUnavailableException()`. A negative threshold throws
@@ -771,7 +836,7 @@ try {
 - `DiwanContractsValidationFailedException.errors()` is transient: never deserialize untrusted data into it.
 
 To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()` from the testing
-artifact. It runs 66 checks, named `validator.<group>.<name>`.
+artifact. It runs 98 checks, named `validator.<group>.<name>`.
 
 ## Message bag
 

@@ -2,7 +2,7 @@
 // desc: Small rule classes that the validation contract tests use as stand-in rules, with
 // failure texts that are finished sentences naming the field and never the value.
 // outline: Required, MaxLength, TextOnly, Counting, AwareProbe, CrossField, AfterMatch, Throwing,
-// ReentrantProbe, Never, Failing
+// ReentrantProbe, Never, Failing, Nullable, Bail, IntegerType
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -134,7 +134,7 @@ public final class SampleRules {
 
     /** Rule that logs the aware callbacks and checks that the data it receives is read-only. */
     public static final class AwareProbe
-            implements ValidationRule, DataAwareRule, ValidatorAwareRule {
+            implements ValidationRule, DataAwareRule {
 
         /** Callback log, in call order. */
         public final List<String> log = new ArrayList<>();
@@ -149,11 +149,6 @@ public final class SampleRules {
         public final List<Map<String, Object>> views = new ArrayList<>();
 
         private Map<String, Object> copy = new LinkedHashMap<>();
-
-        @Override
-        public void setValidator(Validator validator) {
-            log.add("setValidator");
-        }
 
         @Override
         public void setData(Map<String, Object> data) {
@@ -286,14 +281,18 @@ public final class SampleRules {
     }
 
     /** Rule that asks its validator for a result while the run is in progress. */
-    public static final class ReentrantProbe implements ValidationRule, ValidatorAwareRule {
+    public static final class ReentrantProbe implements ValidationRule {
 
         private Validator validator;
         private RuntimeException caught;
 
-        @Override
-        public void setValidator(Validator validator) {
-            this.validator = validator;
+        /**
+         * Gives the rule the validator to call during the run.
+         *
+         * @param validator the validator that runs this rule
+         */
+        public void attach(Validator validator) {
+            this.validator = Objects.requireNonNull(validator, "validator");
         }
 
         @Override
@@ -358,6 +357,87 @@ public final class SampleRules {
         @Override
         public String ruleName() {
             return name;
+        }
+    }
+
+    /** Rule that never fails and accepts a present null at its path. */
+    public static final class Nullable implements ValidationRule {
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+        }
+
+        @Override
+        public String ruleName() {
+            return "nullable";
+        }
+
+        @Override
+        public boolean allowsNull() {
+            return true;
+        }
+    }
+
+    /** Rule that never fails and stops its path at the first failure there. */
+    public static final class Bail implements ValidationRule {
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+        }
+
+        @Override
+        public String ruleName() {
+            return "bail";
+        }
+
+        @Override
+        public boolean stopsOnFailure() {
+            return true;
+        }
+    }
+
+    /** Type rule that casts digit text to an {@link Integer} and fails on anything else. */
+    public static final class IntegerType implements TypeRule<Integer> {
+
+        private final boolean implicit;
+        private int calls;
+
+        /**
+         * Creates the type rule.
+         *
+         * @param implicit whether the rule is implicit
+         */
+        public IntegerType(boolean implicit) {
+            this.implicit = implicit;
+        }
+
+        @Override
+        public Integer cast(String attribute, Object value, Failures fail) {
+            calls++;
+            if (value instanceof String && ((String) value).matches("[0-9]{1,9}")) {
+                return Integer.valueOf((String) value);
+            }
+            fail.fail("The " + attribute + " field must be a whole number.");
+            return null;
+        }
+
+        @Override
+        public String ruleName() {
+            return "integer";
+        }
+
+        @Override
+        public boolean implicit() {
+            return implicit;
+        }
+
+        /**
+         * Returns how many times cast was called.
+         *
+         * @return the call count
+         */
+        public int calls() {
+            return calls;
         }
     }
 }

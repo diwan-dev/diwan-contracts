@@ -25,9 +25,10 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *   <li>Wildcard. A {@code *} as a whole path segment in a rule key stands for each existing
  *       list item or map value at that place. The rule is called with the concrete path, for
  *       example {@code tags.1}. Two stars give the cross product of both places. A map key that
- *       contains a dot is not supported in a path. An empty list runs nothing, implicit rules
+ *       contains a dot is not supported in a path, nor is a rule key with an empty segment. An empty list runs nothing, implicit rules
  *       included. A non-container item under {@code items.*.x} counts as missing. The copy the
- *       validator keeps is random-access.
+ *       validator keeps is random-access. The list of a wildcard key runs path by path: it
+ *       finishes one concrete path, its cast and then its rules, before it starts the next.
  *   <li>List index. This grammar applies only when the segment addresses a list. In a rule key a
  *       list index is {@code 0|[1-9][0-9]*}: ASCII digits, no sign and no leading zero, such as
  *       {@code 0}, {@code 1} or {@code 10}. Any other segment, such as {@code 01}, {@code +1}, a

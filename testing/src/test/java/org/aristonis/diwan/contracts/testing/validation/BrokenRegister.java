@@ -53,7 +53,11 @@ final class BrokenRegister {
                 new BrokenCase<>(
                         "AddsAtFront",
                         new ReferenceFactory(AddsAtFront::new),
-                        "validator.sometimes.addsAtEndInCallOrder"));
+                        "validator.sometimes.addsAtEndInCallOrder",
+                        "validator.stopsOnFailure.appliesAcrossLists",
+                        "validator.stopsOnFailure.failedCastStopsOnlyItsPath",
+                        "validator.stopOnFirstFailure.failingListFinishes",
+                        "validator.casts.errorsRecordedAtFieldTurn"));
         cases.add(
                 new BrokenCase<>(
                         "CallsConditionAtRun",
@@ -70,7 +74,11 @@ final class BrokenRegister {
                         "KeepsCallerList",
                         new ReferenceFactory(KeepsCallerList::new),
                         "validator.sometimes.copiesListsAtCall",
-                        "validator.type.duplicateRejectedAtSometimes"));
+                        "validator.type.duplicateRejectedAtSometimes",
+                        "validator.allowsNull.appliesAcrossLists",
+                        "validator.stopsOnFailure.appliesAcrossLists",
+                        "validator.implicit.runsFirstAcrossLists",
+                        "validator.casts.lastListDecides"));
         cases.add(
                 new BrokenCase<>(
                         "StoresBeforeCondition",
@@ -86,7 +94,10 @@ final class BrokenRegister {
                         "RunsBeforeFieldRules",
                         new ReferenceFactory(RunsBeforeFieldRules::new),
                         "validator.throwing.endsTheRun",
-                        "validator.after.runsOnceAfterFieldRulesInOrder"));
+                        "validator.after.runsOnceAfterFieldRulesInOrder",
+                        "validator.stopOnFirstFailure.passingRunRunsEverything",
+                        "validator.stopOnFirstFailure.skipsAfterRules",
+                        "validator.casts.castThrowEndsRun"));
         cases.add(
                 new BrokenCase<>(
                         "PassesNullInput",
@@ -129,45 +140,36 @@ final class BrokenRegister {
     /** Runs the rules of {@code sometimes} calls before the rules given at make. */
     private static final class AddsAtFront extends ReferenceValidator {
 
-        private final List<Map.Entry<String, ValidationRule>> made = new ArrayList<>();
+        private final List<Map.Entry<String, List<ValidationRule>>> made = new ArrayList<>();
         private final int madeCount;
         private int seen;
 
         AddsAtFront(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
             super(data, rules);
-            this.madeCount = countRules(rules);
+            this.madeCount = rules.size();
         }
 
         @Override
-        protected void runRule(String ruleKey, ValidationRule rule) {
+        protected void runRuleList(String ruleKey, List<ValidationRule> rules) {
             if (seen++ < madeCount) {
-                made.add(new AbstractMap.SimpleImmutableEntry<>(ruleKey, rule));
+                made.add(new AbstractMap.SimpleImmutableEntry<>(ruleKey, rules));
                 return;
             }
-            super.runRule(ruleKey, rule);
+            super.runRuleList(ruleKey, rules);
         }
 
         @Override
         protected void runAfterRules() {
-            for (Map.Entry<String, ValidationRule> entry : made) {
-                super.runRule(entry.getKey(), entry.getValue());
+            for (Map.Entry<String, List<ValidationRule>> entry : made) {
+                super.runRuleList(entry.getKey(), entry.getValue());
             }
             super.runAfterRules();
         }
     }
 
-    /** Counts the rules of a make-time rule map. */
-    private static int countRules(Map<String, List<ValidationRule>> rules) {
-        int count = 0;
-        for (List<ValidationRule> list : rules.values()) {
-            count += list.size();
-        }
-        return count;
-    }
-
     /**
      * Stores every {@code sometimes} rule and decides at the run, from a gate per call, whether
-     * the rule runs. A subclass picks when the gate asks its condition.
+     * the rules of that call run. A subclass picks when the gate asks its condition.
      */
     private abstract static class GatedSometimes extends ReferenceValidator {
 
@@ -177,7 +179,7 @@ final class BrokenRegister {
 
         GatedSometimes(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
             super(data, rules);
-            this.madeCount = countRules(rules);
+            this.madeCount = rules.size();
         }
 
         /**
@@ -197,8 +199,7 @@ final class BrokenRegister {
             Objects.requireNonNull(condition, "condition");
             Gate gate = new Gate(condition);
             super.sometimes(attributes, rules, gate::capture);
-            int pairs = attributes.size() * rules.size();
-            for (int i = 0; i < pairs; i++) {
+            for (int i = 0; i < attributes.size(); i++) {
                 gates.add(gate);
             }
             afterStoring(gate);
@@ -206,12 +207,12 @@ final class BrokenRegister {
         }
 
         @Override
-        protected void runRule(String ruleKey, ValidationRule rule) {
+        protected void runRuleList(String ruleKey, List<ValidationRule> rules) {
             int index = seen++;
             if (index >= madeCount && !gates.get(index - madeCount).isOpen()) {
                 return;
             }
-            super.runRule(ruleKey, rule);
+            super.runRuleList(ruleKey, rules);
         }
     }
 
@@ -329,9 +330,7 @@ final class BrokenRegister {
                     continue;
                 }
                 for (String attribute : call.attributes) {
-                    for (ValidationRule rule : call.rules) {
-                        runRule(attribute, rule);
-                    }
+                    runRuleList(attribute, call.rules);
                 }
             }
             super.runAfterRules();

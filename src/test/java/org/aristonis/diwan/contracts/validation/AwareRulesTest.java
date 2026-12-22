@@ -55,9 +55,7 @@ class AwareRulesTest {
 
         // Assert
         assertEquals(
-                Arrays.asList(
-                        "setValidator", "setData", "validate:a",
-                        "setValidator", "setData", "validate:b"),
+                Arrays.asList("setData", "validate:a", "setData", "validate:b"),
                 probe.log);
     }
 
@@ -113,8 +111,8 @@ class AwareRulesTest {
         new ReferenceFactory().make(sampleData(), rules).fails();
 
         // Assert
-        assertEquals(Arrays.asList("setValidator", "setData", "validate:a"), first.log);
-        assertEquals(Arrays.asList("setValidator", "setData", "validate:b"), second.log);
+        assertEquals(Arrays.asList("setData", "validate:a"), first.log);
+        assertEquals(Arrays.asList("setData", "validate:b"), second.log);
     }
 
     @Test

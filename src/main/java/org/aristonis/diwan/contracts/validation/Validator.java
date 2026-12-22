@@ -1,6 +1,8 @@
 // --- about start ---
-// desc: Contract for a validator that runs rules once, type rules first, and returns the result.
-// outline: Validator, fails, validate, validated, failed, sometimes, after, errors
+// desc: Contract for a validator that runs rules once, implicit rules first, and returns the
+//   result.
+// outline: Validator, fails, validate, validated, failed, sometimes, after, stopOnFirstFailure,
+// errors
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -17,8 +19,9 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
 /**
  * Runs a set of {@link ValidationRule} objects over input data and reports the outcome.
  *
- * <p>The validator is the same object before and after the run: rules and conditions are added
- * first, the first result call runs everything, and every later call reads the stored result.
+ * <p>The validator is the same object before and after the run: rules, conditions and options
+ * are added first, the first result call runs everything, and every later call reads the stored
+ * result.
  * Rule strings such as {@code required|max:255}, {@code extend} and replacers are not part of
  * this contract; the diwan-validation package owns them.
  *
@@ -27,16 +30,37 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  * <ol>
  *   <li>Run once. The first call of {@link #fails()}, {@link #errors()}, {@link #failed()},
  *       {@link #validated()}, {@link #validate()} or {@link #getMessageBag()} runs the rules.
- *       In each rule list its {@link TypeRule}, at most one, is called first at each path its
- *       key expands to, whatever its place in the list. A failed cast skips the other rules of
- *       that list at that path, and is recorded under the type rule's
- *       {@link ValidationRule#ruleName()}; the other rules of that list get the cast value.
- *       Apart from that every rule of a field runs, a plain rule's failure skips nothing, and a
- *       rule that stops early is a rule that wraps others. Later calls return the same result
- *       without running a rule or the {@code after} rule again.
- *   <li>{@code sometimes} and {@code after} called before the run are stored, in call order.
- *       Called once the run has started, during it, after it or after a run that ended in a
- *       throw, they throw {@link DiwanContractsValidationAlreadyRunException}, code
+ *       Later calls return the same result without running a rule or an {@code after} rule
+ *       again.
+ *       <p>Order. The rule lists run in run order. A key stands for its concrete paths, and a
+ *       list finishes one path, its cast and then its rules, before it starts the next one. The
+ *       rules of a path are those of every rule list that reaches it, lists added by
+ *       {@code sometimes} included.
+ *       <p>Implicit rules first. When a path is first reached, the implicit rules that are not
+ *       type rules, from every list that reaches it, are called in run order with the input
+ *       value. The first one that fails ends the path: the other rules there, implicit ones and
+ *       type rules included, are skipped in every list.
+ *       <p>Allowed null. When the input value is present and null and a rule of the path returns
+ *       true from {@link ValidationRule#allowsNull()}, no further rule of the path is called
+ *       except an implicit type rule.
+ *       <p>Type rule. In each rule list its {@link TypeRule}, at most one, is then called first,
+ *       whatever its place in the list, and the other rules of the list that are not implicit
+ *       follow in list order with the cast value. A failed cast is recorded under the type
+ *       rule's {@link ValidationRule#ruleName()} and skips the other rules of that list at that
+ *       path. A failed implicit type rule is a failed implicit rule: it ends the path for every
+ *       list.
+ *       <p>Stopped path. When a rule of the path returns true from
+ *       {@link ValidationRule#stopsOnFailure()}, the first failure there skips the remaining
+ *       rules of the path in every list. A failure belongs to the path the failing rule runs
+ *       at, whatever attribute it reports under. Without that declaration and apart from the
+ *       cases above, a failure skips nothing.
+ *       <p>Stopped run. After {@link #stopOnFirstFailure()}, once a rule list has finished a
+ *       path and any failure is recorded in the run, on any attribute, no further path and no
+ *       further list runs.
+ *   <li>{@code sometimes}, {@code after} and {@code stopOnFirstFailure} called before the run are
+ *       stored, the first two in call order. Called once the run has started, during it, after
+ *       it or after a run that ended in a throw, they throw
+ *       {@link DiwanContractsValidationAlreadyRunException}, code
  *       {@code VALIDATION_ALREADY_RUN}, kind {@code USAGE}. The {@code sometimes} condition is
  *       called when {@code sometimes} is called, with an unmodifiable view of the data; when it
  *       returns true the rules for the attribute or attributes are added at the end of the run
@@ -48,19 +72,30 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       order. It is called with attribute {@code ""} and the read-only input map as its value,
  *       and reports through {@link Failures#fail(String, String)} with the attribute it names;
  *       {@link Failures#fail(String)} records under {@code ""}. The errors it records carry its
- *       {@link ValidationRule#ruleName()}. It may also implement {@link DataAwareRule}.
+ *       {@link ValidationRule#ruleName()}. It may also implement {@link DataAwareRule} and
+ *       {@link CastAwareRule}. Its {@link ValidationRule#allowsNull()} and
+ *       {@link ValidationRule#stopsOnFailure()} are not read. After
+ *       {@link #stopOnFirstFailure()} no {@code after} rule runs once a failure is recorded, by
+ *       a field rule or by an earlier {@code after} rule; without it every {@code after} rule
+ *       runs.
  *   <li>A rule that throws. An exception or an {@link Error} thrown by a field rule or an
  *       {@code after} rule ends the run: the first result call throws that same object, and every
  *       later result call throws the same object without running anything. A
  *       {@link VirtualMachineError} ({@link StackOverflowError}, {@link OutOfMemoryError},
  *       {@link InternalError}) is the exception to this: it passes through the run unstored, and
- *       the validator must not be used after one. The
+ *       the validator must not be used after one. The run then never finishes: every later
+ *       result call is refused as in the next point, so a broken run never reads as a pass. The
  *       validator never counts a throw as a pass; to handle a throw for one rule, wrap that rule
  *       in another rule that catches it and then reports a failure or tries again. To retry the
  *       whole run, build a new validator.
+ *       <p>A type rule that throws while it is cast on demand through {@link CastValues} ends the
+ *       run with that same object, even when the asking rule catches it, returns or throws
+ *       something else. No further cast runs after it. A {@link VirtualMachineError} thrown
+ *       afterwards still passes through.
  *   <li>Run in progress. A result call made while the run is in progress, for example from
  *       inside a rule, throws {@link DiwanContractsValidationRunInProgressException}, code
- *       {@code VALIDATION_RUN_IN_PROGRESS}, kind {@code USAGE}.
+ *       {@code VALIDATION_RUN_IN_PROGRESS}, kind {@code USAGE}. So does every result call after a
+ *       {@link VirtualMachineError} ended the run.
  *   <li>{@link #validate()} and {@link #validated()} return the same data and fail the same way:
  *       when any rule failed they throw {@link DiwanContractsValidationFailedException}
  *       with code {@code VALIDATION_FAILED}. {@code validate()} reads as "check and get data",
@@ -71,7 +106,8 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       both have rules, only the ruled keys under it come back. A present key whose value is
  *       null is kept with the value null. A path whose rule list has a type rule holds the cast
  *       value (a null cast is kept), any other path its input value; when two rule lists with
- *       type rules reach the same path, the cast of the last list in run order is kept. A field
+ *       type rules reach the same path, the cast of the last list in run order is kept. A present
+ *       null that a rule allows stays null unless an implicit type rule cast it. A field
  *       missing from the input stays out of the result, even when an implicit type rule was
  *       called for it. The caller's input, the data-aware view and the data given to {@code
  *       after} rules stay the input values. It keeps the input shape: a map stays a map, and
@@ -192,7 +228,8 @@ public interface Validator extends MessageProvider {
             Predicate<Map<String, Object>> condition);
 
     /**
-     * Registers a rule that runs once after all field rules.
+     * Registers a rule that runs once after all field rules, unless the run has stopped on a
+     * failure; see {@link #stopOnFirstFailure()}.
      *
      * <p>The rule is called with attribute {@code ""} and the read-only input map as its value.
      * It reports with {@link Failures#fail(String, String)}; its errors carry its
@@ -205,6 +242,19 @@ public interface Validator extends MessageProvider {
      * @throws NullPointerException if {@code rule} is null
      */
     Validator after(ValidationRule rule);
+
+    /**
+     * Makes the run stop at its first failure. The default is to run every rule list.
+     *
+     * <p>The rule list in progress finishes its current path first. After that no further path,
+     * rule list or {@code after} rule runs, so their failures are not reported. A second call
+     * changes nothing.
+     *
+     * @return this validator, for chaining; never null
+     * @throws DiwanContractsValidationAlreadyRunException if the validator has already run,
+     *     with code {@code VALIDATION_ALREADY_RUN}
+     */
+    Validator stopOnFirstFailure();
 
     /**
      * Returns the failures grouped by field, running the rules on the first result call.

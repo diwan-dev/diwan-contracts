@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Rule-key paths of a validator: star expansion, and which list indexes name an item.
+// desc: Rule-key paths of a validator: star expansion, the run path by path, and which list
+//   indexes name an item.
 // outline: ValidatorPathChecks, of
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
@@ -24,10 +25,10 @@ import org.aristonis.diwan.contracts.validation.Validator;
 
 /**
  * The checks of the rule-key grammar of a validator: a star in a rule key runs the rule once for
- * each item of a list or each value of a map, under the concrete path of that item. A list index
- * in a rule key names an item only when it is ASCII digits without a leading zero, so
- * {@code tags.01}, {@code tags.+1} and an Arabic-Indic digit name no item and the field counts as
- * missing.
+ * each item of a list or each value of a map, under the concrete path of that item, and a list
+ * finishes the rules of one path before it starts the next one. A list index in a rule key names
+ * an item only when it is ASCII digits without a leading zero, so {@code tags.01},
+ * {@code tags.+1} and an Arabic-Indic digit name no item and the field counts as missing.
  *
  * <p>Check names have the shape {@code validator.wildcard.<rule>} or {@code validator.path.<rule>}
  * and never change once shipped.
@@ -72,9 +73,35 @@ final class ValidatorPathChecks {
                 () -> nonContainerItemIsMissing(factory)));
         checks.add(new ContractCheck("validator.wildcard.twoStarsCrossProduct",
                 () -> twoStarsCrossProduct(factory)));
+        checks.add(new ContractCheck("validator.wildcard.pathByPath",
+                () -> pathByPath(factory)));
         checks.add(new ContractCheck("validator.path.indexPlainDigitsOnly",
                 () -> indexPlainDigitsOnly(factory)));
         return checks;
+    }
+
+    private static void pathByPath(Supplier<? extends Factory> factory) {
+        List<String> log = new ArrayList<>();
+        Validator validator = make(factory, pathsInput(),
+                rules(fresh(LIST_FIELD + ".*"), new ValidatorStopRules.Logging("kit_first", log),
+                        new ValidatorStopRules.Logging("kit_second", log)));
+        validator.fails();
+        ValidatorEquality.assertSame(list("kit_first:tags.0", "kit_second:tags.0",
+                        "kit_first:tags.1", "kit_second:tags.1"), log,
+                "the calls of two rules over two paths");
+
+        List<String> castLog = new ArrayList<>();
+        Validator typed = make(factory, pathsInput(),
+                rules(fresh(LIST_FIELD + ".*"), new ValidatorRules.Casting(castLog),
+                        new ValidatorRules.Counting(false, castLog)));
+        typed.fails();
+        ValidatorEquality.assertSame(list("kit_cast:tags.0", "kit_count:tags.0",
+                        "kit_cast:tags.1", "kit_count:tags.1"), castLog,
+                "the calls of a type rule and a rule over two paths");
+    }
+
+    private static Map<String, Object> pathsInput() {
+        return data(fresh(LIST_FIELD), list(fresh("1"), fresh("2")));
     }
 
     private static void indexPlainDigitsOnly(Supplier<? extends Factory> factory) {

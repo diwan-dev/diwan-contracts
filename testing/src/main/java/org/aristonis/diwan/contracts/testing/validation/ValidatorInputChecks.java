@@ -25,9 +25,10 @@ import org.aristonis.diwan.contracts.validation.Validator;
 
 /**
  * The checks of which data reaches a rule: a missing input runs only the implicit rules, a present
- * null runs every rule, and falsy values such as an empty text, zero, false and empty collections
- * reach their rules unchanged. It also holds the check that {@code make} copies the data and the
- * rules, so a change the caller makes afterwards never reaches the run.
+ * null runs every rule when no rule of the path allows null and none of them fails, and falsy
+ * values such as an empty text, zero, false and empty collections reach their rules unchanged. It
+ * also holds the check that {@code make} copies the data and the rules, so a change the caller
+ * makes afterwards never reaches the run.
  *
  * <p>Check names have the shape {@code validator.<group>.<rule>} and never change once shipped.
  * Every check builds its own validator from the factory, so no check depends on another.

@@ -13,6 +13,9 @@ import java.util.Map;
  * validator builds one read-only copy of the input and passes that same view to every data-aware
  * rule.
  *
+ * <p>The view always holds the input values, never cast values. A rule that needs the cast value
+ * of another field implements {@link CastAwareRule}.
+ *
  * <p>Thread safety: a rule that implements this interface holds state and is called by one thread
  * at a time. An instance must not be shared between validators.
  */

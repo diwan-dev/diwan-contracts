@@ -57,8 +57,9 @@ final class BrokenPath {
                         "validator.wildcard.mapValuesAndListOrder",
                         "validator.wildcard.nonContainerItemIsMissing",
                         "validator.wildcard.twoStarsCrossProduct",
-                        "validator.type.runsFirst",
-                        "validator.type.failedCastSkipsListRules"));
+                        "validator.type.failedCastSkipsListRules",
+                        "validator.stopsOnFailure.failedCastStopsOnlyItsPath",
+                        "validator.wildcard.pathByPath"));
         cases.add(
                 new BrokenCase<>(
                         "RunsImplicitOnEmpty",
@@ -85,7 +86,8 @@ final class BrokenPath {
                 new BrokenCase<>(
                         "ParsesWithParseInt",
                         new ReferenceFactory(ParsesWithParseInt::new),
-                        "validator.path.indexPlainDigitsOnly"));
+                        "validator.path.indexPlainDigitsOnly",
+                        "validator.casts.pathGrammar"));
         cases.add(
                 new BrokenCase<>(
                         "IndexByFind",
@@ -95,12 +97,14 @@ final class BrokenPath {
                 new BrokenCase<>(
                         "IndexGrammarOnMapKeys",
                         new ReferenceFactory(IndexGrammarOnMapKeys::new),
-                        "validator.wildcard.mapValuesAndListOrder"));
+                        "validator.wildcard.mapValuesAndListOrder",
+                        "validator.casts.pathGrammar"));
         cases.add(
                 new BrokenCase<>(
                         "CompilesKeyAsPattern",
                         new ReferenceFactory(CompilesKeyAsPattern::new),
-                        "validator.wildcard.concretePathPerItem"));
+                        "validator.wildcard.concretePathPerItem",
+                        "validator.casts.pathGrammar"));
         return cases;
     }
 
@@ -114,9 +118,9 @@ final class BrokenPath {
         }
 
         @Override
-        protected void runRule(String key, ValidationRule rule) {
+        protected void runRuleList(String key, List<ValidationRule> rules) {
             ruleKey = key;
-            super.runRule(key, rule);
+            super.runRuleList(key, rules);
         }
 
         @Override

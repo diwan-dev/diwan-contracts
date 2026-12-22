@@ -38,7 +38,7 @@ class DiwanContractsValidationExceptionTest {
         assertSame(DiwanContractsErrorCode.VALIDATION_ALREADY_RUN, error.errorCode());
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertEquals("diwan.contracts.VALIDATION_ALREADY_RUN: The validator has already run;"
-                + " add sometimes and after before the first result", error.getMessage());
+                + " add rules and options before the first result", error.getMessage());
         assertTrue(error.context().isEmpty());
         assertNull(error.getCause());
     }
@@ -72,7 +72,7 @@ class DiwanContractsValidationExceptionTest {
         assertSame(DiwanContractsErrorCode.VALIDATION_RUN_IN_PROGRESS, error.errorCode());
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertEquals("diwan.contracts.VALIDATION_RUN_IN_PROGRESS:"
-                + " A result was requested while the validation run is in progress",
+                + " A result was requested before the validation run finished",
                 error.getMessage());
         assertTrue(error.context().isEmpty());
         assertNull(error.getCause());

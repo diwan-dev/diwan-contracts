@@ -22,11 +22,16 @@ import org.aristonis.diwan.contracts.validation.Factory;
  * a test framework finds tests by annotation and a base class without annotations would run
  * nothing.
  *
- * <p>The kit runs 66 checks, named {@code validator.<group>.<rule>}. The last group, {@code type},
- * checks the type rule: it runs first in its list, a failed cast skips the other rules of that
- * list, the other rules and the validated data hold the cast value, the input stays unchanged, a
- * field missing from the input stays out of the result, the last list in run order keeps its cast,
- * and a list with two type rules is refused.
+ * <p>The kit runs 98 checks, named {@code validator.<group>.<rule>}. The group {@code type}
+ * checks the type rule: it runs first among the rules of its list that are not implicit, a failed
+ * cast skips the other rules of that list, those rules and the validated data hold the cast value,
+ * the input stays unchanged, a field missing from the input stays out of the result, the last list
+ * in run order keeps its cast, and a list with two type rules is refused. The groups
+ * {@code allowsNull}, {@code stopsOnFailure} and {@code implicit} check which rules of a path are
+ * skipped, and the group {@code stopOnFirstFailure} checks where a run ends. The group
+ * {@code casts} checks the cast values a cast-aware rule reads: each field is cast once, a
+ * missing, failed, null or untyped field is told apart, the errors and throws of a cast made on
+ * demand reach the run, and the maps and lists handed out are read-only.
  *
  * <p>The supplier returns a validation factory, for example the constructor reference
  * {@code MyFactory::new} or the lambda {@code () -> new MyFactory()}. The kit calls it for every
@@ -56,11 +61,13 @@ import org.aristonis.diwan.contracts.validation.Factory;
  * checks change in the same release, and the release notes name them, so a new version of the kit
  * can fail an implementation that passed the old one. A check name never changes once shipped.
  *
- * <p>The kit does not pin four rules of the validator contract, so no check fails when an
+ * <p>The kit does not pin six rules of the validator contract, so no check fails when an
  * implementation breaks them. A null argument to {@code make} throws {@link NullPointerException}.
  * The validator shares one read-only view of its input with every data-aware rule. The copy of the
- * input that the validator keeps is random-access. Concurrent {@code make} calls on one factory are
- * safe. An implementation must test these rules itself. The kit also does not check the
+ * input that the validator keeps is random-access. Concurrent {@code make} calls on one factory
+ * are safe. A {@link VirtualMachineError} passes through the run unstored, also from a cast made
+ * on demand, and every result call after it is refused. A null or an empty message given to {@code fail} during a cast throws at that call.
+ * An implementation must test these rules itself. The kit also does not check the
  * {@code toString()} of the validator.
  *
  * <p>Thread safety: {@link #checks()} is safe to call from any thread. A check runs on the thread
@@ -99,6 +106,9 @@ public final class ValidatorContract {
         all.addAll(ValidatorContentChecks.of(factory));
         all.addAll(ValidatorResultChecks.of(factory));
         all.addAll(ValidatorTypeChecks.of(factory));
+        all.addAll(ValidatorFieldStopChecks.of(factory));
+        all.addAll(ValidatorRunStopChecks.of(factory));
+        all.addAll(ValidatorCastChecks.of(factory));
         return Collections.unmodifiableList(all);
     }
 

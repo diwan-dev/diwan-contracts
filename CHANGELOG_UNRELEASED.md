@@ -10,9 +10,9 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 ### Added
 
 - New package `org.aristonis.diwan.contracts.validation`, the fourth exported package. It holds
-  `ValidationRule`, `Failures`, `DataAwareRule`, `ValidatorAwareRule`, `UncompromisedVerifier`,
-  `Validator`, `Factory`, `ValidatesWhenResolved`, `ValidationErrors`, `FieldErrors`,
-  `ValidationError`, and the exceptions `DiwanContractsValidationException` (abstract base) and
+  `ValidationRule`, `Failures`, `DataAwareRule`, `CastAwareRule`, `CastValues`,
+  `UncompromisedVerifier`, `Validator`, `Factory`, `ValidatesWhenResolved`, `ValidationErrors`,
+  `FieldErrors`, `ValidationError`, and the exceptions `DiwanContractsValidationException` (abstract base) and
   `DiwanContractsValidationFailedException`. A rule names itself with `ruleName()`, a lowercase
   name made of letters, digits and underscores. Errors are structured (field, input, message,
   rule) and grouped by field. `Validator` has six result calls; the sixth, `getMessageBag()`, runs
@@ -22,7 +22,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   by `error.rule().ruleName()` and `error.field()`.
 - Any `Throwable` thrown by a rule or an after rule, an exception or an error, ends the run. Every
   later result call throws the same object; a retry needs a new validator. A `VirtualMachineError`
-  passes through unstored.
+  passes through unstored, and every later result call throws `VALIDATION_RUN_IN_PROGRESS`.
 - A list index in a rule key is `0|[1-9][0-9]*`. `01`, `+1` and non-ASCII digits name no list item. A map key is matched by `equals`, so a map key `01` is found.
 - `Validator.after(ValidationRule)` adds a rule that runs once after all field rules, with the
   whole input as its value. A result call made from inside a rule throws
@@ -43,8 +43,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `bag.*` names. Check names do not change once shipped.
 - New `UncompromisedVerifierContract` and `VerifierSource` in the test kit. It runs named checks
   for a verifier, under the `verifier.*` names, including that a source failure becomes
-  `verifierUnavailable()` with no cause.
-- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 66 named checks for a
+  `DiwanContractsValidationVerifierUnavailableException` with no cause.
+- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 98 named checks for a
   `Factory` and the `Validator` it builds, under the `validator.<group>.<name>` names. Run them
   with `new ValidatorContract(MyFactory::new).verifyAll()`. Check names do not change once shipped.
 - New `Jsonable` in the `support` package. `toJson()` returns one compact RFC 8259 value as a
@@ -159,8 +159,26 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New kit group `validator.type` (10 checks) in `ValidatorContract`: `runsFirst`,
   `failedCastSkipsListRules`, `otherRulesGetCastValue`, `validatedHoldsCastValue`, `inputUnchanged`,
   `nullCastKept`, `duplicateRejectedAtMake`, `duplicateRejectedAtSometimes`,
-  `missingFieldStaysAbsent` and `lastListCastWins`. An implementation
-  that passed the earlier kit can fail them.
+  `missingFieldStaysAbsent` and `lastListCastWins`.
+- `Validator` runs path by path: a list, a wildcard list included, finishes one path, its cast and
+  then its rules, before the next. In each list a `TypeRule` runs first at a path, whatever its
+  place, the other rules get the cast value, and a failed cast is recorded under the type rule's
+  `ruleName()` and skips the other rules of that list at that path. Implicit rules that are not type
+  rules run first, with the input value, from every list that reaches the path; a failing implicit
+  rule skips the rest of the path.
+- `Validator.validate()` and `validated()` return the cast value for a path whose rule list has a
+  type rule, and the input value for any other path. The input map is never changed.
+- New `ValidationRule.allowsNull()`: when it returns true and the value at its path is present and
+  null, only the implicit rules of that path are called.
+- New `ValidationRule.stopsOnFailure()`: when it returns true, the first failure at its path skips
+  the remaining rules of that path in every list.
+- New `Validator.stopOnFirstFailure()`: once a list has finished a path and a failure is recorded, no
+  further path, list or after rule runs. It is off by default.
+- New `CastAwareRule` and `CastValues`: a rule reads another field's cast value with `has(path)` and
+  `get(path)`, whatever the key order. Each list casts a path at most once per run.
+- New kit groups in `ValidatorContract`: `validator.allowsNull`, `validator.stopsOnFailure`,
+  `validator.implicit`, `validator.stopOnFirstFailure` and `validator.casts`, and the check
+  `validator.wildcard.pathByPath`.
 
 ### Changed
 - BREAKING: `ConfigSource` (released in 0.3.0) gains the abstract method `snapshot(String prefix)`.
@@ -168,20 +186,13 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - BREAKING: `ConfigKeys.requireKey(String)` and `ConfigKeys.requirePrefix(String)`, released in
   0.3.0, now refuse a key or prefix of more than 32 segments with `CONFIG_KEY_TOO_DEEP`. Pass
   `maxKeyDepth()` with the two-argument forms to use another limit.
-- BREAKING: the four family bases are renamed, stay in their own packages and are abstract:
-  `ConfigException` is now `DiwanContractsConfigException`, `JsonEncodingException` is now
-  `DiwanContractsJsonEncodingException`, `ValidationException` is now
-  `DiwanContractsValidationException`, and `MessageBagException` is now
-  `DiwanContractsMessageBagException`. A `catch` of a base still covers all its codes.
-- BREAKING: the static factories of the exceptions are removed. Each error code has its own public
+- BREAKING: `ConfigException` is now `DiwanContractsConfigException`, in the same package, and it is
+  abstract. A `catch` of it still covers all its codes.
+- BREAKING: the static factories of `ConfigException` are removed. Each error code has its own public
   final class in its package's `exception` subpackage, named `DiwanContracts` + the code in
-  PascalCase + `Exception`, for example `DiwanContractsConfigKeyMalformedException` or
-  `DiwanContractsJsonTooDeepException(int limit, int depth)`. A throw site writes
-  `new <Class>(...)`. Codes, messages and context keys are unchanged.
-- BREAKING: `errors()` is only on `DiwanContractsValidationFailedException`. A `catch` of
-  `DiwanContractsValidationException` no longer gives `errors()`.
-- BREAKING: an exception serialized under an old class name (`ConfigException`,
-  `JsonEncodingException`, `ValidationException` or `MessageBagException`) does not deserialize
+  PascalCase + `Exception`, for example `DiwanContractsConfigKeyMalformedException`. A throw site
+  writes `new <Class>(...)`. Codes, messages and context keys are unchanged.
+- BREAKING: an exception serialized under the old class name `ConfigException` does not deserialize
   into the new class.
 - BREAKING: `ConfigRepository.set` on a key that has child keys now replaces the whole branch,
   a list branch too. It used to fail with `CONFIG_SET_CONFLICT`.
@@ -226,8 +237,3 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `org.aristonis.diwan.contracts.testing.internal`. They are not API.
 - `ConfigSource.get` Javadoc now agrees with `keys()`: a key that has only child keys has no text
   of its own, and `keys` still lists those children.
-- `Validator` run order: in each rule list a `TypeRule` runs first at each path, whatever its
-  place. A failed cast is recorded under the type rule's `ruleName()` and skips the other rules of
-  that list at that path; the other rules get the cast value.
-- `Validator.validate()` and `validated()` return the cast value for a path whose rule list has a
-  type rule, and the input value for any other path. The input map is never changed.

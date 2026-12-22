@@ -7,7 +7,7 @@ package (`DiwanException`, `ErrorKind`, the error codes) and the config package 
 `ConfigRepository`, `ConfigKeys`, `DiwanContractsConfigException`) with a test kit for config sources. It also
 holds the validation package (`ValidationRule`, `TypeRule`, `Failures`, `Validator`, `Factory`,
 `ValidationErrors`, `DiwanContractsValidationException`, `ValidatesWhenResolved`, `DataAwareRule`,
-`ValidatorAwareRule`, `UncompromisedVerifier`) and the support types `MessageBag` and
+`CastAwareRule`, `CastValues`, `UncompromisedVerifier`) and the support types `MessageBag` and
 `MessageProvider`, with test kits for message bags (`MessageBagContract`), for verifiers
 (`UncompromisedVerifierContract`) and for validators (`ValidatorContract`). It also holds the JSON
 types `Jsonable` and `JsonEncoder` and the exception `DiwanContractsJsonEncodingException` (all in the `support`
@@ -73,31 +73,49 @@ Kotlin `ConfigFileContract(::MyConfigFile).verifyAll()`.
 `validate(String attribute, Object value, Failures fail)` and `ruleName()`; `implicit()` is
 `false` unless you override it. `ruleName()` returns the same text every time and matches
 `[a-z][a-z0-9_]*` (no dot, no colon). A missing attribute reaches only implicit rules. A present `null`
-is passed as `null`. Report a problem only through `fail.fail(message)` (the rule's own
+is passed as `null`, unless a rule of the path accepts it with `allowsNull()`. Report a problem only through `fail.fail(message)` (the rule's own
 attribute) or `fail.fail(attribute, message)` (another attribute). A wrong-typed value is a rule
 failure, not an exception. The message is a finished sentence that may name the field and never contains the
 input. The validator never changes rule text: an application translates by `ruleName()` and field.
 Any exception or `Error` from a rule ends the run: the first result call rethrows it as it is, every later
 result call throws the same one without running anything, and a retry needs a new validator. A `VirtualMachineError`
-(`StackOverflowError`, `OutOfMemoryError`) passes through unstored: do not use the validator after one. Every rule runs
-by default, except that a failed type-rule cast skips the other rules of that list at that path; a rule that stops its siblings after a first failure is a rule that wraps other rules. A result call made from inside a rule throws
+(`StackOverflowError`, `OutOfMemoryError`) passes through unstored: do not use the validator after one; every later result call throws `VALIDATION_RUN_IN_PROGRESS`. Besides `implicit()`, a rule may
+override `allowsNull()` and `stopsOnFailure()` (both `false` by default, the same value on every call).
+When a rule of a path allows null and the input there is present and `null`, only the implicit rules of
+the path are called. When a rule of a path stops on failure, the first failure there skips the rest of the
+path. Both cover every rule list that reaches the path, lists added by `sometimes` included, whatever the
+place of the declaring rule, and neither is read on an `after` rule. Accept null and stop early with these
+declarations, never with a wrapper. A rule that wraps another rule forwards `implicit()`, `allowsNull()`
+and `stopsOnFailure()`.
+
+A validator runs path by path: a list finishes one path, its cast and then its rules, before the next.
+When a path is first reached, the implicit rules that are not type rules, from every list that reaches
+it, run first with the input value; one that fails ends the path for every list. A failed implicit type
+rule does the same. Otherwise a failure skips nothing, except a failed cast (the other rules of that list
+at that path) and the two cases below. `stopOnFirstFailure()` on the validator ends the run at its first
+failure: the list in progress finishes its current path, then no path, list or `after` rule runs. A result call made from inside a rule throws
 `new DiwanContractsValidationRunInProgressException()` (`VALIDATION_RUN_IN_PROGRESS`).
 
 A `TypeRule<T>` turns the input into the type the other rules check. Implement
 `T cast(String attribute, Object value, Failures fail)`: call `fail` and return anything to fail the
 cast; return `null` without calling `fail` for a valid null. A rule list holds one type rule; a
-validator runs it first, skips that list's other rules at a path whose cast failed (the failure
-carries the type rule's `ruleName()`), gives the other rules the cast value, and returns cast values
+validator runs it before the other rules that are not implicit, skips that list's other rules at a path whose cast failed (the failure
+carries the type rule's `ruleName()`), gives the other rules that are not implicit the cast value, and returns cast values
 from `validate()` and `validated()`. A validator rejects two type rules in a list at `make` and
 `sometimes` with `new DiwanContractsValidationTypeRuleDuplicateException()`
 (`VALIDATION_TYPE_RULE_DUPLICATE`). The input, the data-aware view and the after-rule data stay
 unchanged; `ValidatorContract` checks this under `validator.type`.
-A rule that wraps a type rule (nullable, message, stop early) must itself implement `TypeRule` and return the wrapped cast; a nullable wrapper returns `null` without `fail`. A field missing from the input stays out of `validate()` and `validated()`, even when an implicit type rule was called for it. When two rule lists with type rules reach one path, `validated()` holds the cast of the last list in run order.
+A rule that wraps a type rule, for example to change its message, must itself implement `TypeRule`, return the wrapped cast and forward the three declarations. A type rule that is not implicit is not called for a present `null` that a rule allows, and the result keeps `null`; an implicit type rule is still called. A field missing from the input stays out of `validate()` and `validated()`, even when an implicit type rule was called for it. When two rule lists with type rules reach one path, `validated()` holds the cast of the last list in run order.
 
 A rule that implements `DataAwareRule` gets `setData(Map<String, Object>)` before each validate
 call. The map is one read-only view shared by every data-aware rule: keep it as given, never copy
-it, and never share the rule between validators. `ValidatorAwareRule.setValidator(Validator)` gives
-the rule its validator.
+it, and never share the rule between validators. A rule that needs another field
+as its type rule casts it implements `CastAwareRule`: `setCasts(CastValues)` is called before each
+validate call, never on a type rule, and the view is used only during that call. `has(path)` is `false`
+for a missing field or a failed cast, `get(path)` then returns `null`, and a path without a type rule
+gives the input value. Check the type of each value and report an unexpected one through `fail`. Each
+rule list casts a path at most once per run. A cast that throws on demand ends the run even when the
+asking rule catches it. Never share a data-aware or cast-aware rule between validators.
 
 Build a validator with `Factory.make(data, rules)`. A rule key can hold `*` as a whole path
 segment: it matches each existing list item or map value, and the rule gets the concrete path
@@ -105,10 +123,13 @@ segment: it matches each existing list item or map value, and the rule gets the 
 zero and no sign (`0|[1-9][0-9]*`). This applies to a list segment only; a map key is matched by `equals`.
 
 The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or
-`getMessageBag()` runs every rule once. Later calls return the same result. `after(ValidationRule)`
+`getMessageBag()` runs the rules once. Later calls return the same result. Add `sometimes` and `after`
+rules and call `stopOnFirstFailure()` before the first of them; later they throw
+`VALIDATION_ALREADY_RUN`. `after(ValidationRule)`
 registers a rule that runs once after all field rules; it is called with attribute `""` and the
 read-only input map as its value, reports with `fail.fail(attribute, message)` (`fail(message)`
-records under `""`), its errors carry its `ruleName()`, and it may also implement `DataAwareRule`.
+records under `""`), its errors carry its `ruleName()`, and it may also implement `DataAwareRule`
+and `CastAwareRule`.
 `validated()` keeps the input shape: it returns the present input keys that have a rule of their
 own, plus the parents that hold them, and a list stays a `List`. A parent key ruled alone comes back whole, because its value is what its rule
 checked; when a parent and keys under it both have rules, only the ruled keys under it come back. A present key whose value is null is kept with the value null. The keys come in rule order.
@@ -136,10 +157,12 @@ one exact key); `DiwanContractsMessageEmptyException` has the code
 `new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks by name prefix, such as
 `bag.add.` and `bag.merge.`.
 
-To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 66
+To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 98
 checks, named `validator.<group>.<name>`, grouped in `ValidatorRunChecks`,
 `ValidatorRegisterChecks`, `ValidatorReportChecks`, `ValidatorInputChecks`,
-`ValidatorPathChecks`, `ValidatorContentChecks` and `ValidatorResultChecks`.
+`ValidatorPathChecks`, `ValidatorContentChecks`, `ValidatorResultChecks`,
+`ValidatorTypeChecks`, `ValidatorFieldStopChecks`, `ValidatorRunStopChecks` and
+`ValidatorCastChecks`.
 
 To test your own `UncompromisedVerifier`, run
 `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`. The kit passes
@@ -222,6 +245,7 @@ Always:
 - Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`, and `ConfigFileContract.verifyAll()` against every `ConfigFile` you write.
 - Run `MessageBagContract.verifyAll()` against every `MessageBag` you write.
 - Run `ValidatorContract.verifyAll()` against every `Factory` you write.
+- Forward `implicit()`, `allowsNull()` and `stopsOnFailure()` in a rule that wraps another rule.
 - Run `KernelContract.verifyAll()` against every `ConsoleKernel` you write.
 - Build every `ValidationErrors` implementation immutable.
 - Fail closed in an `UncompromisedVerifier`: when you cannot get an answer, throw
@@ -243,9 +267,9 @@ Never:
   0.x, major from 1.0). Never reuse a removed code. Add a new code instead.
 - Put the input value in a rule's failure message.
 - Throw for a wrong-typed value in a rule. Report it through `fail`.
-- Call `sometimes` or `after` after the first result call. It throws `VALIDATION_ALREADY_RUN`.
+- Call `sometimes`, `after` or `stopOnFirstFailure` after the first result call. It throws `VALIDATION_ALREADY_RUN`.
 - Call a result method from inside a rule. It throws `VALIDATION_RUN_IN_PROGRESS`.
-- Copy the data map in a `DataAwareRule`, or share one rule instance between validators.
+- Copy the data map in a `DataAwareRule`, or share a data-aware or cast-aware rule instance between validators.
 - Rely on `errors()` of a deserialized `DiwanContractsValidationFailedException`. It is empty after deserialization.
 - Put a second default for a config value in consuming-package code (no `orElse(DEFAULT)` when the package reads the copied map). The default lives in the `ConfigFile` only.
 - Call `env.require()` in a `ConfigFile`; a required key fails in the consuming package's `from()`.

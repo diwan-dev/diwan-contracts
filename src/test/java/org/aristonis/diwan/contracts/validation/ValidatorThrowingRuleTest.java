@@ -141,6 +141,7 @@ class ValidatorThrowingRuleTest {
         // Arrange
         SampleRules.ReentrantProbe probe = new SampleRules.ReentrantProbe();
         Validator validator = validatorWith(probe);
+        probe.attach(validator);
 
         // Act
         validator.fails();
@@ -157,6 +158,7 @@ class ValidatorThrowingRuleTest {
         // Arrange
         SampleRules.ReentrantProbe probe = new SampleRules.ReentrantProbe();
         Validator validator = validatorWithAfter(probe);
+        probe.attach(validator);
 
         // Act
         validator.fails();
@@ -173,6 +175,7 @@ class ValidatorThrowingRuleTest {
         // Arrange
         SampleRules.ReentrantProbe probe = new SampleRules.ReentrantProbe();
         Validator validator = validatorWith(probe);
+        probe.attach(validator);
         validator.fails();
 
         // Act
@@ -263,6 +266,27 @@ class ValidatorThrowingRuleTest {
 
         // Assert
         assertSame(overflow, thrown);
+    }
+
+    @Test
+    void afterAVirtualMachineErrorEveryResultCallIsRefused() {
+        // Arrange
+        Validator fieldValidator = validatorWith(
+                new SampleRules.Throwing(new StackOverflowError("constructed")));
+        Validator afterValidator = validatorWithAfter(
+                new SampleRules.Throwing(new OutOfMemoryError("constructed")));
+
+        // Act
+        assertThrows(StackOverflowError.class, fieldValidator::fails);
+        assertThrows(OutOfMemoryError.class, afterValidator::fails);
+
+        // Assert
+        for (Executable call : resultCalls(fieldValidator)) {
+            assertThrows(DiwanContractsValidationRunInProgressException.class, call);
+        }
+        for (Executable call : resultCalls(afterValidator)) {
+            assertThrows(DiwanContractsValidationRunInProgressException.class, call);
+        }
     }
 
     private static List<Executable> resultCalls(Validator validator) {

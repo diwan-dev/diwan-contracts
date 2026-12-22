@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: The error of {@code sometimes} or {@code after} called on a validator that has run.
+// desc: The error of adding a rule or an option to a validator that has already run.
 // outline: DiwanContractsValidationAlreadyRunException
 // --- about end ---
 package org.aristonis.diwan.contracts.validation.exception;
@@ -9,8 +9,8 @@ import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.validation.DiwanContractsValidationException;
 
 /**
- * The error raised when {@code sometimes} or {@code after} is called on a validator that has
- * already run, code {@code VALIDATION_ALREADY_RUN}.
+ * The error raised when {@code sometimes}, {@code after} or {@code stopOnFirstFailure} is called
+ * on a validator that has already run, code {@code VALIDATION_ALREADY_RUN}.
  *
  * <p>The context is empty and no cause is attached. The message is constant text.
  *
@@ -22,13 +22,13 @@ public final class DiwanContractsValidationAlreadyRunException
     private static final long serialVersionUID = 1L;
 
     /**
-     * Creates the error for {@code sometimes} or {@code after} called on a validator that has
-     * already run.
+     * Creates the error for {@code sometimes}, {@code after} or {@code stopOnFirstFailure} called
+     * on a validator that has already run.
      */
     public DiwanContractsValidationAlreadyRunException() {
         super(
                 DiwanContractsErrorCode.VALIDATION_ALREADY_RUN,
-                "The validator has already run; add sometimes and after before the first result",
+                "The validator has already run; add rules and options before the first result",
                 Collections.<String, Object>emptyMap());
     }
 }

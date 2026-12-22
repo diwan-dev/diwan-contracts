@@ -16,7 +16,7 @@ Version 0.4.0 adds the validation package `org.aristonis.diwan.contracts.validat
 the rule and error types that validation libraries share, and the support package
 `org.aristonis.diwan.contracts.support` with `MessageProvider`, `MessageBag` and
 `DiwanContractsMessageBagException`. The validation package also holds `TypeRule`, `ValidatesWhenResolved`, `DataAwareRule`,
-`ValidatorAwareRule` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
+`CastAwareRule`, `CastValues` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
 checking a message bag, `UncompromisedVerifierContract` for checking a verifier, and
 `ValidatorContract` for checking a validator factory, and `KernelContract` for checking a
 `ConsoleKernel`.
@@ -155,13 +155,19 @@ matches `[a-z][a-z0-9_]*`: a lowercase letter first, then lowercase letters, dig
 with no dot and no colon.
 
 A rule does not run for a missing attribute unless `implicit()` returns `true`. The default is
-`false`. A null value that is present is passed to the rule as `null`. A value of the wrong type
+`false`. A null value that is present is passed to the rule as `null`, unless a rule of
+the path accepts it. A value of the wrong type
 is a rule failure, not an exception. A rule that throws any `Throwable`, an exception or an `Error`, ends
 the run: the first result call throws that same object, every later result call throws the same
 object without running anything, and a retry needs a new validator. A `VirtualMachineError`
 (`StackOverflowError`, `OutOfMemoryError`) passes through unstored: do not use the validator after
-one. Every rule runs by default; a rule that stops its siblings after a failure is a rule that wraps
-other rules. A result call made from inside a rule throws
+one; every later result
+call throws `VALIDATION_RUN_IN_PROGRESS`. A rule that returns `true` from `allowsNull()` accepts a
+present `null`: only the implicit rules of its path are then called. A rule that returns `true` from
+`stopsOnFailure()` skips the rest of its path after the first failure there. Both default to `false`,
+cover every rule list that reaches the path, and are forwarded by a rule that wraps another one.
+Implicit rules run first at a path, and one that fails ends it. Otherwise a failure skips nothing,
+apart from a failed type-rule cast. A result call made from inside a rule throws
 `new DiwanContractsValidationRunInProgressException()` (code `VALIDATION_RUN_IN_PROGRESS`).
 
 ```java
@@ -186,16 +192,19 @@ public final class NotBlankRule implements ValidationRule {
 A rule that also implements `DataAwareRule` receives the input through `setData(Map)`. The
 validator builds one read-only copy of the input and passes that same view to every data-aware
 rule, so the rule keeps it as given and never copies it. Such a rule holds state, so one instance
-must not be shared between validators. `ValidatorAwareRule` gives a rule its `Validator` the same
-way.
+must not be shared between validators. A rule that compares with the cast value of another
+field implements `CastAwareRule` and reads it from the `CastValues` view that `setCasts` gives it.
 
 `Factory.make(data, rules)` builds a validator from the input and the rules per field path, in run
-order. A list index in a rule key is `0|[1-9][0-9]*`; a map key is matched by `equals`. `sometimes`
-and `after` called once the run has started throw `new DiwanContractsValidationAlreadyRunException()`.
+order. A list index in a rule key is `0|[1-9][0-9]*`; a map key is matched by `equals`. `sometimes`,
+`after` and `stopOnFirstFailure` called once the run has started throw
+`new DiwanContractsValidationAlreadyRunException()`.
 
-`Validator` runs its rules once and returns the result from `fails()`, `errors()`, `failed()`,
+`Validator` runs its rules once, path by path, and returns the result from `fails()`, `errors()`, `failed()`,
 `validated()` or `validate()`. `errors()` gives a `ValidationErrors` object grouped by field, and
 each `ValidationError` gives the field, the raw input, the message and the rule.
+`stopOnFirstFailure()` ends the run at its first failure: the rule list in progress finishes its
+current path, then no path, list or `after` rule runs.
 `after(ValidationRule)` registers a rule that runs once after all field rules. It is called with the
 attribute `""` and the read-only input map as its value, reports with `fail(attribute, message)`
 (`fail(message)` records under `""`), and its errors carry its `ruleName()`. `validated()` returns

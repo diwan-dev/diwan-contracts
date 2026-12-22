@@ -18,7 +18,6 @@ import org.aristonis.diwan.contracts.validation.Failures;
 import org.aristonis.diwan.contracts.validation.TypeRule;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
-import org.aristonis.diwan.contracts.validation.ValidatorAwareRule;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 
 /**
@@ -347,7 +346,7 @@ final class ValidatorRules {
      * A rule that calls every result call on the validator running it and records any call that
      * is not refused with the in-progress error.
      */
-    static final class ReentryProbe implements ValidationRule, ValidatorAwareRule {
+    static final class ReentryProbe implements ValidationRule {
 
         private final List<String> problems = new ArrayList<>();
         private Validator validator;
@@ -361,11 +360,6 @@ final class ValidatorRules {
          */
         void attach(Validator validator) {
             this.validator = Objects.requireNonNull(validator, "validator");
-        }
-
-        @Override
-        public void setValidator(Validator validator) {
-            attach(validator);
         }
 
         @Override
@@ -547,6 +541,7 @@ final class ValidatorRules {
 
         private final Object marker;
         private final boolean implicit;
+        private final List<String> log;
         private final List<Object> values = new ArrayList<>();
 
         /**
@@ -556,13 +551,29 @@ final class ValidatorRules {
          * @param implicit whether the rule also runs for a field missing from the input
          */
         Marking(Object marker, boolean implicit) {
+            this(marker, implicit, null);
+        }
+
+        /**
+         * Builds the marking cast with a shared log.
+         *
+         * @param marker the value every call returns; may be null
+         * @param implicit whether the rule also runs for a field missing from the input
+         * @param log a shared list that receives {@code name:attribute} on every call, or
+         *     {@code null} for none; the list is kept, not copied
+         */
+        Marking(Object marker, boolean implicit, List<String> log) {
             this.marker = marker;
             this.implicit = implicit;
+            this.log = log;
         }
 
         @Override
         public Object cast(String attribute, Object value, Failures fail) {
             values.add(value);
+            if (log != null) {
+                log.add(ruleName() + ":" + attribute);
+            }
             return marker;
         }
 

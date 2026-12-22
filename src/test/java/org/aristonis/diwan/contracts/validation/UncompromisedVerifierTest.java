@@ -313,7 +313,7 @@ class UncompromisedVerifierTest {
 
         // Assert
         assertEquals("diwan.contracts.VALIDATION_RUN_IN_PROGRESS: "
-                + "A result was requested while the validation run is in progress",
+                + "A result was requested before the validation run finished",
                 error.getMessage());
     }
 

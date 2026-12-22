@@ -65,7 +65,9 @@ final class BrokenInput {
                         "validator.report.passingRuleLeavesNoError",
                         "validator.report.failUnderRuleAttribute",
                         "validator.errors.unknownFieldIsEmpty",
+                        "validator.input.presentNullReachesEveryRule",
                         "validator.input.presentFalsyValuesReachRules",
+                        "validator.wildcard.nonContainerItemIsMissing",
                         "validator.make.copiesDataAndRules",
                         "validator.messages.bagMirrorsErrors",
                         "validator.validated.onlyOwnRuleKeys",
@@ -77,7 +79,30 @@ final class BrokenInput {
                         "validator.type.failedCastSkipsListRules",
                         "validator.type.validatedHoldsCastValue",
                         "validator.type.nullCastKept",
-                        "validator.type.missingFieldStaysAbsent"));
+                        "validator.type.missingFieldStaysAbsent",
+                        "validator.allowsNull.implicitStillRuns",
+                        "validator.allowsNull.falsyValuesReachRules",
+                        "validator.allowsNull.castNullDoesNotSkip",
+                        "validator.allowsNull.appliesAcrossLists",
+                        "validator.stopsOnFailure.skipsRestOfPath",
+                        "validator.stopsOnFailure.failOnOtherAttributeStops",
+                        "validator.stopsOnFailure.failedCastStopsOnlyItsPath",
+                        "validator.implicit.runsFirstWithInputValue",
+                        "validator.implicit.failureSkipsRestOfPath",
+                        "validator.implicit.runsFirstAcrossLists",
+                        "validator.implicit.typeRuleKeepsItsPlace",
+                        "validator.stopOnFirstFailure.passingRunRunsEverything",
+                        "validator.stopOnFirstFailure.skipsAfterRules",
+                        "validator.casts.castsOtherFieldOnce",
+                        "validator.casts.pathWithoutTypeRuleGivesInput",
+                        "validator.casts.missingAndFailedHaveNoValue",
+                        "validator.casts.allowsNullIsNotCast",
+                        "validator.casts.lastListDecides",
+                        "validator.casts.errorsRecordedAtFieldTurn",
+                        "validator.casts.errorsDiscardedWhenRunStops",
+                        "validator.casts.valuesAreReadOnly",
+                        "validator.casts.pathGrammar",
+                        "validator.casts.neverSetOnTypeRules"));
         cases.add(
                 new BrokenCase<>(
                         "DropsSecondFail",
@@ -95,7 +120,17 @@ final class BrokenInput {
                         new ReferenceFactory(RecordsUnderRuleField::new),
                         "validator.after.errorsCarryRuleNameAndAttribute",
                         "validator.report.failUnderGivenAttribute",
-                        "validator.type.failedCastSkipsListRules"));
+                        "validator.type.failedCastSkipsListRules",
+                        "validator.stopsOnFailure.skipsRestOfPath",
+                        "validator.stopsOnFailure.failOnOtherAttributeStops",
+                        "validator.stopsOnFailure.failedCastStopsOnlyItsPath",
+                        "validator.stopOnFirstFailure.stopsBetweenPaths",
+                        "validator.stopOnFirstFailure.failureOnOtherAttributeStops",
+                        "validator.stopOnFirstFailure.passingRunRunsEverything",
+                        "validator.stopOnFirstFailure.skipsAfterRules",
+                        "validator.casts.castsOtherFieldOnce",
+                        "validator.casts.missingAndFailedHaveNoValue",
+                        "validator.casts.errorsRecordedAtFieldTurn"));
         cases.add(
                 new BrokenCase<>(
                         "KeysByClassName",
@@ -132,7 +167,8 @@ final class BrokenInput {
                         new ReferenceFactory(MissingReachesAll::new),
                         "validator.input.missingOnlyImplicit",
                         "validator.wildcard.nonContainerItemIsMissing",
-                        "validator.path.indexPlainDigitsOnly"));
+                        "validator.path.indexPlainDigitsOnly",
+                        "validator.allowsNull.falsyValuesReachRules"));
         cases.add(
                 new BrokenCase<>(
                         "NullTreatedAsMissing",
@@ -142,7 +178,8 @@ final class BrokenInput {
                 new BrokenCase<>(
                         "DropsFalsy",
                         new ReferenceFactory(DropsFalsy::new),
-                        "validator.input.presentFalsyValuesReachRules"));
+                        "validator.input.presentFalsyValuesReachRules",
+                        "validator.allowsNull.falsyValuesReachRules"));
         cases.add(
                 new BrokenCase<>(
                         "KeepsCallerNested",
@@ -154,7 +191,10 @@ final class BrokenInput {
                         "CoercesValues",
                         new ReferenceFactory(CoercesValues::new),
                         "validator.input.presentFalsyValuesReachRules",
-                        "validator.type.otherRulesGetCastValue"));
+                        "validator.type.otherRulesGetCastValue",
+                        "validator.allowsNull.falsyValuesReachRules",
+                        "validator.implicit.runsFirstWithInputValue",
+                        "validator.casts.castsOtherFieldOnce"));
         cases.add(
                 new BrokenCase<>(
                         "KeysByIdentity",
@@ -665,9 +705,7 @@ final class BrokenInput {
                 if (knownKeys.contains(entry.getKey())) {
                     continue;
                 }
-                for (ValidationRule rule : entry.getValue()) {
-                    runRule(entry.getKey(), rule);
-                }
+                runRuleList(entry.getKey(), entry.getValue());
             }
         }
     }

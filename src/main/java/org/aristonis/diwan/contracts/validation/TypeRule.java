@@ -12,7 +12,8 @@ package org.aristonis.diwan.contracts.validation;
  * exists so a type rule is also a {@link ValidationRule}.
  *
  * <ol>
- *   <li>Cast. {@code cast} returns the value the other rules of the list receive. The cast
+ *   <li>Cast. {@code cast} returns the value the other rules of the list that are not implicit
+ *       receive. The cast
  *       failed when the rule called {@code fail} at least once during {@code cast}, on any
  *       attribute; the return value is then ignored. A null return without a call to
  *       {@code fail} is the cast value: a nullable field.
@@ -21,12 +22,17 @@ package org.aristonis.diwan.contracts.validation;
  *   <li>Same rules as any rule. The presence rules of {@link ValidationRule#implicit()}, the
  *       {@link ValidationRule#ruleName()} text rules and the finished-sentence message rule of
  *       {@link ValidationRule} apply to a type rule unchanged.
- *   <li>Wrappers. A rule that wraps a type rule, for example to make it accept null, change its
- *       message or stop early, must itself implement {@code TypeRule} and return the wrapped
- *       cast; otherwise the validator treats it as a plain rule and does not cast. A wrapper
- *       that accepts null returns null without calling {@code fail}.
+ *   <li>Wrappers. A rule that wraps a type rule, for example to change its message, must itself
+ *       implement {@code TypeRule} and return the wrapped cast; otherwise the validator treats
+ *       it as a plain rule and does not cast. It forwards {@link ValidationRule#implicit()},
+ *       {@link ValidationRule#allowsNull()} and {@link ValidationRule#stopsOnFailure()}.
+ *       Accepting null and stopping early need no wrapper: they are these declarations.
  *   <li>Missing field. A cast reached only because the type rule is implicit can only fail the
  *       field; its value is not added to the result.
+ *   <li>Cast on demand. A {@link CastAwareRule} may ask for the value of a path before the turn
+ *       of its type rule, so {@code cast} is not always called in run order. The validator casts
+ *       one path of one rule list at most once per run. It never calls
+ *       {@link CastAwareRule#setCasts} on a type rule.
  * </ol>
  *
  * <p>Thread safety: as {@link ValidationRule}; a type rule must not keep per-field state across

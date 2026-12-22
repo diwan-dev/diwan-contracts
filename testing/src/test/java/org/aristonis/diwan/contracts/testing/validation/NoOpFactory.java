@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Test-only Factory whose validator runs nothing and never reports a failure.
-// outline: NoOpFactory, make, NoOpValidator, fails, validated, sometimes, after
+// outline: NoOpFactory, make, NoOpValidator, fails, validated, sometimes, after,
+// stopOnFirstFailure
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
@@ -83,6 +84,11 @@ final class NoOpFactory implements Factory {
 
         @Override
         public Validator after(ValidationRule rule) {
+            return this;
+        }
+
+        @Override
+        public Validator stopOnFirstFailure() {
             return this;
         }
 

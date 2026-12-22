@@ -116,7 +116,8 @@ public enum DiwanContractsErrorCode implements ErrorCode {
     VALIDATION_FAILED(ErrorKind.DATA, "fieldCount", "errorCount"),
 
     /**
-     * {@code sometimes} or {@code after} was called on a validator that has already run.
+     * {@code sometimes}, {@code after} or {@code stopOnFirstFailure} was called on a validator
+     * that has already run.
      */
     VALIDATION_ALREADY_RUN(ErrorKind.USAGE),
 
@@ -134,7 +135,8 @@ public enum DiwanContractsErrorCode implements ErrorCode {
     MESSAGE_EMPTY(ErrorKind.USAGE, "key"),
 
     /**
-     * A result call was made while the validation run is in progress.
+     * A result call was made while the validation run is in progress, or after a
+     * {@link VirtualMachineError} ended the run before it finished.
      */
     VALIDATION_RUN_IN_PROGRESS(ErrorKind.USAGE),
 

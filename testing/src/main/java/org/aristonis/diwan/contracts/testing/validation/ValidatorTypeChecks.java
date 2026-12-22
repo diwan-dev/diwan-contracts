@@ -1,8 +1,9 @@
 // --- about start ---
-// desc: The checks of the type rule of a validator: it runs first in its list, a failed cast skips
-//   the other rules of that list, the other rules and the validated data hold the cast value, the
-//   input stays unchanged, a field missing from the input stays out of the result, the last list
-//   in run order keeps its cast, and a list with two type rules is refused.
+// desc: The checks of the type rule of a validator: it runs before the rules of its list that are
+//   not implicit, a failed cast skips the other rules of that list, those rules and the validated
+//   data hold the cast value, the input stays unchanged, a field missing from the input stays out
+//   of the result, the last list in run order keeps its cast, and a list with two type rules is
+//   refused.
 // outline: ValidatorTypeChecks, of, runsFirst, failedCastSkipsListRules, otherRulesGetCastValue,
 //   validatedHoldsCastValue, inputUnchanged, nullCastKept, duplicateRejectedAtMake,
 //   duplicateRejectedAtSometimes, missingFieldStaysAbsent, lastListCastWins
@@ -30,11 +31,12 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
 
 /**
  * The checks of the type rule: a rule that casts the input of a field to the type the other rules
- * of its list check. The type rule runs first in its list, a failed cast skips the other rules of
- * that list at that path only, the other rules and the validated data hold the cast value, and the
- * input stays as it was given. A field missing from the input stays out of the result even when an
- * implicit type rule ran for it, and when two lists reach one path the cast of the last list wins.
- * A list with two type rules is refused by {@code make} and by {@code sometimes}.
+ * of its list check. The type rule runs before the other rules of its list that are not implicit,
+ * a failed cast skips the other rules of that list at that path only, those rules and the
+ * validated data hold the cast value, and the input stays as it was given. A field missing from
+ * the input stays out of the result even when an implicit type rule ran for it, and when two lists
+ * reach one path the cast of the last list wins. A list with two type rules is refused by
+ * {@code make} and by {@code sometimes}.
  *
  * <p>Check names have the shape {@code validator.type.<rule>} and never change once shipped. Every
  * check builds its own validator from the factory, so no check depends on another.

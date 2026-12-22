@@ -63,20 +63,27 @@ final class BrokenType {
                 new BrokenCase<>(
                         "FailedCastDoesNotSkip",
                         new ReferenceFactory(FailedCastDoesNotSkip::new),
-                        "validator.type.failedCastSkipsListRules"));
+                        "validator.type.failedCastSkipsListRules",
+                        "validator.stopOnFirstFailure.stopsBetweenPaths"));
         cases.add(
                 new BrokenCase<>(
                         "OtherRulesGetInput",
                         new ReferenceFactory(OtherRulesGetInput::new),
                         "validator.type.otherRulesGetCastValue",
-                        "validator.type.nullCastKept"));
+                        "validator.type.nullCastKept",
+                        "validator.allowsNull.castNullDoesNotSkip",
+                        "validator.implicit.runsFirstWithInputValue",
+                        "validator.implicit.typeRuleKeepsItsPlace",
+                        "validator.casts.castsOtherFieldOnce"));
         cases.add(
                 new BrokenCase<>(
                         "ValidatedHoldsInput",
                         new ReferenceFactory(ValidatedHoldsInput::new),
                         "validator.type.validatedHoldsCastValue",
                         "validator.type.nullCastKept",
-                        "validator.type.lastListCastWins"));
+                        "validator.type.lastListCastWins",
+                        "validator.allowsNull.implicitStillRuns",
+                        "validator.casts.missingAndFailedHaveNoValue"));
         cases.add(
                 new BrokenCase<>(
                         "WritesCastIntoInput",
@@ -87,7 +94,8 @@ final class BrokenType {
                 new BrokenCase<>(
                         "DropsNullCast",
                         new ReferenceFactory(DropsNullCast::new),
-                        "validator.type.nullCastKept"));
+                        "validator.type.nullCastKept",
+                        "validator.casts.missingAndFailedHaveNoValue"));
         cases.add(
                 new BrokenCase<>(
                         "NoDuplicateCheckAtMake",
@@ -102,7 +110,8 @@ final class BrokenType {
                 new BrokenCase<>(
                         "AbsentCastKept",
                         new ReferenceFactory(AbsentCastKept::new),
-                        "validator.type.missingFieldStaysAbsent"));
+                        "validator.type.missingFieldStaysAbsent",
+                        "validator.casts.missingAndFailedHaveNoValue"));
         cases.add(
                 new BrokenCase<>(
                         "FirstListCastWins",
@@ -119,32 +128,14 @@ final class BrokenType {
         }
 
         @Override
-        protected void runRuleList(String ruleKey, List<ValidationRule> rules) {
-            TypeRule<?> typeRule = null;
+        protected List<ValidationRule> orderAtPath(List<ValidationRule> rules) {
+            List<ValidationRule> ordered = new ArrayList<>();
             for (ValidationRule rule : rules) {
-                if (rule instanceof TypeRule<?>) {
-                    typeRule = (TypeRule<?>) rule;
+                if (rule instanceof TypeRule<?> || !rule.implicit()) {
+                    ordered.add(rule);
                 }
             }
-            if (typeRule == null) {
-                super.runRuleList(ruleKey, rules);
-                return;
-            }
-            Map<String, Object> listCasts = new LinkedHashMap<>();
-            Set<String> failedPaths = new LinkedHashSet<>();
-            for (ValidationRule rule : rules) {
-                for (String path : expand(ruleKey)) {
-                    if (rule == typeRule) {
-                        castAtPath(path, typeRule, listCasts, failedPaths);
-                    } else if (failedPaths.contains(path)) {
-                        continue;
-                    } else if (listCasts.containsKey(path)) {
-                        runCastAtPath(path, rule, listCasts.get(path));
-                    } else {
-                        runAtPath(path, rule);
-                    }
-                }
-            }
+            return ordered;
         }
     }
 

@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Test helpers for dotted data paths, list indexes, kept-list writes and map copies.
-// outline: deepCopy, deepCopyMap, unmodifiableDeep, present, lookup, expand, indexOf, put, settle
+// outline: deepCopy, deepCopyMap, unmodifiableDeep, freeze, isConcrete, present, lookup, expand,
+// indexOf, put, settle
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -78,14 +79,21 @@ public final class ReferencePaths {
     @SuppressWarnings("unchecked")
     public static Map<String, Object> unmodifiableDeep(Map<String, Object> data) {
         Objects.requireNonNull(data, "data");
-        return (Map<String, Object>) freeze(data);
+        return (Map<String, Object>) freeze(deepCopy(data));
     }
 
-    private static Object freeze(Object value) {
+    /**
+     * Copies a value into unmodifiable maps and lists, keys and order kept; other values are
+     * shared.
+     *
+     * @param value the value to copy, may be null
+     * @return the unmodifiable copy, null when the value is null
+     */
+    static Object freeze(Object value) {
         if (value instanceof Map<?, ?>) {
-            Map<String, Object> copy = new LinkedHashMap<>();
+            Map<Object, Object> copy = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
-                copy.put(String.valueOf(entry.getKey()), freeze(entry.getValue()));
+                copy.put(entry.getKey(), freeze(entry.getValue()));
             }
             return Collections.unmodifiableMap(copy);
         }
@@ -97,6 +105,23 @@ public final class ReferencePaths {
             return Collections.unmodifiableList(copy);
         }
         return value;
+    }
+
+    /**
+     * Tells whether a path names one field: no empty segment, a trailing dot included, and no
+     * {@code *} segment.
+     *
+     * @param path the dotted path
+     * @return true when the path is concrete
+     */
+    static boolean isConcrete(String path) {
+        // The limit keeps trailing empty segments, which split drops by default.
+        for (String segment : path.split(SEPARATOR_REGEX, -1)) {
+            if (segment.isEmpty() || WILDCARD.equals(segment)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

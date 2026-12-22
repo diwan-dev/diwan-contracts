@@ -91,13 +91,17 @@ final class BrokenResult {
                         "KeepsAllInput",
                         new ReferenceFactory(KeepsAllInput::new),
                         "validator.validated.onlyOwnRuleKeys",
-                        "validator.type.nullCastKept"));
+                        "validator.type.nullCastKept",
+                        "validator.casts.missingAndFailedHaveNoValue"));
         cases.add(
                 new BrokenCase<>(
                         "DropsNull",
                         new ReferenceFactory(DropsNull::new),
                         "validator.validated.nestingNullAndMissing",
-                        "validator.type.nullCastKept"));
+                        "validator.type.nullCastKept",
+                        "validator.allowsNull.appliesAcrossLists",
+                        "validator.casts.missingAndFailedHaveNoValue",
+                        "validator.casts.allowsNullIsNotCast"));
         cases.add(
                 new BrokenCase<>(
                         "OrderDependentMerge",
@@ -105,7 +109,9 @@ final class BrokenResult {
                         "validator.validated.parentAndChildInEitherOrder",
                         "validator.type.validatedHoldsCastValue",
                         "validator.type.nullCastKept",
-                        "validator.type.lastListCastWins"));
+                        "validator.type.lastListCastWins",
+                        "validator.allowsNull.implicitStillRuns",
+                        "validator.casts.missingAndFailedHaveNoValue"));
         cases.add(
                 new BrokenCase<>(
                         "KeepsUncheckedChildren",
@@ -114,7 +120,9 @@ final class BrokenResult {
                         "validator.validated.parentAndChildInEitherOrder",
                         "validator.type.validatedHoldsCastValue",
                         "validator.type.nullCastKept",
-                        "validator.type.lastListCastWins"));
+                        "validator.type.lastListCastWins",
+                        "validator.allowsNull.implicitStillRuns",
+                        "validator.casts.missingAndFailedHaveNoValue"));
         cases.add(
                 new BrokenCase<>(
                         "ReturnsPartial",
@@ -124,7 +132,9 @@ final class BrokenResult {
                         "validator.leak.fullTraceAndFieldPath",
                         "validator.type.validatedHoldsCastValue",
                         "validator.type.nullCastKept",
-                        "validator.type.lastListCastWins"));
+                        "validator.type.lastListCastWins",
+                        "validator.allowsNull.implicitStillRuns",
+                        "validator.casts.missingAndFailedHaveNoValue"));
         cases.add(
                 new BrokenCase<>(
                         "ListBecomesMap",
@@ -132,14 +142,18 @@ final class BrokenResult {
                         "validator.validated.listStaysList",
                         "validator.type.validatedHoldsCastValue",
                         "validator.type.nullCastKept",
-                        "validator.type.lastListCastWins"));
+                        "validator.type.lastListCastWins",
+                        "validator.allowsNull.implicitStillRuns",
+                        "validator.allowsNull.appliesAcrossLists",
+                        "validator.casts.missingAndFailedHaveNoValue"));
         cases.add(
                 new BrokenCase<>(
                         "SortsKeys",
                         new ReferenceFactory(SortsKeys::new),
                         "validator.order.errorsFailedBagInRecordedOrder",
                         "validator.wildcard.mapValuesAndListOrder",
-                        "validator.type.failedCastSkipsListRules"));
+                        "validator.type.failedCastSkipsListRules",
+                        "validator.stopsOnFailure.skipsRestOfPath"));
         cases.add(
                 new BrokenCase<>(
                         "CopiesRule",

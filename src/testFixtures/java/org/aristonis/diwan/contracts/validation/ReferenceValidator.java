@@ -1,8 +1,11 @@
 // --- about start ---
-// desc: Test-only Validator that runs its rules once, type rules first, in overridable steps.
-// outline: ReferenceValidator, run, runRuleList, castAtPath, callTypeRule, recordCast,
-// runCastAtPath, valueForRule, validatedValue, checkOneTypeRule, requireOneTypeRule, runRule,
-// runAtPath, callFieldRule, callAfterRule, sneaky, CountingSink
+// desc: Test-only Validator that runs its rules once, path by path, in overridable steps.
+// outline: ReferenceValidator, stopOnFirstFailure, run, runRuleList, runListAtPath,
+// runImplicitFirst, declaringRules, orderAtPath, skipsNull, noteFailure, isStopped, stopsRun,
+// castAtPath, callTypeRule, recordCast, runCastAtPath, valueForRule, validatedValue,
+// checkOneTypeRule, requireOneTypeRule, runAtPath, callFieldRule, callAfterRule, runAfterRules,
+// recordFailure, attachCasts, castHas, castGet, namesPath, typeListFor, listsAt,
+// isTypeRuleCalled, viewValue, rethrowCastFault, View
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -10,11 +13,14 @@ import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import org.aristonis.diwan.contracts.support.InMemoryMessageBag;
@@ -26,7 +32,7 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationTypeRuleDuplicateException;
 
 /**
- * A reference {@link Validator} used only by tests: the first result call runs every rule once.
+ * A reference {@link Validator} used only by tests: the first result call runs the rules once.
  *
  * <p>The class is not final so that a test can build a validator with one defect: each step of
  * a run is a protected method, and a subclass overrides the one it breaks. The default of
@@ -44,6 +50,15 @@ public class ReferenceValidator implements Validator {
     private final Map<String, List<ValidationRule>> failed = new LinkedHashMap<>();
     private final Map<String, Object> casts = new LinkedHashMap<>();
     private final InMemoryMessageBag bag = new InMemoryMessageBag();
+    private final Set<String> implicitDonePaths = new HashSet<>();
+    private final Set<String> stoppingPaths = new HashSet<>();
+    private final Set<String> stoppedPaths = new HashSet<>();
+    private final ReferenceCast castRun = new ReferenceCast();
+    private final CastValues view = new View();
+    // The list whose turn is running: castAtPath has no list parameter.
+    private List<ValidationRule> currentList;
+    private Map<String, List<List<ValidationRule>>> listsByPath;
+    private boolean stopRequested;
     private boolean ran;
     private boolean running;
     private Throwable failure;
@@ -168,6 +183,15 @@ public class ReferenceValidator implements Validator {
     }
 
     @Override
+    public Validator stopOnFirstFailure() {
+        if (ran) {
+            throw new DiwanContractsValidationAlreadyRunException();
+        }
+        stopRequested = true;
+        return this;
+    }
+
+    @Override
     public ValidationErrors errors() {
         run();
         return ReferenceErrors.of(recorded);
@@ -198,13 +222,19 @@ public class ReferenceValidator implements Validator {
                 runRuleList(entry.getKey(), entry.getValue());
             }
             runAfterRules();
-        } catch (VirtualMachineError fatal) {
-            throw fatal;
-        } catch (Throwable thrown) {
-            failure = thrown;
-            throw sneaky(thrown);
-        } finally {
             running = false;
+        } catch (Throwable thrown) {
+            // A cast fault replaces what a rule threw after catching it, but never hides a
+            // VirtualMachineError thrown now.
+            Throwable fault = castRun.fault();
+            Throwable ending =
+                    fault == null || thrown instanceof VirtualMachineError ? thrown : fault;
+            if (!(ending instanceof VirtualMachineError)) {
+                failure = ending;
+                running = false;
+            }
+            // After a VirtualMachineError the run stays unfinished, so no later call reports it.
+            throw sneaky(ending);
         }
     }
 
@@ -220,9 +250,12 @@ public class ReferenceValidator implements Validator {
         pending.clear();
     }
 
-    /** Runs the after rules against the whole data. */
+    /** Runs the after rules against the whole data, until the run stops. */
     protected void runAfterRules() {
         for (ValidationRule rule : afterRules) {
+            if (stopsRun()) {
+                return;
+            }
             callAfterRule(rule, data, new Sink("", rule));
         }
     }
@@ -256,51 +289,191 @@ public class ReferenceValidator implements Validator {
     }
 
     /**
-     * Runs one rule list: the type rule first at every path, then the other rules in list order.
+     * Runs one rule list, one concrete path after the other, until the run stops.
      *
      * @param ruleKey the rule key the list belongs to
      * @param rules the rules of the list
      */
     protected void runRuleList(String ruleKey, List<ValidationRule> rules) {
-        TypeRule<?> typeRule = null;
-        for (ValidationRule rule : rules) {
-            if (rule instanceof TypeRule<?>) {
-                typeRule = (TypeRule<?>) rule;
+        for (String path : expand(ruleKey)) {
+            if (stopsRun()) {
+                return;
             }
+            runListAtPath(path, rules);
         }
-        if (typeRule == null) {
-            for (ValidationRule rule : rules) {
-                runRule(ruleKey, rule);
-            }
+    }
+
+    /**
+     * Runs one rule list at one concrete path, preceded on the first visit by the implicit rules
+     * of the path.
+     *
+     * @param path the concrete data path
+     * @param rules the rules of the list
+     */
+    protected void runListAtPath(String path, List<ValidationRule> rules) {
+        if (isStopped(path)) {
+            return;
+        }
+        currentList = rules;
+        // The declarations are read before any rule of the path can fail.
+        if (declaringRules(path, rules).stream().anyMatch(ValidationRule::stopsOnFailure)) {
+            stoppingPaths.add(path);
+        }
+        runImplicitFirst(path, rules);
+        if (isStopped(path)) {
             return;
         }
         Map<String, Object> listCasts = new LinkedHashMap<>();
         Set<String> failedPaths = new LinkedHashSet<>();
-        for (String path : expand(ruleKey)) {
-            castAtPath(path, typeRule, listCasts, failedPaths);
-        }
-        for (ValidationRule rule : rules) {
-            if (rule == typeRule) {
-                continue;
-            }
-            for (String path : expand(ruleKey)) {
-                if (failedPaths.contains(path)) {
-                    continue;
+        if (skipsNull(path, rules)) {
+            for (ValidationRule rule : rules) {
+                if (rule instanceof TypeRule<?> && rule.implicit()) {
+                    castAtPath(path, (TypeRule<?>) rule, listCasts, failedPaths);
                 }
-                if (listCasts.containsKey(path)) {
-                    runCastAtPath(path, rule, listCasts.get(path));
-                } else {
-                    runAtPath(path, rule);
+            }
+            return;
+        }
+        for (ValidationRule rule : orderAtPath(rules)) {
+            if (rule instanceof TypeRule<?>) {
+                castAtPath(path, (TypeRule<?>) rule, listCasts, failedPaths);
+            } else if (listCasts.containsKey(path)) {
+                runCastAtPath(path, rule, listCasts.get(path));
+            } else {
+                runAtPath(path, rule);
+            }
+            if (failedPaths.contains(path) || isStopped(path)) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Runs, on the first visit of a path only, the implicit rules that are not type rules, from
+     * every list that reaches the path, until one of them stops it.
+     *
+     * @param path the concrete data path
+     * @param rules the rules of the list that reached the path
+     */
+    protected void runImplicitFirst(String path, List<ValidationRule> rules) {
+        if (!implicitDonePaths.add(path)) {
+            return;
+        }
+        for (ValidationRule rule : declaringRules(path, rules)) {
+            if (rule.implicit() && !(rule instanceof TypeRule<?>)) {
+                runAtPath(path, rule);
+                if (isStopped(path)) {
+                    return;
                 }
             }
         }
     }
 
     /**
+     * Collects the rules of every list that reaches a path, in run order. A current list that the
+     * run list did not hold when the paths were first indexed comes last.
+     *
+     * @param path the concrete data path
+     * @param currentList the list being run
+     * @return the rules, one entry for each place in a list
+     */
+    protected List<ValidationRule> declaringRules(String path, List<ValidationRule> currentList) {
+        List<ValidationRule> rules = new ArrayList<>();
+        boolean isIndexed = false;
+        for (List<ValidationRule> list : listsByPath().getOrDefault(path,
+                Collections.emptyList())) {
+            isIndexed |= list == currentList;
+            rules.addAll(list);
+        }
+        if (!isIndexed) {
+            rules.addAll(currentList);
+        }
+        return rules;
+    }
+
+    // Built on first use, not at construction: the sometimes lists join the run list only when
+    // the run starts, and a key is expanded against the data rather than matched as a pattern.
+    private Map<String, List<List<ValidationRule>>> listsByPath() {
+        if (listsByPath == null) {
+            listsByPath = new HashMap<>();
+            for (Map.Entry<String, List<ValidationRule>> entry : runList) {
+                for (String path : expand(entry.getKey())) {
+                    listsByPath.computeIfAbsent(path, key -> new ArrayList<>())
+                            .add(entry.getValue());
+                }
+            }
+        }
+        return listsByPath;
+    }
+
+    /**
+     * Picks the rules of a list that run at a path after the implicit rules, in call order.
+     *
+     * @param rules the rules of the list
+     * @return the type rule first, then the other rules that are not implicit in list order
+     */
+    protected List<ValidationRule> orderAtPath(List<ValidationRule> rules) {
+        List<ValidationRule> ordered = new ArrayList<>();
+        for (ValidationRule rule : rules) {
+            if (rule instanceof TypeRule<?>) {
+                ordered.add(0, rule);
+            } else if (!rule.implicit()) {
+                ordered.add(rule);
+            }
+        }
+        return ordered;
+    }
+
+    /**
+     * Tells whether only the implicit rules of a path run, because its value is an allowed null.
+     *
+     * @param path the concrete data path
+     * @param rules the rules of the list being run
+     * @return true if the value is present and null and a rule of the path allows null
+     */
+    protected boolean skipsNull(String path, List<ValidationRule> rules) {
+        return present(path) && lookup(path) == null
+                && declaringRules(path, rules).stream().anyMatch(ValidationRule::allowsNull);
+    }
+
+    /**
+     * Stops the path when a failure there ends it: the failing rule is implicit, or a rule of
+     * the path declares that it stops on failure.
+     *
+     * @param path the path the failing rule runs at
+     * @param attribute the attribute the failure is reported under, which may differ from the path
+     * @param rule the failing rule
+     */
+    protected void noteFailure(String path, String attribute, ValidationRule rule) {
+        if (rule.implicit() || stoppingPaths.contains(path)) {
+            stoppedPaths.add(path);
+        }
+    }
+
+    /**
+     * Tells whether the remaining rules of a path are skipped.
+     *
+     * @param path the concrete data path
+     * @return true once a failure has stopped the path
+     */
+    protected boolean isStopped(String path) {
+        return stoppedPaths.contains(path);
+    }
+
+    /**
+     * Tells whether no further path, list or after rule runs.
+     *
+     * @return true once a failure is recorded and {@link #stopOnFirstFailure()} was called
+     */
+    protected boolean stopsRun() {
+        return stopRequested && !recorded.isEmpty();
+    }
+
+    /**
      * Casts the value at one path, skipping an absent path unless the type rule is implicit.
      *
-     * <p>A cast that did not fail goes into {@code listCasts} and is recorded for the result; a
-     * cast during which {@code fail} was called goes into {@code failedPaths}.
+     * <p>A cast already made on demand is not repeated. Its held failures are recorded now. A
+     * cast that did not fail goes into {@code listCasts} and is recorded for the result; a cast
+     * during which {@code fail} was called goes into {@code failedPaths}.
      *
      * @param path the concrete data path
      * @param rule the type rule of the list
@@ -313,15 +486,27 @@ public class ReferenceValidator implements Validator {
         if (!isPresent && !rule.implicit()) {
             return;
         }
-        Object value = isPresent ? lookup(path) : null;
-        CountingSink sink = new CountingSink(new Sink(path, rule));
-        Object cast = callTypeRule(rule, path, value, sink);
-        if (sink.count > 0) {
+        ReferenceCast.Outcome outcome = castOnce(currentList, path, rule);
+        outcome.replay(new Sink(path, rule));
+        if (outcome.failed()) {
             failedPaths.add(path);
             return;
         }
-        listCasts.put(path, cast);
-        recordCast(path, cast);
+        listCasts.put(path, outcome.value());
+        recordCast(path, outcome.value());
+    }
+
+    // The one place that casts, for a turn and on demand, so a list casts a path only once.
+    private ReferenceCast.Outcome castOnce(List<ValidationRule> list, String path,
+            TypeRule<?> rule) {
+        ReferenceCast.Outcome outcome = castRun.stored(list, path);
+        if (outcome == null) {
+            Object value = present(path) ? lookup(path) : null;
+            outcome = new ReferenceCast.Outcome(path);
+            outcome.value(callTypeRule(rule, path, value, outcome));
+            castRun.store(list, path, outcome);
+        }
+        return outcome;
     }
 
     /**
@@ -384,13 +569,6 @@ public class ReferenceValidator implements Validator {
         return casts.containsKey(path) ? casts.get(path) : lookup(path);
     }
 
-    /** Runs one rule at every path its key expands to. */
-    protected void runRule(String ruleKey, ValidationRule rule) {
-        for (String path : expand(ruleKey)) {
-            runAtPath(path, rule);
-        }
-    }
-
     /** Runs one rule at one path, skipping an absent path unless the rule is implicit. */
     protected void runAtPath(String path, ValidationRule rule) {
         boolean isPresent = present(path);
@@ -416,25 +594,134 @@ public class ReferenceValidator implements Validator {
         return ReferencePaths.lookup(data, path);
     }
 
-    /** Calls a field rule. */
+    /** Calls a field rule, then ends the run if a cast it asked for threw. */
     protected void callFieldRule(ValidationRule rule, String path, Object value,
             Failures failures) {
         callAware(rule);
         rule.validate(path, value, failures);
+        rethrowCastFault();
     }
 
-    /** Calls an after rule. */
+    /** Calls an after rule, then ends the run if a cast it asked for threw. */
     protected void callAfterRule(ValidationRule rule, Object value, Failures failures) {
         callAware(rule);
         rule.validate("", value, failures);
+        rethrowCastFault();
     }
 
     private void callAware(ValidationRule rule) {
-        if (rule instanceof ValidatorAwareRule) {
-            ((ValidatorAwareRule) rule).setValidator(this);
-        }
         if (rule instanceof DataAwareRule) {
             ((DataAwareRule) rule).setData(data);
+        }
+        attachCasts(rule);
+    }
+
+    /** Gives a cast-aware rule the view of the cast values; a type rule never gets it. */
+    protected void attachCasts(ValidationRule rule) {
+        if (rule instanceof CastAwareRule && !(rule instanceof TypeRule<?>)) {
+            ((CastAwareRule) rule).setCasts(view);
+        }
+    }
+
+    /**
+     * Answers {@link CastValues#has}, casting the field if its type rule has not run.
+     *
+     * @param path the concrete field path
+     * @return false if the path names no present field or its cast failed; true otherwise
+     * @throws NullPointerException if {@code path} is null
+     */
+    protected boolean castHas(String path) {
+        Objects.requireNonNull(path, "path");
+        rethrowCastFault();
+        if (!namesPath(path) || !present(path)) {
+            return false;
+        }
+        Optional<List<ValidationRule>> list = typeListFor(path);
+        return !list.isPresent() || !castOnDemand(list.get(), path).failed();
+    }
+
+    /**
+     * Answers {@link CastValues#get}, casting the field if its type rule has not run.
+     *
+     * @param path the concrete field path
+     * @return the cast value, or the input value when no type rule is called for the path; null
+     *     when {@link #castHas} is false
+     * @throws NullPointerException if {@code path} is null
+     */
+    protected Object castGet(String path) {
+        Objects.requireNonNull(path, "path");
+        rethrowCastFault();
+        if (!namesPath(path) || !present(path)) {
+            return null;
+        }
+        Optional<List<ValidationRule>> list = typeListFor(path);
+        if (!list.isPresent()) {
+            return viewValue(lookup(path));
+        }
+        ReferenceCast.Outcome outcome = castOnDemand(list.get(), path);
+        return outcome.failed() ? null : viewValue(outcome.value());
+    }
+
+    private ReferenceCast.Outcome castOnDemand(List<ValidationRule> list, String path) {
+        TypeRule<?> type = null;
+        for (ValidationRule rule : list) {
+            if (rule instanceof TypeRule<?>) {
+                type = (TypeRule<?>) rule;
+            }
+        }
+        try {
+            return castOnce(list, path, type);
+        } catch (Throwable thrown) {
+            // Kept because the asking rule may catch it, and the run must still end with it.
+            castRun.noteFault(thrown);
+            throw sneaky(thrown);
+        }
+    }
+
+    /** Reports whether a path asked through the view names one field. */
+    protected boolean namesPath(String path) {
+        return ReferencePaths.isConcrete(path);
+    }
+
+    /**
+     * Picks the list whose cast the view gives at a path.
+     *
+     * @param path the concrete data path
+     * @return the last list in run order with a type rule that is called for the value, empty
+     *     when there is none
+     */
+    protected Optional<List<ValidationRule>> typeListFor(String path) {
+        List<List<ValidationRule>> lists = listsAt(path);
+        for (int i = lists.size() - 1; i >= 0; i--) {
+            for (ValidationRule rule : lists.get(i)) {
+                if (rule instanceof TypeRule<?> && isTypeRuleCalled(path, (TypeRule<?>) rule)) {
+                    return Optional.of(lists.get(i));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Returns the rule lists that reach a path, in run order. */
+    protected List<List<ValidationRule>> listsAt(String path) {
+        return Collections.unmodifiableList(
+                listsByPath().getOrDefault(path, Collections.emptyList()));
+    }
+
+    /** Reports whether a type rule is called for the value at a path: an allowed null is not. */
+    protected boolean isTypeRuleCalled(String path, TypeRule<?> rule) {
+        return rule.implicit() || !skipsNull(path, Collections.emptyList());
+    }
+
+    /** Picks what the view returns for a value: a copy with unmodifiable maps and lists. */
+    protected Object viewValue(Object value) {
+        return ReferencePaths.freeze(value);
+    }
+
+    /** Throws again the first throw of a cast made on demand, if there is one. */
+    protected void rethrowCastFault() {
+        if (castRun.fault() != null) {
+            throw sneaky(castRun.fault());
         }
     }
 
@@ -462,29 +749,6 @@ public class ReferenceValidator implements Validator {
         return false;
     }
 
-    /** Counts the failures that pass through to the sink it wraps. */
-    private static final class CountingSink implements Failures {
-
-        private final Failures inner;
-        private int count;
-
-        CountingSink(Failures inner) {
-            this.inner = inner;
-        }
-
-        @Override
-        public void fail(String message) {
-            count++;
-            inner.fail(message);
-        }
-
-        @Override
-        public void fail(String attribute, String message) {
-            count++;
-            inner.fail(attribute, message);
-        }
-    }
-
     /** The sink one rule call reports to; a failure without an attribute goes to its path. */
     private final class Sink implements Failures {
 
@@ -498,12 +762,27 @@ public class ReferenceValidator implements Validator {
 
         @Override
         public void fail(String message) {
-            recordFailure(path, message, rule);
+            fail(path, message);
         }
 
         @Override
         public void fail(String attribute, String message) {
             recordFailure(attribute, message, rule);
+            noteFailure(path, attribute, rule);
+        }
+    }
+
+    /** The view given to a cast-aware rule; each call goes to an overridable step. */
+    private final class View implements CastValues {
+
+        @Override
+        public boolean has(String path) {
+            return castHas(path);
+        }
+
+        @Override
+        public Object get(String path) {
+            return castGet(path);
         }
     }
 }
