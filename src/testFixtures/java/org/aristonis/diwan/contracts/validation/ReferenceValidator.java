@@ -4,8 +4,8 @@
 // runImplicitFirst, declaringRules, orderAtPath, skipsNull, noteFailure, isStopped, stopsRun,
 // castAtPath, callTypeRule, recordCast, runCastAtPath, valueForRule, validatedValue,
 // checkOneTypeRule, requireOneTypeRule, runAtPath, callFieldRule, callMissingRule, callAfterRule,
-// runAfterRules, recordFailure, attachCasts, castHas, castGet, namesPath, typeListFor, listsAt,
-// isTypeRuleCalled, viewValue, rethrowCastFault, View
+// runAfterRules, recordFailure, castHas, castGet, namesPath, typeListFor, listsAt,
+// isTypeRuleCalled, viewValue, rethrowCastFault
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -40,9 +40,8 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *
  * <p>Thread safety: not thread safe; a test owns one instance.
  */
-public class ReferenceValidator implements Validator {
+public class ReferenceValidator extends ReferenceRuleViews implements Validator {
 
-    private final Map<String, Object> data;
     private final List<Map.Entry<String, List<ValidationRule>>> runList = new ArrayList<>();
     private final List<Map.Entry<String, List<ValidationRule>>> pending = new ArrayList<>();
     private final List<ValidationRule> afterRules = new ArrayList<>();
@@ -54,7 +53,6 @@ public class ReferenceValidator implements Validator {
     private final Set<String> stoppingPaths = new HashSet<>();
     private final Set<String> stoppedPaths = new HashSet<>();
     private final ReferenceCast castRun = new ReferenceCast();
-    private final CastValues view = new View();
     // The list whose turn is running: castAtPath has no list parameter.
     private List<ValidationRule> currentList;
     private Map<String, List<List<ValidationRule>>> listsByPath;
@@ -71,7 +69,7 @@ public class ReferenceValidator implements Validator {
      */
     protected ReferenceValidator(Map<String, Object> data,
             Map<String, List<ValidationRule>> rules) {
-        this.data = ReferencePaths.unmodifiableDeep(data);
+        super(ReferencePaths.unmodifiableDeep(data), ReferencePaths.freeze(data));
         runList.addAll(rules.entrySet());
     }
 
@@ -295,11 +293,14 @@ public class ReferenceValidator implements Validator {
      * @param rules the rules of the list
      */
     protected void runRuleList(String ruleKey, List<ValidationRule> rules) {
-        for (String path : expand(ruleKey)) {
+        List<String> paths = expand(ruleKey);
+        List<List<Segment>> items = starItems(ruleKey);
+        for (int i = 0; i < paths.size(); i++) {
             if (stopsRun()) {
                 return;
             }
-            runListAtPath(path, rules);
+            currentItems = itemsAt(items, i);
+            runListAtPath(paths.get(i), rules);
         }
     }
 
@@ -358,14 +359,22 @@ public class ReferenceValidator implements Validator {
         if (!implicitDonePaths.add(path)) {
             return;
         }
-        for (ValidationRule rule : declaringRules(path, rules)) {
+        List<Segment> ownItems = currentItems;
+        List<ValidationRule> declared = declaringRules(path, rules);
+        List<List<Segment>> items = declaringItems(path, rules,
+                listsByPath().getOrDefault(path, Collections.emptyList()));
+        for (int i = 0; i < declared.size(); i++) {
+            ValidationRule rule = declared.get(i);
             if (rule.implicit() && !(rule instanceof TypeRule<?>)) {
+                // A rule of another list takes its stars from that list's rule key.
+                currentItems = itemsAt(items, i);
                 runAtPath(path, rule);
                 if (isStopped(path)) {
                     return;
                 }
             }
         }
+        currentItems = ownItems;
     }
 
     /**
@@ -396,9 +405,12 @@ public class ReferenceValidator implements Validator {
         if (listsByPath == null) {
             listsByPath = new HashMap<>();
             for (Map.Entry<String, List<ValidationRule>> entry : runList) {
-                for (String path : expand(entry.getKey())) {
-                    listsByPath.computeIfAbsent(path, key -> new ArrayList<>())
+                List<String> paths = expand(entry.getKey());
+                List<List<Segment>> items = starItems(entry.getKey());
+                for (int i = 0; i < paths.size(); i++) {
+                    listsByPath.computeIfAbsent(paths.get(i), key -> new ArrayList<>())
                             .add(entry.getValue());
+                    noteItems(paths.get(i), itemsAt(items, i));
                 }
             }
         }
@@ -580,7 +592,7 @@ public class ReferenceValidator implements Validator {
 
     /** Expands a rule key into the concrete data paths. */
     protected List<String> expand(String ruleKey) {
-        return ReferencePaths.expand(data, ruleKey);
+        return ReferencePaths.expand(input, ruleKey);
     }
 
     /** Reports whether the data holds a value at the path. */
@@ -597,36 +609,24 @@ public class ReferenceValidator implements Validator {
     protected void callFieldRule(ValidationRule rule, String path, Object value,
             Failures failures) {
         callAware(rule);
-        rule.validate(path, value, failures);
+        callWithValue(rule, path, value, failures);
         rethrowCastFault();
     }
 
     /** Calls a rule for an absent path, then ends the run if a cast it asked for threw. */
     protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
         callAware(rule);
-        rule.validateMissing(path, failures);
+        callWithoutValue(rule, path, failures);
         rethrowCastFault();
     }
 
     /** Calls an after rule, then ends the run if a cast it asked for threw. */
     protected void callAfterRule(ValidationRule rule, Object value, Failures failures) {
+        // An after rule has no rule key, so no star stands for anything.
+        currentItems = Collections.emptyList();
         callAware(rule);
-        rule.validate("", value, failures);
+        callWithValue(rule, "", value, failures);
         rethrowCastFault();
-    }
-
-    private void callAware(ValidationRule rule) {
-        if (rule instanceof DataAwareRule) {
-            ((DataAwareRule) rule).setData(data);
-        }
-        attachCasts(rule);
-    }
-
-    /** Gives a cast-aware rule the view of the cast values; a type rule never gets it. */
-    protected void attachCasts(ValidationRule rule) {
-        if (rule instanceof CastAwareRule && !(rule instanceof TypeRule<?>)) {
-            ((CastAwareRule) rule).setCasts(view);
-        }
     }
 
     /**
@@ -636,6 +636,7 @@ public class ReferenceValidator implements Validator {
      * @return false if the path names no present field or its cast failed; true otherwise
      * @throws NullPointerException if {@code path} is null
      */
+    @Override
     protected boolean castHas(String path) {
         Objects.requireNonNull(path, "path");
         rethrowCastFault();
@@ -654,6 +655,7 @@ public class ReferenceValidator implements Validator {
      *     when {@link #castHas} is false
      * @throws NullPointerException if {@code path} is null
      */
+    @Override
     protected Object castGet(String path) {
         Objects.requireNonNull(path, "path");
         rethrowCastFault();
@@ -775,20 +777,6 @@ public class ReferenceValidator implements Validator {
         public void fail(String attribute, String message) {
             recordFailure(attribute, message, rule);
             noteFailure(path, attribute, rule);
-        }
-    }
-
-    /** The view given to a cast-aware rule; each call goes to an overridable step. */
-    private final class View implements CastValues {
-
-        @Override
-        public boolean has(String path) {
-            return castHas(path);
-        }
-
-        @Override
-        public Object get(String path) {
-            return castGet(path);
         }
     }
 }

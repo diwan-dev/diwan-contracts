@@ -111,7 +111,8 @@ final class BrokenResult {
                         "validator.type.nullCastKept",
                         "validator.type.lastListCastWins",
                         "validator.allowsNull.implicitStillRuns",
-                        "validator.casts.missingAndFailedHaveNoValue"));
+                        "validator.casts.missingAndFailedHaveNoValue",
+                        "validator.fields.typeRuleStillCast"));
         cases.add(
                 new BrokenCase<>(
                         "KeepsUncheckedChildren",
@@ -122,7 +123,8 @@ final class BrokenResult {
                         "validator.type.nullCastKept",
                         "validator.type.lastListCastWins",
                         "validator.allowsNull.implicitStillRuns",
-                        "validator.casts.missingAndFailedHaveNoValue"));
+                        "validator.casts.missingAndFailedHaveNoValue",
+                        "validator.fields.typeRuleStillCast"));
         cases.add(
                 new BrokenCase<>(
                         "ReturnsPartial",
@@ -134,7 +136,8 @@ final class BrokenResult {
                         "validator.type.nullCastKept",
                         "validator.type.lastListCastWins",
                         "validator.allowsNull.implicitStillRuns",
-                        "validator.casts.missingAndFailedHaveNoValue"));
+                        "validator.casts.missingAndFailedHaveNoValue",
+                        "validator.fields.typeRuleStillCast"));
         cases.add(
                 new BrokenCase<>(
                         "ListBecomesMap",
@@ -145,7 +148,8 @@ final class BrokenResult {
                         "validator.type.lastListCastWins",
                         "validator.allowsNull.implicitStillRuns",
                         "validator.allowsNull.appliesAcrossLists",
-                        "validator.casts.missingAndFailedHaveNoValue"));
+                        "validator.casts.missingAndFailedHaveNoValue",
+                        "validator.fields.typeRuleStillCast"));
         cases.add(
                 new BrokenCase<>(
                         "SortsKeys",

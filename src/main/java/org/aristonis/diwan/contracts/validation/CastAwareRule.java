@@ -13,6 +13,9 @@ package org.aristonis.diwan.contracts.validation;
  * still gets the input values there. An {@code after} rule may be cast-aware. The validator never
  * calls {@link #setCasts} on a {@link TypeRule}, so a cast cannot ask for another cast.
  *
+ * <p>A rule that only needs input values implements {@link FieldAwareRule} instead, which holds
+ * no state. A rule may implement both.
+ *
  * <p>Thread safety: a rule that implements this interface holds state and is called by one thread
  * at a time. An instance must not be shared between validators.
  */

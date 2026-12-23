@@ -9,7 +9,9 @@ package org.aristonis.diwan.contracts.validation;
  *
  * <p>The validator calls {@link #validate} at most once for each concrete path of each rule list
  * that holds the rule; see {@link Validator} for the order of the run and for the calls it skips.
- * For a missing field, {@link #validateMissing} takes the place of that call.
+ * For a missing field, {@link #validateMissing} takes the place of that call. A
+ * {@link FieldAwareRule} gets its own two calls, which take the input values, in place of these
+ * two.
  *
  * <ol>
  *   <li>{@code attribute} is the concrete field path, with dots for nesting and {@code tags.1}
@@ -42,14 +44,14 @@ package org.aristonis.diwan.contracts.validation;
  *       wrapped rule's {@code validateMissing}. A wrapper that does not forward it turns a
  *       missing field into a null value for the wrapped rule, so a wrapped rule that only
  *       requires the field to be present accepts a missing field. When the wrapped rule is a
- *       {@link DataAwareRule} or a {@link CastAwareRule}, the wrapper implements the same
- *       interface and passes the call on.
+ *       {@link FieldAwareRule}, a {@link DataAwareRule} or a {@link CastAwareRule}, the wrapper
+ *       implements the same interface and passes the call on.
  * </ol>
  *
  * <p>Thread safety: a rule that implements {@link DataAwareRule} or {@link CastAwareRule}
- * holds state and is called by one thread at a time. Any other rule is stateless or immutable and
- * may be shared. A validator may use one rule instance for several fields, so a rule must not
- * keep per-field state across calls.
+ * holds state and is called by one thread at a time. Any other rule, a {@link FieldAwareRule}
+ * that implements neither included, is stateless or immutable and may be shared. A validator may
+ * use one rule instance for several fields, so a rule must not keep per-field state across calls.
  */
 public interface ValidationRule {
 

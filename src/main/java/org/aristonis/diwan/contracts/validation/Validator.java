@@ -58,6 +58,12 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       <p>Stopped run. After {@link #stopOnFirstFailure()}, once a rule list has finished a
  *       path and any failure is recorded in the run, on any attribute, no further path and no
  *       further list runs.
+ *   <li>Field-aware rules. A {@link FieldAwareRule} that is not a type rule is called through
+ *       its own {@code validate} and {@code validateMissing}, which take an
+ *       {@link InputValues} view, wherever this contract has one of the calls of
+ *       {@link ValidationRule}. Under a wildcard key, a star in a path the rule asks for stands
+ *       for the item of that call, by the rule key of the list that holds the rule; a rule that
+ *       runs ahead of its list, as an implicit rule does, keeps the stars of its own list.
  *   <li>{@code sometimes}, {@code after} and {@code stopOnFirstFailure} called before the run are
  *       stored, the first two in call order. Called once the run has started, during it, after
  *       it or after a run that ended in a throw, they throw
@@ -73,7 +79,8 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       order. It is called with attribute {@code ""} and the read-only input map as its value,
  *       and reports through {@link Failures#fail(String, String)} with the attribute it names;
  *       {@link Failures#fail(String)} records under {@code ""}. The errors it records carry its
- *       {@link ValidationRule#ruleName()}. It may also implement {@link DataAwareRule} and
+ *       {@link ValidationRule#ruleName()}. It may also implement {@link FieldAwareRule}, whose
+ *       view then takes paths without a star, {@link DataAwareRule} and
  *       {@link CastAwareRule}. Its {@link ValidationRule#allowsNull()} and
  *       {@link ValidationRule#stopsOnFailure()} are not read. After
  *       {@link #stopOnFirstFailure()} no {@code after} rule runs once a failure is recorded, by
@@ -203,6 +210,8 @@ public interface Validator extends MessageProvider {
      * @throws DiwanContractsValidationTypeRuleDuplicateException if {@code rules} holds more than
      *     one {@link TypeRule}, with code {@code VALIDATION_TYPE_RULE_DUPLICATE}
      * @throws NullPointerException if an argument is null
+     * @throws IllegalArgumentException if the implementation knows that a rule cannot work under
+     *     its rule key
      */
     Validator sometimes(
             String attribute, List<ValidationRule> rules, Predicate<Map<String, Object>> condition);
@@ -222,6 +231,8 @@ public interface Validator extends MessageProvider {
      * @throws DiwanContractsValidationTypeRuleDuplicateException if {@code rules} holds more than
      *     one {@link TypeRule}, with code {@code VALIDATION_TYPE_RULE_DUPLICATE}
      * @throws NullPointerException if an argument is null
+     * @throws IllegalArgumentException if the implementation knows that a rule cannot work under
+     *     its rule key
      */
     Validator sometimes(
             Collection<String> attributes,
@@ -241,6 +252,8 @@ public interface Validator extends MessageProvider {
      * @throws DiwanContractsValidationAlreadyRunException if the validator has already run,
      *     with code {@code VALIDATION_ALREADY_RUN}
      * @throws NullPointerException if {@code rule} is null
+     * @throws IllegalArgumentException if the implementation knows that the rule works on a field
+     *     only
      */
     Validator after(ValidationRule rule);
 

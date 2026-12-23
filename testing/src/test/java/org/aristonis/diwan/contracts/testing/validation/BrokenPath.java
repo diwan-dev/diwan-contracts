@@ -82,7 +82,8 @@ final class BrokenPath {
                 new BrokenCase<>(
                         "OnlyFirstStar",
                         new ReferenceFactory(OnlyFirstStar::new),
-                        "validator.wildcard.twoStarsCrossProduct"));
+                        "validator.wildcard.twoStarsCrossProduct",
+                        "validator.fields.starReadsTheSameItem"));
         cases.add(
                 new BrokenCase<>(
                         "ParsesWithParseInt",

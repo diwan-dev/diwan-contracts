@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests the validator kit: the reference passes every group, the 100 check names and
+// desc: Tests the validator kit: the reference passes every group, the 112 check names and
 // their order are fixed, and a broken or leaking implementation fails by name.
 // outline: ValidatorKitTest, TwoDefects, LeakingFactory
 // --- about end ---
@@ -37,11 +37,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ValidatorKitTest {
 
     private static final String SECRET = "secret-value-42";
-    private static final int CHECK_COUNT = 100;
+    private static final int CHECK_COUNT = 112;
     private static final List<String> GROUPS = Arrays.asList("run", "throwing", "progress",
             "sometimes", "after", "report", "errors", "input", "make", "wildcard", "path",
             "messages", "validated", "order", "readOnly", "leak", "type", "allowsNull",
-            "stopsOnFailure", "implicit", "stopOnFirstFailure", "casts");
+            "stopsOnFailure", "implicit", "stopOnFirstFailure", "casts", "fields");
 
     private static List<ContractCheck> checksWithPrefix(ValidatorContract kit, String prefix) {
         return kit.checks().stream()
@@ -101,7 +101,7 @@ class ValidatorKitTest {
     @ValueSource(strings = {"run", "throwing", "progress", "sometimes", "after", "report",
         "errors", "input", "make", "wildcard", "path", "messages", "validated", "order",
         "readOnly", "leak", "type", "allowsNull", "stopsOnFailure", "implicit",
-        "stopOnFirstFailure", "casts"})
+        "stopOnFirstFailure", "casts", "fields"})
     void eachGroupPrefixPassesOnTheReference(String group) {
         // Arrange
         List<ContractCheck> checks = checksWithPrefix(

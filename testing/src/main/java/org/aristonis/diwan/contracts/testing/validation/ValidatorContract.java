@@ -22,7 +22,7 @@ import org.aristonis.diwan.contracts.validation.Factory;
  * a test framework finds tests by annotation and a base class without annotations would run
  * nothing.
  *
- * <p>The kit runs 100 checks, named {@code validator.<group>.<rule>}. The group {@code type}
+ * <p>The kit runs 112 checks, named {@code validator.<group>.<rule>}. The group {@code type}
  * checks the type rule: it runs first among the rules of its list that are not implicit, a failed
  * cast skips the other rules of that list, those rules and the validated data hold the cast value,
  * the input stays unchanged, a field missing from the input stays out of the result, the last list
@@ -31,7 +31,11 @@ import org.aristonis.diwan.contracts.validation.Factory;
  * skipped, and the group {@code stopOnFirstFailure} checks where a run ends. The group
  * {@code casts} checks the cast values a cast-aware rule reads: each field is cast once, a
  * missing, failed, null or untyped field is told apart, the errors and throws of a cast made on
- * demand reach the run, and the maps and lists handed out are read-only.
+ * demand reach the run, and the maps and lists handed out are read-only. The group
+ * {@code fields} checks the calls a field-aware rule gets and the view of the input: a present
+ * null is told from a missing field, the values are input values and read-only, each star stands
+ * for the item of the rule key of the holding list, a mistaken path throws, and a rule that is
+ * also a type rule, data-aware or cast-aware keeps those calls and views.
  *
  * <p>The supplier returns a validation factory, for example the constructor reference
  * {@code MyFactory::new} or the lambda {@code () -> new MyFactory()}. The kit calls it for every
@@ -109,6 +113,7 @@ public final class ValidatorContract {
         all.addAll(ValidatorFieldStopChecks.of(factory));
         all.addAll(ValidatorRunStopChecks.of(factory));
         all.addAll(ValidatorCastChecks.of(factory));
+        all.addAll(ValidatorFieldChecks.of(factory));
         return Collections.unmodifiableList(all);
     }
 

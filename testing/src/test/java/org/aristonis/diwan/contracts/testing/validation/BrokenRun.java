@@ -107,7 +107,9 @@ final class BrokenRun {
                         "validator.casts.errorsDiscardedWhenRunStops",
                         "validator.casts.castThrowEndsRun",
                         "validator.casts.neverSetOnTypeRules",
-                        "validator.input.missingCallsValidateMissing"));
+                        "validator.input.missingCallsValidateMissing",
+                        "validator.fields.mistakenPathThrows",
+                        "validator.fields.afterRuleReadsPlainNames"));
         cases.add(
                 new BrokenCase<>(
                         "ChangesResult",
@@ -140,7 +142,8 @@ final class BrokenRun {
                         "validator.throwing.endsTheRun",
                         "validator.leak.fullTraceAndFieldPath",
                         "validator.stopOnFirstFailure.refusedOnceRun",
-                        "validator.casts.castThrowEndsRun"));
+                        "validator.casts.castThrowEndsRun",
+                        "validator.fields.mistakenPathThrows"));
         cases.add(
                 new BrokenCase<>(
                         "WrapsException",
@@ -151,7 +154,8 @@ final class BrokenRun {
                         "validator.progress.resultCallInFieldRuleRefused",
                         "validator.progress.resultCallInAfterRuleRefused",
                         "validator.casts.castThrowEndsRun",
-                        "validator.throwing.endsTheRun"));
+                        "validator.throwing.endsTheRun",
+                        "validator.fields.mistakenPathThrows"));
         cases.add(
                 new BrokenCase<>(
                         "RerunsAfterThrow",
@@ -180,12 +184,14 @@ final class BrokenRun {
                         "validator.progress.resultCallInFieldRuleRefused",
                         "validator.progress.resultCallInAfterRuleRefused",
                         "validator.casts.castThrowEndsRun",
-                        "validator.throwing.endsTheRun"));
+                        "validator.throwing.endsTheRun",
+                        "validator.fields.mistakenPathThrows"));
         cases.add(
                 new BrokenCase<>(
                         "SwallowsAfterRuleException",
                         new ReferenceFactory(SwallowsAfterRuleException::new),
-                        "validator.throwing.afterRuleFirstCallRethrows"));
+                        "validator.throwing.afterRuleFirstCallRethrows",
+                        "validator.fields.afterRuleReadsPlainNames"));
         cases.add(
                 new BrokenCase<>(
                         "ReentersFreely",

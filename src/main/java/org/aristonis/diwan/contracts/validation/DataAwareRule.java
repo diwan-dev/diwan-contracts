@@ -16,6 +16,10 @@ import java.util.Map;
  * <p>The view always holds the input values, never cast values. A rule that needs the cast value
  * of another field implements {@link CastAwareRule}.
  *
+ * <p>A rule that only needs to read input values implements {@link FieldAwareRule} instead: it
+ * holds no state, and its view reads the item of the current field under a wildcard key. A rule
+ * may implement both.
+ *
  * <p>Thread safety: a rule that implements this interface holds state and is called by one thread
  * at a time. An instance must not be shared between validators.
  */

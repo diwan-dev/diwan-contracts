@@ -36,6 +36,7 @@ class ValidatorKitBrokenTest {
         all.addAll(BrokenType.cases());
         all.addAll(BrokenStop.cases());
         all.addAll(BrokenCasts.cases());
+        all.addAll(BrokenFields.cases());
         return all;
     }
 
@@ -53,6 +54,7 @@ class ValidatorKitBrokenTest {
     private static final int TYPE_ROWS = 10;
     private static final int STOP_ROWS = 21;
     private static final int CAST_ROWS = 12;
+    private static final int FIELD_ROWS = 19;
 
     @Test
     void holdersKeepTheirRowCounts() {
@@ -67,6 +69,7 @@ class ValidatorKitBrokenTest {
         assertEquals(TYPE_ROWS, BrokenType.cases().size());
         assertEquals(STOP_ROWS, BrokenStop.cases().size());
         assertEquals(CAST_ROWS, BrokenCasts.cases().size());
+        assertEquals(FIELD_ROWS, BrokenFields.cases().size());
     }
 
     @Test

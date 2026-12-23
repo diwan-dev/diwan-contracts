@@ -74,7 +74,8 @@ final class BrokenType {
                         "validator.allowsNull.castNullDoesNotSkip",
                         "validator.implicit.runsFirstWithInputValue",
                         "validator.implicit.typeRuleKeepsItsPlace",
-                        "validator.casts.castsOtherFieldOnce"));
+                        "validator.casts.castsOtherFieldOnce",
+                        "validator.fields.inputValuesNotCast"));
         cases.add(
                 new BrokenCase<>(
                         "ValidatedHoldsInput",
@@ -83,7 +84,8 @@ final class BrokenType {
                         "validator.type.nullCastKept",
                         "validator.type.lastListCastWins",
                         "validator.allowsNull.implicitStillRuns",
-                        "validator.casts.missingAndFailedHaveNoValue"));
+                        "validator.casts.missingAndFailedHaveNoValue",
+                        "validator.fields.typeRuleStillCast"));
         cases.add(
                 new BrokenCase<>(
                         "WritesCastIntoInput",

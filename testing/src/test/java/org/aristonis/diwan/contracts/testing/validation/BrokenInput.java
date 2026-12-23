@@ -103,7 +103,8 @@ final class BrokenInput {
                         "validator.casts.errorsDiscardedWhenRunStops",
                         "validator.casts.valuesAreReadOnly",
                         "validator.casts.pathGrammar",
-                        "validator.casts.neverSetOnTypeRules"));
+                        "validator.casts.neverSetOnTypeRules",
+                        "validator.fields.starFollowsTheHoldingList"));
         cases.add(
                 new BrokenCase<>(
                         "DropsSecondFail",
@@ -170,12 +171,14 @@ final class BrokenInput {
                         "validator.wildcard.nonContainerItemIsMissing",
                         "validator.path.indexPlainDigitsOnly",
                         "validator.allowsNull.falsyValuesReachRules",
-                        "validator.input.missingCallsValidateMissing"));
+                        "validator.input.missingCallsValidateMissing",
+                        "validator.fields.callsCarryTheView"));
         cases.add(
                 new BrokenCase<>(
                         "NullTreatedAsMissing",
                         new ReferenceFactory(NullTreatedAsMissing::new),
-                        "validator.input.presentNullReachesEveryRule"));
+                        "validator.input.presentNullReachesEveryRule",
+                        "validator.fields.callsCarryTheView"));
         cases.add(
                 new BrokenCase<>(
                         "DropsFalsy",
@@ -196,7 +199,8 @@ final class BrokenInput {
                         "validator.type.otherRulesGetCastValue",
                         "validator.allowsNull.falsyValuesReachRules",
                         "validator.implicit.runsFirstWithInputValue",
-                        "validator.casts.castsOtherFieldOnce"));
+                        "validator.casts.castsOtherFieldOnce",
+                        "validator.fields.inputValuesNotCast"));
         cases.add(
                 new BrokenCase<>(
                         "KeysByIdentity",

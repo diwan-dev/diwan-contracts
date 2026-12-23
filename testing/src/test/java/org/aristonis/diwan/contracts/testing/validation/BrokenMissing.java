@@ -12,6 +12,7 @@ import org.aristonis.diwan.contracts.testing.internal.BrokenCase;
 import org.aristonis.diwan.contracts.validation.DataAwareRule;
 import org.aristonis.diwan.contracts.validation.Factory;
 import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.FieldAwareRule;
 import org.aristonis.diwan.contracts.validation.ReferenceFactory;
 import org.aristonis.diwan.contracts.validation.ReferencePaths;
 import org.aristonis.diwan.contracts.validation.ReferenceValidator;
@@ -42,7 +43,8 @@ final class BrokenMissing {
                         "MissingCallsValidate",
                         new ReferenceFactory(MissingCallsValidate::new),
                         "validator.input.missingCallsValidateMissing",
-                        "validator.input.missingRuleGetsViews"));
+                        "validator.input.missingRuleGetsViews",
+                        "validator.fields.callsCarryTheView"));
         cases.add(
                 new BrokenCase<>(
                         "NullCallsMissing",
@@ -53,7 +55,12 @@ final class BrokenMissing {
                         "MissingWithoutViews",
                         new ReferenceFactory(MissingWithoutViews::new),
                         "validator.input.missingRuleGetsViews",
-                        "validator.casts.castThrowEndsRun"));
+                        "validator.casts.castThrowEndsRun",
+                        "validator.fields.callsCarryTheView",
+                        "validator.fields.starReadsTheSameItem",
+                        "validator.fields.starKeepsADottedKey",
+                        "validator.fields.valuesAreReadOnly",
+                        "validator.fields.otherViewsStillReachTheRule"));
         cases.add(
                 new BrokenCase<>(
                         "SwallowsMissingRuleThrow",
@@ -143,6 +150,10 @@ final class BrokenMissing {
 
         @Override
         protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
+            if (rule instanceof FieldAwareRule) {
+                super.callMissingRule(rule, path, failures);
+                return;
+            }
             if (rule instanceof DataAwareRule) {
                 ((DataAwareRule) rule).setData(input);
             }

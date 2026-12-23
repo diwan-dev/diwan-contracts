@@ -12,7 +12,7 @@ Skills:
 
 | Skill | Use it when |
 |---|---|
-| `diwan-contracts-usage` | Adding the package, implementing `Arrayable`, reading one, catching `DiwanException`, defining a package's error codes, pinning shipped error codes with the pin kit, implementing a `ConfigSource`, typed config reads, list reads, config errors, testing a source with the kit, implementing `Jsonable`, writing a `JsonEncoder` adapter, catching `DiwanContractsJsonEncodingException`, implementing `ConsoleKernel`, running a command by name with `call` or `handle`, writing the command-line entry that ends with `terminate`, listing command names, setting the call depth with `maxCallDepth()`, testing with `JsonEncoderContract` or `JsonableContract`, or testing a `ConsoleKernel` with `KernelContract`. |
+| `diwan-contracts-usage` | Adding the package, implementing `Arrayable`, reading one, writing a validation rule that reads other fields (`FieldAwareRule`), catching `DiwanException`, defining a package's error codes, pinning shipped error codes with the pin kit, implementing a `ConfigSource`, typed config reads, list reads, config errors, testing a source with the kit, implementing `Jsonable`, writing a `JsonEncoder` adapter, catching `DiwanContractsJsonEncodingException`, implementing `ConsoleKernel`, running a command by name with `call` or `handle`, writing the command-line entry that ends with `terminate`, listing command names, setting the call depth with `maxCallDepth()`, testing with `JsonEncoderContract` or `JsonableContract`, or testing a `ConsoleKernel` with `KernelContract`. |
 | `diwan-contracts-report-issue` | Filing a bug against Diwan Contracts. |
 
 The skill names start with `diwan-contracts-` so they sit beside the Diwan Database skills in one

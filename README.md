@@ -16,7 +16,7 @@ Version 0.4.0 adds the validation package `org.aristonis.diwan.contracts.validat
 the rule and error types that validation libraries share, and the support package
 `org.aristonis.diwan.contracts.support` with `MessageProvider`, `MessageBag` and
 `DiwanContractsMessageBagException`. The validation package also holds `TypeRule`, `ValidatesWhenResolved`, `DataAwareRule`,
-`CastAwareRule`, `CastValues` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
+`CastAwareRule`, `CastValues`, `FieldAwareRule`, `InputValues` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
 checking a message bag, `UncompromisedVerifierContract` for checking a verifier, and
 `ValidatorContract` for checking a validator factory, and `KernelContract` for checking a
 `ConsoleKernel`.
@@ -170,7 +170,8 @@ present `null`: only the implicit rules of its path are then called. A rule that
 `stopsOnFailure()` skips the rest of its path after the first failure there. Both default to `false`,
 and cover every rule list that reaches the path. A rule that wraps another one forwards `implicit()`,
 `allowsNull()`, `stopsOnFailure()` and `validateMissing`; without the last, a wrapped rule that only
-requires the field to be present accepts a missing field.
+requires the field to be present accepts a missing field. A wrapper of a field-aware rule implements
+`FieldAwareRule` too and passes the view on in both calls.
 Implicit rules run first at a path, and one that fails ends it. Otherwise a failure skips nothing,
 apart from a failed type-rule cast. A result call made from inside a rule throws
 `new DiwanContractsValidationRunInProgressException()` (code `VALIDATION_RUN_IN_PROGRESS`).
@@ -219,6 +220,37 @@ public final class Present implements ValidationRule {
     @Override
     public void validateMissing(String attribute, Failures fail) {
         fail.fail("The " + attribute + " field must be present.");
+    }
+}
+```
+
+A rule that reads other input fields implements `FieldAwareRule`: the call brings an `InputValues`
+view, where `has(path)` tells a present `null` from a missing field and `get(path)` gives the input
+value. A `*` in the path means the current item. The rule stores nothing, so it may be shared. The
+calls without the view throw `UnsupportedOperationException`.
+
+```java
+import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+import org.aristonis.diwan.contracts.validation.InputValues;
+
+public final class RequiredWhenShipped implements FieldAwareRule {
+    @Override
+    public String ruleName() {
+        return "required_when_shipped";
+    }
+
+    @Override
+    public boolean implicit() {
+        return true;
+    }
+
+    // Registered on "items.*.code": the path reads the type of the same item.
+    @Override
+    public void validate(String attribute, Object value, InputValues input, Failures fail) {
+        if (value == null && "shipped".equals(input.get("items.*.type"))) {
+            fail.fail("The " + attribute + " field is required for a shipped item.");
+        }
     }
 }
 ```

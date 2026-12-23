@@ -22,6 +22,8 @@ class ValidationClassFileTest {
     private static final List<String> CLASS_NAMES = List.of(
             VALIDATION_DIR + "ValidationRule",
             VALIDATION_DIR + "Failures",
+            VALIDATION_DIR + "FieldAwareRule",
+            VALIDATION_DIR + "InputValues",
             VALIDATION_DIR + "DataAwareRule",
             VALIDATION_DIR + "CastAwareRule",
             VALIDATION_DIR + "CastValues",

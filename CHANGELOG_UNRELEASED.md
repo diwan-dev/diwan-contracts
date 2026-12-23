@@ -44,7 +44,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New `UncompromisedVerifierContract` and `VerifierSource` in the test kit. It runs named checks
   for a verifier, under the `verifier.*` names, including that a source failure becomes
   `DiwanContractsValidationVerifierUnavailableException` with no cause.
-- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 100 named checks for a
+- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 112 named checks for a
   `Factory` and the `Validator` it builds, under the `validator.<group>.<name>` names. Run them
   with `new ValidatorContract(MyFactory::new).verifyAll()`. Check names do not change once shipped.
 - New `Jsonable` in the `support` package. `toJson()` returns one compact RFC 8259 value as a
@@ -185,6 +185,22 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New kit groups in `ValidatorContract`: `validator.allowsNull`, `validator.stopsOnFailure`,
   `validator.implicit`, `validator.stopOnFirstFailure` and `validator.casts`, and the check
   `validator.wildcard.pathByPath`.
+- New `FieldAwareRule` and `InputValues`: a rule gets a view of the input with the call, reads other
+  fields with `has(path)` and `get(path)`, tells a present null from a missing field, and reads the
+  same item with a `*` in the path. It stores nothing, so one object may serve many validators.
+- `FieldAwareRule.validate(attribute, value, fail)` and `validateMissing(attribute, fail)`, the calls
+  without the view, throw `UnsupportedOperationException`, so an unrun check is never a pass.
+- A `Validator` implementation must call a `FieldAwareRule` that is not a `TypeRule` through
+  `validate(attribute, value, input, fail)` and `validateMissing(attribute, input, fail)`, `after`
+  rules included, with a view whose stars follow the key of the list that holds the rule.
+- `Factory.make` and `Validator.sometimes` may throw `IllegalArgumentException` when the
+  implementation knows that a rule cannot work under its rule key, and `Validator.after` when it
+  knows that the rule works on a field only.
+- New kit group `validator.fields` (12 checks) in `ValidatorContract` for field-aware rules:
+  `callsCarryTheView`, `presentNullToldFromMissing`, `inputValuesNotCast`,
+  `starReadsTheSameItem`, `starKeepsADottedKey`, `starFollowsTheHoldingList`,
+  `listAndMapNamedByText`, `mistakenPathThrows`, `afterRuleReadsPlainNames`,
+  `valuesAreReadOnly`, `typeRuleStillCast` and `otherViewsStillReachTheRule`.
 
 ### Changed
 - BREAKING: `ConfigSource` (released in 0.3.0) gains the abstract method `snapshot(String prefix)`.

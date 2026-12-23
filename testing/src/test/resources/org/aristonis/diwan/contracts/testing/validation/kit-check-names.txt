@@ -109,3 +109,15 @@ validator.casts.pathGrammar
 validator.casts.neverSetOnTypeRules
 validator.input.missingCallsValidateMissing
 validator.input.missingRuleGetsViews
+validator.fields.callsCarryTheView
+validator.fields.presentNullToldFromMissing
+validator.fields.inputValuesNotCast
+validator.fields.starReadsTheSameItem
+validator.fields.starKeepsADottedKey
+validator.fields.starFollowsTheHoldingList
+validator.fields.listAndMapNamedByText
+validator.fields.mistakenPathThrows
+validator.fields.afterRuleReadsPlainNames
+validator.fields.valuesAreReadOnly
+validator.fields.typeRuleStillCast
+validator.fields.otherViewsStillReachTheRule

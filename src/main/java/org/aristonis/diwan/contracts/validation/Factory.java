@@ -24,11 +24,15 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       insertion-ordered map.
  *   <li>Wildcard. A {@code *} as a whole path segment in a rule key stands for each existing
  *       list item or map value at that place. The rule is called with the concrete path, for
- *       example {@code tags.1}. Two stars give the cross product of both places. A map key that
- *       contains a dot is not supported in a path, nor is a rule key with an empty segment. An empty list runs nothing, implicit rules
- *       included. A non-container item under {@code items.*.x} counts as missing. The copy the
+ *       example {@code tags.1}. Two stars give the cross product of both places. A rule
+ *       key cannot name a map key that contains a dot, because the dot separates its segments; a
+ *       star still takes such an entry, and the text of its concrete path is then ambiguous. A
+ *       rule key with an empty segment is not supported. An empty list runs nothing, implicit
+ *       rules included. A non-container item under {@code items.*.x} counts as missing. The copy the
  *       validator keeps is random-access. The list of a wildcard key runs path by path: it
- *       finishes one concrete path, its cast and then its rules, before it starts the next.
+ *       finishes one concrete path, its cast and then its rules, before it starts the next. A
+ *       {@link FieldAwareRule} reads another field of the same item with a star of its own; see
+ *       {@link InputValues}.
  *   <li>List index. This grammar applies only when the segment addresses a list. In a rule key a
  *       list index is {@code 0|[1-9][0-9]*}: ASCII digits, no sign and no leading zero, such as
  *       {@code 0}, {@code 1} or {@code 10}. Any other segment, such as {@code 01}, {@code +1}, a
@@ -65,6 +69,8 @@ public interface Factory {
      * @throws DiwanContractsValidationTypeRuleDuplicateException if a rule list holds more than
      *     one {@link TypeRule}, with code {@code VALIDATION_TYPE_RULE_DUPLICATE}; checked after
      *     the null checks
+     * @throws IllegalArgumentException if the implementation knows that a rule cannot work under
+     *     its rule key
      */
     Validator make(Map<String, Object> data, Map<String, List<ValidationRule>> rules);
 }
