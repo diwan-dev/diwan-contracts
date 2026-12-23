@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tests the cast values a cast-aware rule reads: one cast per list and path, what has and
 //   get tell apart, and where the errors and throws of a cast made on demand go.
-// outline: CastValuesRunTest, Asking, Casting
+// outline: CastValuesRunTest, Asking, AskingOnMissing, Casting
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -47,6 +47,46 @@ class CastValuesRunTest {
         @Override
         public String ruleName() {
             return "asking";
+        }
+    }
+
+    /** Implicit cast-aware rule that asks for a path, and catches the throw, when missing. */
+    private static final class AskingOnMissing implements ValidationRule, CastAwareRule {
+
+        private final String path;
+        private CastValues casts;
+
+        AskingOnMissing(String path) {
+            this.path = path;
+        }
+
+        @Override
+        public void setCasts(CastValues view) {
+            casts = view;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            // The field is missing, so the validator never calls this.
+        }
+
+        @Override
+        public void validateMissing(String attribute, Failures fail) {
+            try {
+                casts.get(path);
+            } catch (IllegalStateException ignored) {
+                // The run has to end although the rule carries on.
+            }
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        @Override
+        public String ruleName() {
+            return "asking_on_missing";
         }
     }
 
@@ -357,6 +397,32 @@ class CastValuesRunTest {
         assertEquals(1, type.calls);
         assertEquals(0, untouched.calls);
         assertEquals(0, next.calls());
+        assertEquals(0, after.calls());
+    }
+
+    @Test
+    void castThrowCaughtInValidateMissingStillEndsTheRun() {
+        // Arrange
+        IllegalStateException boom = new IllegalStateException("boom");
+        Casting type = new Casting((value, fail) -> {
+            throw boom;
+        });
+        SampleRules.Counting after = new SampleRules.Counting();
+        Validator validator = factory.make(data("b", "y"), rules(
+                "missing", Arrays.asList(new AskingOnMissing("b")),
+                "b", Arrays.asList(type)));
+        validator.after(after);
+
+        // Act
+        IllegalStateException first =
+                assertThrows(IllegalStateException.class, validator::fails);
+        IllegalStateException later =
+                assertThrows(IllegalStateException.class, validator::errors);
+
+        // Assert
+        assertSame(boom, first);
+        assertSame(boom, later);
+        assertEquals(1, type.calls);
         assertEquals(0, after.calls());
     }
 

@@ -207,6 +207,11 @@ final class ValidatorRunChecks {
     }
 
     private static void endsTheRun(Supplier<? extends Factory> factory) {
+        endsTheRunAtPresentField(factory);
+        endsTheRunAtMissingField(factory);
+    }
+
+    private static void endsTheRunAtPresentField(Supplier<? extends Factory> factory) {
         ValidatorRules.Counting before = new ValidatorRules.Counting();
         ValidatorRules.Throwing thrower = ValidatorRules.Throwing.fault();
         ValidatorRules.Counting behind = new ValidatorRules.Counting();
@@ -224,6 +229,22 @@ final class ValidatorRunChecks {
                 "the rule after the thrower ran " + behind.calls() + " times, expected never");
         Verify.isTrue(afterRule.calls() == 0,
                 "the after rule ran " + afterRule.calls() + " times, expected never");
+    }
+
+    private static void endsTheRunAtMissingField(Supplier<? extends Factory> factory) {
+        ValidatorRules.Throwing thrower = ValidatorRules.Throwing.implicitFault();
+        ValidatorRules.Counting behind = new ValidatorRules.Counting(true, null);
+        ValidatorRules.Counting afterRule = new ValidatorRules.Counting();
+        Validator validator = make(factory, data(), rules(fresh(FIELD), thrower, behind));
+        validator.after(afterRule);
+        Verify.expectSame(thrower.thrown(), validator::fails);
+        Verify.expectSame(thrower.thrown(), validator::errors);
+        Verify.isTrue(thrower.calls() == 1, "the throwing rule on a missing field ran "
+                + thrower.calls() + " times, expected once");
+        Verify.isTrue(behind.calls() == 0, "the rule after the thrower on a missing field ran "
+                + behind.calls() + " times, expected never");
+        Verify.isTrue(afterRule.calls() == 0, "the after rule of a run a missing field ended ran "
+                + afterRule.calls() + " times, expected never");
     }
 
     private static void errorRethrownSame(Supplier<? extends Factory> factory) {

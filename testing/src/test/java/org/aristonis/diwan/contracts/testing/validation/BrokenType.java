@@ -211,6 +211,14 @@ final class BrokenType {
         }
 
         @Override
+        protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
+            super.callMissingRule(rule, path, failures);
+            if (rule instanceof DataAwareRule) {
+                ((DataAwareRule) rule).setData(withCasts());
+            }
+        }
+
+        @Override
         protected void callAfterRule(ValidationRule rule, Object value, Failures failures) {
             super.callAfterRule(rule, withCasts(), failures);
         }

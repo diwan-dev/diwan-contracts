@@ -26,9 +26,11 @@ import org.aristonis.diwan.contracts.validation.Validator;
 /**
  * The checks of which data reaches a rule: a missing input runs only the implicit rules, a present
  * null runs every rule when no rule of the path allows null and none of them fails, and falsy
- * values such as an empty text, zero, false and empty collections reach their rules unchanged. It
- * also holds the check that {@code make} copies the data and the rules, so a change the caller
- * makes afterwards never reaches the run.
+ * values such as an empty text, zero, false and empty collections reach their rules unchanged. An
+ * implicit rule that is not a type rule is called through {@code validateMissing} for a missing
+ * field and through {@code validate} for every present one, with its data and cast views set in
+ * both cases. It also holds the check that {@code make} copies the data and the rules, so a change
+ * the caller makes afterwards never reaches the run.
  *
  * <p>Check names have the shape {@code validator.<group>.<rule>} and never change once shipped.
  * Every check builds its own validator from the factory, so no check depends on another.
@@ -49,6 +51,10 @@ final class ValidatorInputChecks {
     private static final String ADDED_FIELD = "added";
     private static final String FAILING_NAME = "kit_failing";
     private static final String FAIL_TEXT = "the kit rule failed";
+    private static final String NESTED_FIELD = "g.b";
+    private static final String ITEMS_FIELD = "items";
+    private static final String ITEM_NAMES = "items.*.name";
+    private static final String DIGITS = "12";
 
     private ValidatorInputChecks() {}
 
@@ -67,6 +73,10 @@ final class ValidatorInputChecks {
                 () -> presentNullReachesEveryRule(factory)));
         checks.add(new ContractCheck("validator.input.presentFalsyValuesReachRules",
                 () -> presentFalsyValuesReachRules(factory)));
+        checks.add(new ContractCheck("validator.input.missingCallsValidateMissing",
+                () -> missingCallsValidateMissing(factory)));
+        checks.add(new ContractCheck("validator.input.missingRuleGetsViews",
+                () -> missingRuleGetsViews(factory)));
         checks.add(new ContractCheck("validator.make.copiesDataAndRules",
                 () -> copiesDataAndRules(factory)));
         return checks;
@@ -144,6 +154,85 @@ final class ValidatorInputChecks {
 
     private static Object valueOf(ValidatorRules.Counting rule) {
         return rule.values().get(0);
+    }
+
+    private static void missingCallsValidateMissing(Supplier<? extends Factory> factory) {
+        missingFieldsCallValidateMissing(factory);
+        presentFieldsCallValidate(factory);
+        otherRulesKeepTheirCall(factory);
+    }
+
+    private static void missingFieldsCallValidateMissing(Supplier<? extends Factory> factory) {
+        expectCalls(recordedRun(factory, data(), FIELD), "a missing field",
+                list(), list(FIELD));
+        Map<String, Object> nested = data(fresh(MAP_FIELD), data(fresh(TEXT_FIELD), fresh("v")));
+        expectCalls(recordedRun(factory, nested, NESTED_FIELD),
+                "a missing field under a present map", list(), list(NESTED_FIELD));
+        Map<String, Object> items = data(fresh(ITEMS_FIELD),
+                list(data(fresh(NAME_FIELD), fresh("v")), data()));
+        expectCalls(recordedRun(factory, items, ITEM_NAMES),
+                "two items, the second without the key",
+                list("items.0.name"), list("items.1.name"));
+    }
+
+    private static void presentFieldsCallValidate(Supplier<? extends Factory> factory) {
+        expectCalls(recordedRun(factory, data(fresh(FIELD), null), FIELD), "a present null",
+                list(FIELD), list());
+        ValidatorRules.Recording nullable = new ValidatorRules.Recording(true);
+        make(factory, data(fresh(FIELD), null),
+                rules(fresh(FIELD), ValidatorStopRules.Declaring.nullable(), nullable)).fails();
+        expectCalls(nullable, "a present null that a rule of the path allows",
+                list(FIELD), list());
+        expectCalls(recordedRun(factory, data(fresh(FIELD), fresh("v")), FIELD),
+                "a present value", list(FIELD), list());
+    }
+
+    private static void otherRulesKeepTheirCall(Supplier<? extends Factory> factory) {
+        ValidatorRules.Recording plain = new ValidatorRules.Recording(false);
+        make(factory, data(), rules(fresh(FIELD), plain)).fails();
+        expectCalls(plain, "a rule that is not implicit on a missing field", list(), list());
+        ValidatorRules.Marking type = new ValidatorRules.Marking(fresh("m"), true);
+        make(factory, data(), rules(fresh(FIELD), type)).fails();
+        Verify.isTrue(type.calls() == 1 && type.missingCalls() == 0,
+                "an implicit type rule on a missing field got " + type.calls()
+                        + " cast calls and " + type.missingCalls()
+                        + " validateMissing calls, expected one cast and no validateMissing");
+        ValidatorRules.Recording after = new ValidatorRules.Recording(true);
+        Validator validator = make(factory, data(), rules());
+        validator.after(after);
+        validator.fails();
+        expectCalls(after, "an implicit after rule", list(""), list());
+    }
+
+    private static ValidatorRules.Recording recordedRun(
+            Supplier<? extends Factory> factory, Map<String, Object> input, String key) {
+        ValidatorRules.Recording rule = new ValidatorRules.Recording(true);
+        make(factory, input, rules(fresh(key), rule)).fails();
+        return rule;
+    }
+
+    private static void expectCalls(ValidatorRules.Recording rule, String what,
+            List<Object> validated, List<Object> missing) {
+        Verify.isTrue(validated.equals(rule.validated()) && missing.equals(rule.missing()),
+                what + ": validate got " + rule.validated().size()
+                        + " calls and validateMissing " + rule.missing().size() + ", expected "
+                        + validated.size() + " and " + missing.size()
+                        + ", each with the concrete field path");
+    }
+
+    private static void missingRuleGetsViews(Supplier<? extends Factory> factory) {
+        ValidatorCastRules.Peeking peeking = new ValidatorCastRules.Peeking(fresh(NUMBER_FIELD));
+        make(factory, data(fresh(NUMBER_FIELD), fresh(DIGITS)),
+                rules(fresh(FIELD), peeking,
+                        fresh(NUMBER_FIELD), new ValidatorRules.Casting())).fails();
+        Verify.isTrue(peeking.calls() == 1, "an implicit rule on a missing field got "
+                + peeking.calls() + " validateMissing calls, expected one");
+        Verify.isTrue(peeking.hadData(), "no data view was set before validateMissing");
+        Verify.isTrue(peeking.hadCasts(), "no cast values were set before validateMissing");
+        Verify.isTrue(DIGITS.equals(peeking.input()),
+                "in validateMissing the data view did not hold the input value of another field");
+        Verify.isTrue(Integer.valueOf(DIGITS).equals(peeking.cast()),
+                "in validateMissing the cast values did not give the cast value of another field");
     }
 
     private static void copiesDataAndRules(Supplier<? extends Factory> factory) {

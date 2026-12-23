@@ -72,8 +72,12 @@ Kotlin `ConfigFileContract(::MyConfigFile).verifyAll()`.
 `org.aristonis.diwan.contracts.validation.ValidationRule` is one check on one attribute. Implement
 `validate(String attribute, Object value, Failures fail)` and `ruleName()`; `implicit()` is
 `false` unless you override it. `ruleName()` returns the same text every time and matches
-`[a-z][a-z0-9_]*` (no dot, no colon). A missing attribute reaches only implicit rules. A present `null`
-is passed as `null`, unless a rule of the path accepts it with `allowsNull()`. Report a problem only through `fail.fail(message)` (the rule's own
+`[a-z][a-z0-9_]*` (no dot, no colon). A missing attribute reaches only implicit rules. For it the
+validator calls `validateMissing(String attribute, Failures fail)` on an implicit rule instead of
+`validate`, after `setData` and `setCasts`; the default calls `validate` with a `null` value. Override it
+when a missing field must differ from a present `null`. An implicit type rule still gets `cast` with
+`null`, and an `after` rule never gets `validateMissing`. A present `null`
+goes to `validate` as `null`, unless a rule of the path accepts it with `allowsNull()`. Report a problem only through `fail.fail(message)` (the rule's own
 attribute) or `fail.fail(attribute, message)` (another attribute). A wrong-typed value is a rule
 failure, not an exception. The message is a finished sentence that may name the field and never contains the
 input. The validator never changes rule text: an application translates by `ruleName()` and field.
@@ -85,8 +89,9 @@ When a rule of a path allows null and the input there is present and `null`, onl
 the path are called. When a rule of a path stops on failure, the first failure there skips the rest of the
 path. Both cover every rule list that reaches the path, lists added by `sometimes` included, whatever the
 place of the declaring rule, and neither is read on an `after` rule. Accept null and stop early with these
-declarations, never with a wrapper. A rule that wraps another rule forwards `implicit()`, `allowsNull()`
-and `stopsOnFailure()`.
+declarations, never with a wrapper. A rule that wraps another rule forwards `implicit()`, `allowsNull()`,
+`stopsOnFailure()` and `validateMissing`; a wrapper that drops the last one lets a wrapped rule that
+only requires the field to be present accept a missing field.
 
 A validator runs path by path: a list finishes one path, its cast and then its rules, before the next.
 When a path is first reached, the implicit rules that are not type rules, from every list that reaches
@@ -107,11 +112,11 @@ from `validate()` and `validated()`. A validator rejects two type rules in a lis
 unchanged; `ValidatorContract` checks this under `validator.type`.
 A rule that wraps a type rule, for example to change its message, must itself implement `TypeRule`, return the wrapped cast and forward the three declarations. A type rule that is not implicit is not called for a present `null` that a rule allows, and the result keeps `null`; an implicit type rule is still called. A field missing from the input stays out of `validate()` and `validated()`, even when an implicit type rule was called for it. When two rule lists with type rules reach one path, `validated()` holds the cast of the last list in run order.
 
-A rule that implements `DataAwareRule` gets `setData(Map<String, Object>)` before each validate
-call. The map is one read-only view shared by every data-aware rule: keep it as given, never copy
+A rule that implements `DataAwareRule` gets `setData(Map<String, Object>)` before each `validate`
+or `validateMissing` call. The map is one read-only view shared by every data-aware rule: keep it as given, never copy
 it, and never share the rule between validators. A rule that needs another field
 as its type rule casts it implements `CastAwareRule`: `setCasts(CastValues)` is called before each
-validate call, never on a type rule, and the view is used only during that call. `has(path)` is `false`
+`validate` or `validateMissing` call, never on a type rule, and the view is used only during that call. `has(path)` is `false`
 for a missing field or a failed cast, `get(path)` then returns `null`, and a path without a type rule
 gives the input value. Check the type of each value and report an unexpected one through `fail`. Each
 rule list casts a path at most once per run. A cast that throws on demand ends the run even when the
@@ -157,7 +162,7 @@ one exact key); `DiwanContractsMessageEmptyException` has the code
 `new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks by name prefix, such as
 `bag.add.` and `bag.merge.`.
 
-To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 98
+To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 100
 checks, named `validator.<group>.<name>`, grouped in `ValidatorRunChecks`,
 `ValidatorRegisterChecks`, `ValidatorReportChecks`, `ValidatorInputChecks`,
 `ValidatorPathChecks`, `ValidatorContentChecks`, `ValidatorResultChecks`,
@@ -245,7 +250,7 @@ Always:
 - Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`, and `ConfigFileContract.verifyAll()` against every `ConfigFile` you write.
 - Run `MessageBagContract.verifyAll()` against every `MessageBag` you write.
 - Run `ValidatorContract.verifyAll()` against every `Factory` you write.
-- Forward `implicit()`, `allowsNull()` and `stopsOnFailure()` in a rule that wraps another rule.
+- Forward `implicit()`, `allowsNull()`, `stopsOnFailure()` and `validateMissing` in a rule that wraps another rule.
 - Run `KernelContract.verifyAll()` against every `ConsoleKernel` you write.
 - Build every `ValidationErrors` implementation immutable.
 - Fail closed in an `UncompromisedVerifier`: when you cannot get an answer, throw

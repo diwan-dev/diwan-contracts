@@ -3,8 +3,8 @@
 // outline: ReferenceValidator, stopOnFirstFailure, run, runRuleList, runListAtPath,
 // runImplicitFirst, declaringRules, orderAtPath, skipsNull, noteFailure, isStopped, stopsRun,
 // castAtPath, callTypeRule, recordCast, runCastAtPath, valueForRule, validatedValue,
-// checkOneTypeRule, requireOneTypeRule, runAtPath, callFieldRule, callAfterRule, runAfterRules,
-// recordFailure, attachCasts, castHas, castGet, namesPath, typeListFor, listsAt,
+// checkOneTypeRule, requireOneTypeRule, runAtPath, callFieldRule, callMissingRule, callAfterRule,
+// runAfterRules, recordFailure, attachCasts, castHas, castGet, namesPath, typeListFor, listsAt,
 // isTypeRuleCalled, viewValue, rethrowCastFault, View
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -571,12 +571,11 @@ public class ReferenceValidator implements Validator {
 
     /** Runs one rule at one path, skipping an absent path unless the rule is implicit. */
     protected void runAtPath(String path, ValidationRule rule) {
-        boolean isPresent = present(path);
-        if (!isPresent && !rule.implicit()) {
-            return;
+        if (present(path)) {
+            callFieldRule(rule, path, lookup(path), new Sink(path, rule));
+        } else if (rule.implicit()) {
+            callMissingRule(rule, path, new Sink(path, rule));
         }
-        Object value = isPresent ? lookup(path) : null;
-        callFieldRule(rule, path, value, new Sink(path, rule));
     }
 
     /** Expands a rule key into the concrete data paths. */
@@ -599,6 +598,13 @@ public class ReferenceValidator implements Validator {
             Failures failures) {
         callAware(rule);
         rule.validate(path, value, failures);
+        rethrowCastFault();
+    }
+
+    /** Calls a rule for an absent path, then ends the run if a cast it asked for threw. */
+    protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
+        callAware(rule);
+        rule.validateMissing(path, failures);
         rethrowCastFault();
     }
 

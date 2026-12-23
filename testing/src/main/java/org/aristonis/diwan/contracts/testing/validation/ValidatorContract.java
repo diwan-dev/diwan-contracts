@@ -22,7 +22,7 @@ import org.aristonis.diwan.contracts.validation.Factory;
  * a test framework finds tests by annotation and a base class without annotations would run
  * nothing.
  *
- * <p>The kit runs 98 checks, named {@code validator.<group>.<rule>}. The group {@code type}
+ * <p>The kit runs 100 checks, named {@code validator.<group>.<rule>}. The group {@code type}
  * checks the type rule: it runs first among the rules of its list that are not implicit, a failed
  * cast skips the other rules of that list, those rules and the validated data hold the cast value,
  * the input stays unchanged, a field missing from the input stays out of the result, the last list

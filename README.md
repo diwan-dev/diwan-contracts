@@ -155,8 +155,11 @@ matches `[a-z][a-z0-9_]*`: a lowercase letter first, then lowercase letters, dig
 with no dot and no colon.
 
 A rule does not run for a missing attribute unless `implicit()` returns `true`. The default is
-`false`. A null value that is present is passed to the rule as `null`, unless a rule of
-the path accepts it. A value of the wrong type
+`false`. For a missing attribute the validator calls `validateMissing(attribute, fail)` on an implicit
+rule instead of `validate`; its default calls `validate` with a `null` value, so override it when a
+missing field must differ from a present `null`. An implicit type rule is still cast with
+`null`, and an `after` rule never gets the call. A null value that is present is passed to `validate`
+as `null`, unless a rule of the path accepts it. A value of the wrong type
 is a rule failure, not an exception. A rule that throws any `Throwable`, an exception or an `Error`, ends
 the run: the first result call throws that same object, every later result call throws the same
 object without running anything, and a retry needs a new validator. A `VirtualMachineError`
@@ -165,7 +168,9 @@ one; every later result
 call throws `VALIDATION_RUN_IN_PROGRESS`. A rule that returns `true` from `allowsNull()` accepts a
 present `null`: only the implicit rules of its path are then called. A rule that returns `true` from
 `stopsOnFailure()` skips the rest of its path after the first failure there. Both default to `false`,
-cover every rule list that reaches the path, and are forwarded by a rule that wraps another one.
+and cover every rule list that reaches the path. A rule that wraps another one forwards `implicit()`,
+`allowsNull()`, `stopsOnFailure()` and `validateMissing`; without the last, a wrapped rule that only
+requires the field to be present accepts a missing field.
 Implicit rules run first at a path, and one that fails ends it. Otherwise a failure skips nothing,
 apart from a failed type-rule cast. A result call made from inside a rule throws
 `new DiwanContractsValidationRunInProgressException()` (code `VALIDATION_RUN_IN_PROGRESS`).
@@ -185,6 +190,35 @@ public final class NotBlankRule implements ValidationRule {
         if (value == null || value.toString().trim().isEmpty()) {
             fail.fail("This value is required.");
         }
+    }
+}
+```
+
+A rule that only requires the field to be present overrides `validateMissing`:
+
+```java
+import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+public final class Present implements ValidationRule {
+    @Override
+    public String ruleName() {
+        return "present";
+    }
+
+    @Override
+    public boolean implicit() {
+        return true;
+    }
+
+    @Override
+    public void validate(String attribute, Object value, Failures fail) {
+        // A field that is here passes, null or not.
+    }
+
+    @Override
+    public void validateMissing(String attribute, Failures fail) {
+        fail.fail("The " + attribute + " field must be present.");
     }
 }
 ```

@@ -17,6 +17,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import org.aristonis.diwan.contracts.testing.internal.BrokenCase;
 import org.aristonis.diwan.contracts.validation.Factory;
 import org.aristonis.diwan.contracts.validation.Failures;
@@ -168,7 +169,8 @@ final class BrokenInput {
                         "validator.input.missingOnlyImplicit",
                         "validator.wildcard.nonContainerItemIsMissing",
                         "validator.path.indexPlainDigitsOnly",
-                        "validator.allowsNull.falsyValuesReachRules"));
+                        "validator.allowsNull.falsyValuesReachRules",
+                        "validator.input.missingCallsValidateMissing"));
         cases.add(
                 new BrokenCase<>(
                         "NullTreatedAsMissing",
@@ -236,6 +238,16 @@ final class BrokenInput {
         @Override
         protected void callFieldRule(
                 ValidationRule rule, String path, Object value, Failures failures) {
+            recordIfPassed(failures,
+                    watching -> super.callFieldRule(rule, path, value, watching));
+        }
+
+        @Override
+        protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
+            recordIfPassed(failures, watching -> super.callMissingRule(rule, path, watching));
+        }
+
+        private void recordIfPassed(Failures failures, Consumer<Failures> call) {
             boolean[] failed = {false};
             Failures watching =
                     new Failures() {
@@ -251,7 +263,7 @@ final class BrokenInput {
                             failures.fail(attribute, message);
                         }
                     };
-            super.callFieldRule(rule, path, value, watching);
+            call.accept(watching);
             if (!failed[0]) {
                 failures.fail(PASSING_TEXT);
             }
@@ -289,6 +301,12 @@ final class BrokenInput {
                 ValidationRule rule, String path, Object value, Failures failures) {
             ruleField = path;
             super.callFieldRule(rule, path, value, failures);
+        }
+
+        @Override
+        protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
+            ruleField = path;
+            super.callMissingRule(rule, path, failures);
         }
 
         @Override
@@ -494,7 +512,7 @@ final class BrokenInput {
 
         @Override
         protected void runAtPath(String path, ValidationRule rule) {
-            if (present(path)) {
+            if (present(path) || rule.implicit()) {
                 super.runAtPath(path, rule);
                 return;
             }

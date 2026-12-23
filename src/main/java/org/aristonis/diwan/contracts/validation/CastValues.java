@@ -7,8 +7,9 @@ package org.aristonis.diwan.contracts.validation;
 /**
  * Reads the value of any field as its {@link TypeRule} casts it.
  *
- * <p>The view is valid only during the validate call it was given for. A null value is told apart
- * from a field without a value: see {@link #has}. A missing field and a failed cast both have no
+ * <p>The view is valid only during the {@code validate} or
+ * {@link ValidationRule#validateMissing} call it was given for. A null value is told apart from a
+ * field without a value: see {@link #has}. A missing field and a failed cast both have no
  * value; a rule that must tell them apart also implements {@link DataAwareRule}, because the
  * input holds a field whose cast failed.
  *
@@ -36,7 +37,7 @@ package org.aristonis.diwan.contracts.validation;
  *       when the rule catches it; see {@link Validator}.
  * </ol>
  *
- * <p>Thread safety: not thread-safe; it is used by the thread of the validate call only.
+ * <p>Thread safety: not thread-safe; it is used by the thread of the rule call only.
  */
 public interface CastValues {
 

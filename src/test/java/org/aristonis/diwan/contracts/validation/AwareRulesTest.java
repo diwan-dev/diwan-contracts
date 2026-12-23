@@ -1,6 +1,7 @@
 // --- about start ---
-// desc: Tests that aware rules are called before every validate call and share one read-only view.
-// outline: AwareRulesTest
+// desc: Tests that aware rules are set up before every rule call, a missing field included, and
+// share one read-only view.
+// outline: AwareRulesTest, MissingProbe
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -163,5 +164,82 @@ class AwareRulesTest {
         assertTrue(first.topLevelRejected);
         assertTrue(second.topLevelRejected);
         assertTrue(second.nestedRejected);
+    }
+
+    @Test
+    void callbacksComeBeforeValidateMissing() {
+        // Arrange
+        MissingProbe probe = new MissingProbe();
+        Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+        rules.put("missing", Collections.<ValidationRule>singletonList(probe));
+
+        // Act
+        new ReferenceFactory().make(sampleData(), rules).fails();
+
+        // Assert
+        assertEquals(Arrays.asList("setData", "setCasts", "validateMissing:missing"), probe.log);
+    }
+
+    @Test
+    void validateMissingReadsOtherFields() {
+        // Arrange
+        MissingProbe probe = new MissingProbe();
+        Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+        rules.put("missing", Collections.<ValidationRule>singletonList(probe));
+        rules.put("count", Collections.<ValidationRule>singletonList(
+                new SampleRules.IntegerType(false)));
+        Map<String, Object> data = sampleData();
+        data.put("count", "7");
+
+        // Act
+        new ReferenceFactory().make(data, rules).fails();
+
+        // Assert
+        assertEquals("one", probe.seenInput);
+        assertEquals(Integer.valueOf(7), probe.seenCast);
+    }
+
+    private static final class MissingProbe
+            implements ValidationRule, DataAwareRule, CastAwareRule {
+
+        private final List<String> log = new ArrayList<>();
+        private Map<String, Object> data;
+        private CastValues casts;
+        private Object seenInput;
+        private Object seenCast;
+
+        @Override
+        public void setData(Map<String, Object> data) {
+            log.add("setData");
+            this.data = data;
+        }
+
+        @Override
+        public void setCasts(CastValues casts) {
+            log.add("setCasts");
+            this.casts = casts;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            log.add("validate:" + attribute);
+        }
+
+        @Override
+        public void validateMissing(String attribute, Failures fail) {
+            log.add("validateMissing:" + attribute);
+            seenInput = data.get("a");
+            seenCast = casts.get("count");
+        }
+
+        @Override
+        public String ruleName() {
+            return "missing_probe";
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
     }
 }

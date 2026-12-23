@@ -38,7 +38,8 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       {@code sometimes} included.
  *       <p>Implicit rules first. When a path is first reached, the implicit rules that are not
  *       type rules, from every list that reaches it, are called in run order with the input
- *       value. The first one that fails ends the path: the other rules there, implicit ones and
+ *       value, or through {@link ValidationRule#validateMissing} when the field is missing. The
+ *       first one that fails ends the path: the other rules there, implicit ones and
  *       type rules included, are skipped in every list.
  *       <p>Allowed null. When the input value is present and null and a rule of the path returns
  *       true from {@link ValidationRule#allowsNull()}, no further rule of the path is called

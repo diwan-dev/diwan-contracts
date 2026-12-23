@@ -2,8 +2,8 @@
 // desc: The sample validation rules the validator checks run, each with a fixed behaviour;
 //   the failing rule takes pairs with or without an attribute, and the casting rule is a type
 //   rule; the marking rule is a type rule that casts every value to a fixed marker.
-// outline: ValidatorRules, Counting, Failing, Throwing, KitFault, KitError, ReentryProbe, Casting,
-//   Marking, Viewing
+// outline: ValidatorRules, Counting, Recording, Failing, Throwing, KitFault, KitError,
+//   ReentryProbe, Casting, Marking, Viewing
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
@@ -22,10 +22,10 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
 
 /**
  * The rules the validator checks hand to an implementation, kept in one place so no check group
- * repeats them. Each rule has a fixed behaviour: it counts, fails, throws, casts, marks, keeps the
- * data view it was given or probes the validator that runs it.
+ * repeats them. Each rule has a fixed behaviour: it counts, records, fails, throws, casts, marks,
+ * keeps the data view it was given or probes the validator that runs it.
  *
- * <p>No rule keeps a {@link Failures} sink after its {@code validate} method returns. Rule names
+ * <p>No rule keeps a {@link Failures} sink after the method that received it returns. Rule names
  * match {@code [a-z][a-z0-9_]*}, and every text a rule reports is a fixed English sentence that
  * holds no input value.
  *
@@ -48,6 +48,7 @@ final class ValidatorRules {
     private static final String THROW_NAME = "kit_throw";
     private static final String PROBE_NAME = "kit_probe";
     private static final String MARK_NAME = "kit_mark";
+    private static final String RECORD_NAME = "kit_record";
     private static final String FAULT_TEXT = "the kit rule threw its fault";
     private static final String ERROR_TEXT = "the kit rule threw its error";
 
@@ -126,6 +127,62 @@ final class ValidatorRules {
          */
         List<Object> values() {
             return new ArrayList<>(values);
+        }
+    }
+
+    /** A rule that never fails and records which of its two check methods each call used. */
+    static final class Recording implements ValidationRule {
+
+        private final boolean implicit;
+        private final List<Object> validated = new ArrayList<>();
+        private final List<Object> missing = new ArrayList<>();
+
+        /**
+         * Builds the recording rule.
+         *
+         * @param implicit whether the rule also runs on a missing input
+         */
+        Recording(boolean implicit) {
+            this.implicit = implicit;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            validated.add(attribute);
+        }
+
+        // Does not delegate to validate, so the two calls stay apart.
+        @Override
+        public void validateMissing(String attribute, Failures fail) {
+            missing.add(attribute);
+        }
+
+        @Override
+        public String ruleName() {
+            return RECORD_NAME;
+        }
+
+        @Override
+        public boolean implicit() {
+            return implicit;
+        }
+
+        /**
+         * Lists the attribute of every {@code validate} call.
+         *
+         * @return a copy of the attributes in call order; never null
+         */
+        List<Object> validated() {
+            return new ArrayList<>(validated);
+        }
+
+        /**
+         * Lists the attribute of every {@code validateMissing} call.
+         *
+         * @return a copy of the attributes in call order; never null
+         */
+        List<Object> missing() {
+            return new ArrayList<>(missing);
         }
     }
 
@@ -284,11 +341,17 @@ final class ValidatorRules {
 
         private final RuntimeException fault;
         private final Error error;
+        private final boolean implicit;
         private int calls;
 
         private Throwing(RuntimeException fault, Error error) {
+            this(fault, error, false);
+        }
+
+        private Throwing(RuntimeException fault, Error error, boolean implicit) {
             this.fault = fault;
             this.error = error;
+            this.implicit = implicit;
         }
 
         /**
@@ -298,6 +361,16 @@ final class ValidatorRules {
          */
         static Throwing fault() {
             return new Throwing(new KitFault(), null);
+        }
+
+        /**
+         * Builds a rule that throws a {@link KitFault} and also runs on a missing input, where
+         * the default {@code validateMissing} makes it throw.
+         *
+         * @return the new rule; never null
+         */
+        static Throwing implicitFault() {
+            return new Throwing(new KitFault(), null, true);
         }
 
         /**
@@ -321,6 +394,11 @@ final class ValidatorRules {
         @Override
         public String ruleName() {
             return THROW_NAME;
+        }
+
+        @Override
+        public boolean implicit() {
+            return implicit;
         }
 
         /**
@@ -543,6 +621,7 @@ final class ValidatorRules {
         private final boolean implicit;
         private final List<String> log;
         private final List<Object> values = new ArrayList<>();
+        private int missingCalls;
 
         /**
          * Builds the marking cast.
@@ -577,6 +656,13 @@ final class ValidatorRules {
             return marker;
         }
 
+        // A validator must never call this on a type rule; the count shows that it did.
+        @Override
+        public void validateMissing(String attribute, Failures fail) {
+            missingCalls++;
+            TypeRule.super.validateMissing(attribute, fail);
+        }
+
         @Override
         public boolean implicit() {
             return implicit;
@@ -585,6 +671,15 @@ final class ValidatorRules {
         @Override
         public String ruleName() {
             return MARK_NAME;
+        }
+
+        /**
+         * Tells how often {@code validateMissing} ran.
+         *
+         * @return the number of calls to {@code validateMissing}
+         */
+        int missingCalls() {
+            return missingCalls;
         }
 
         /**

@@ -8,10 +8,10 @@ import java.util.Map;
 /**
  * Marks a validation rule that needs the other fields of the input, not only its own value.
  *
- * <p>The validator passes the full input data to the rule before each validate call, so a rule can
- * compare one field with another, for example a confirmation field with its password. The
- * validator builds one read-only copy of the input and passes that same view to every data-aware
- * rule.
+ * <p>The validator passes the full input data to the rule before each {@code validate},
+ * {@link ValidationRule#validateMissing} or {@link TypeRule#cast} call, so a rule can compare one
+ * field with another, for example a confirmation field with its password. The validator builds one
+ * read-only copy of the input and passes that same view to every data-aware rule.
  *
  * <p>The view always holds the input values, never cast values. A rule that needs the cast value
  * of another field implements {@link CastAwareRule}.
@@ -22,10 +22,11 @@ import java.util.Map;
 public interface DataAwareRule {
 
     /**
-     * Gives the rule the input data for the next validate call.
+     * Gives the rule the input data for the next rule call.
      *
-     * <p>The validator calls this on the same thread as the validate call and before each one, so
-     * one rule instance used on two fields is set twice. The argument is the validator's shared
+     * <p>The validator calls this on the same thread as the rule call, {@code validate},
+     * {@link ValidationRule#validateMissing} or {@link TypeRule#cast}, and before each one, so one
+     * rule instance used on two fields is set twice. The argument is the validator's shared
      * read-only view: the rule keeps it without copying.
      *
      * @implSpec An implementation keeps the argument as given and never copies it. The view is

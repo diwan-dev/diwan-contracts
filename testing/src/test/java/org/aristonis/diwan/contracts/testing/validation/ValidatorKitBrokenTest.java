@@ -29,6 +29,7 @@ class ValidatorKitBrokenTest {
         all.addAll(BrokenRun.cases());
         all.addAll(BrokenRegister.cases());
         all.addAll(BrokenInput.cases());
+        all.addAll(BrokenMissing.cases());
         all.addAll(BrokenPath.cases());
         all.addAll(BrokenResult.cases());
         all.addAll(BrokenReadOnly.cases());
@@ -45,6 +46,7 @@ class ValidatorKitBrokenTest {
     private static final int RUN_ROWS = 16;
     private static final int REGISTER_ROWS = 10;
     private static final int INPUT_ROWS = 16;
+    private static final int MISSING_ROWS = 5;
     private static final int PATH_ROWS = 9;
     private static final int RESULT_ROWS = 18;
     private static final int READ_ONLY_ROWS = 5;
@@ -58,6 +60,7 @@ class ValidatorKitBrokenTest {
         assertEquals(RUN_ROWS, BrokenRun.cases().size());
         assertEquals(REGISTER_ROWS, BrokenRegister.cases().size());
         assertEquals(INPUT_ROWS, BrokenInput.cases().size());
+        assertEquals(MISSING_ROWS, BrokenMissing.cases().size());
         assertEquals(PATH_ROWS, BrokenPath.cases().size());
         assertEquals(RESULT_ROWS, BrokenResult.cases().size());
         assertEquals(READ_ONLY_ROWS, BrokenReadOnly.cases().size());

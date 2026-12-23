@@ -107,3 +107,5 @@ validator.casts.castThrowEndsRun
 validator.casts.valuesAreReadOnly
 validator.casts.pathGrammar
 validator.casts.neverSetOnTypeRules
+validator.input.missingCallsValidateMissing
+validator.input.missingRuleGetsViews

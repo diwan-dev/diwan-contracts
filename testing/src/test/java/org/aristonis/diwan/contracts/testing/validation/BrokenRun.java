@@ -106,7 +106,8 @@ final class BrokenRun {
                         "validator.casts.errorsRecordedAtFieldTurn",
                         "validator.casts.errorsDiscardedWhenRunStops",
                         "validator.casts.castThrowEndsRun",
-                        "validator.casts.neverSetOnTypeRules"));
+                        "validator.casts.neverSetOnTypeRules",
+                        "validator.input.missingCallsValidateMissing"));
         cases.add(
                 new BrokenCase<>(
                         "ChangesResult",
@@ -149,7 +150,8 @@ final class BrokenRun {
                         "validator.throwing.afterRuleFirstCallRethrows",
                         "validator.progress.resultCallInFieldRuleRefused",
                         "validator.progress.resultCallInAfterRuleRefused",
-                        "validator.casts.castThrowEndsRun"));
+                        "validator.casts.castThrowEndsRun",
+                        "validator.throwing.endsTheRun"));
         cases.add(
                 new BrokenCase<>(
                         "RerunsAfterThrow",
@@ -177,7 +179,8 @@ final class BrokenRun {
                         "validator.throwing.afterRuleFirstCallRethrows",
                         "validator.progress.resultCallInFieldRuleRefused",
                         "validator.progress.resultCallInAfterRuleRefused",
-                        "validator.casts.castThrowEndsRun"));
+                        "validator.casts.castThrowEndsRun",
+                        "validator.throwing.endsTheRun"));
         cases.add(
                 new BrokenCase<>(
                         "SwallowsAfterRuleException",
@@ -318,6 +321,15 @@ final class BrokenRun {
                 // the defect: the rule's exception is dropped
             }
         }
+
+        @Override
+        protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
+            try {
+                super.callMissingRule(rule, path, failures);
+            } catch (RuntimeException swallowed) {
+                // the defect: the rule's exception is dropped
+            }
+        }
     }
 
     /** Throws the original exception on the first call and a wrapping one on later calls. */
@@ -381,6 +393,17 @@ final class BrokenRun {
                 ValidationRule rule, String path, Object value, Failures failures) {
             try {
                 super.callFieldRule(rule, path, value, failures);
+            } catch (RuntimeException thrown) {
+                if (remembered == null) {
+                    remembered = thrown;
+                }
+            }
+        }
+
+        @Override
+        protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
+            try {
+                super.callMissingRule(rule, path, failures);
             } catch (RuntimeException thrown) {
                 if (remembered == null) {
                     remembered = thrown;
@@ -453,6 +476,16 @@ final class BrokenRun {
                 ValidationRule rule, String path, Object value, Failures failures) {
             try {
                 super.callFieldRule(rule, path, value, failures);
+            } catch (RuntimeException | Error thrown) {
+                note(thrown);
+                throw thrown;
+            }
+        }
+
+        @Override
+        protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
+            try {
+                super.callMissingRule(rule, path, failures);
             } catch (RuntimeException | Error thrown) {
                 note(thrown);
                 throw thrown;
@@ -539,6 +572,16 @@ final class BrokenRun {
             isInFieldRule = true;
             try {
                 super.callFieldRule(rule, path, value, failures);
+            } finally {
+                isInFieldRule = false;
+            }
+        }
+
+        @Override
+        protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
+            isInFieldRule = true;
+            try {
+                super.callMissingRule(rule, path, failures);
             } finally {
                 isInFieldRule = false;
             }

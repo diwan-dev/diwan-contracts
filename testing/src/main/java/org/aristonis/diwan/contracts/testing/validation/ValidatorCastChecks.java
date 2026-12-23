@@ -391,23 +391,32 @@ final class ValidatorCastChecks {
     }
 
     private static void castThrowEndsRun(Supplier<? extends Factory> factory) {
-        for (boolean throwsAfter : new boolean[] {true, false}) {
-            endsWithTheCastThrow(factory, ValidatorRules.Throwing.fault(), throwsAfter);
-            endsWithTheCastThrow(factory, ValidatorRules.Throwing.error(), throwsAfter);
+        for (boolean isMissing : new boolean[] {false, true}) {
+            for (boolean throwsAfter : new boolean[] {true, false}) {
+                endsWithTheCastThrow(
+                        factory, ValidatorRules.Throwing.fault(), throwsAfter, isMissing);
+                endsWithTheCastThrow(
+                        factory, ValidatorRules.Throwing.error(), throwsAfter, isMissing);
+            }
         }
     }
 
     private static void endsWithTheCastThrow(Supplier<? extends Factory> factory,
-            ValidatorRules.Throwing thrower, boolean throwsAfter) {
-        ValidatorCastRules.Swallowing swallowing =
+            ValidatorRules.Throwing thrower, boolean throwsAfter, boolean isMissing) {
+        ValidatorCastRules.Swallowing asking =
                 new ValidatorCastRules.Swallowing(fresh(OTHER_FIELD), fresh(LATER_FIELD),
                         throwsAfter);
-        ValidatorRules.Counting next = new ValidatorRules.Counting();
+        ValidatorCastRules.Swallowing swallowing = isMissing ? asking.implicitly() : asking;
+        // Only an implicit rule runs behind the asking one when its field is missing.
+        ValidatorRules.Counting next = new ValidatorRules.Counting(isMissing, null);
         ValidatorRules.Counting after = new ValidatorRules.Counting();
         ValidatorRules.Casting later = new ValidatorRules.Casting();
-        Validator validator = make(factory,
-                data(fresh(FIELD), fresh(PLAIN_INPUT), fresh(OTHER_FIELD), fresh(PLAIN_INPUT),
-                        fresh(LATER_FIELD), fresh(DIGITS)),
+        Map<String, Object> input =
+                data(fresh(OTHER_FIELD), fresh(PLAIN_INPUT), fresh(LATER_FIELD), fresh(DIGITS));
+        if (!isMissing) {
+            input.put(fresh(FIELD), fresh(PLAIN_INPUT));
+        }
+        Validator validator = make(factory, input,
                 rules(fresh(FIELD), swallowing, next,
                         fresh(OTHER_FIELD), new ValidatorCastRules.ThrowingCast(thrower),
                         fresh(LATER_FIELD), later));

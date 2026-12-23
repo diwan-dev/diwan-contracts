@@ -59,7 +59,8 @@ final class BrokenPath {
                         "validator.wildcard.twoStarsCrossProduct",
                         "validator.type.failedCastSkipsListRules",
                         "validator.stopsOnFailure.failedCastStopsOnlyItsPath",
-                        "validator.wildcard.pathByPath"));
+                        "validator.wildcard.pathByPath",
+                        "validator.input.missingCallsValidateMissing"));
         cases.add(
                 new BrokenCase<>(
                         "RunsImplicitOnEmpty",
@@ -127,6 +128,11 @@ final class BrokenPath {
         protected void callFieldRule(
                 ValidationRule rule, String path, Object value, Failures failures) {
             super.callFieldRule(rule, ruleKey, value, failures);
+        }
+
+        @Override
+        protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
+            super.callMissingRule(rule, ruleKey, failures);
         }
     }
 

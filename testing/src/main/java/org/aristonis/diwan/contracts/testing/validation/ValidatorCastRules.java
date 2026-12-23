@@ -1,15 +1,18 @@
 // --- about start ---
 // desc: The sample rules and shared assertion of the checks of the cast values a cast-aware rule
-//   reads.
-// outline: ValidatorCastRules, expectRead, Swallowing, ThrowingCast, AwareCast, NullAsking
+//   reads, and the rule that reads both views for a missing field.
+// outline: ValidatorCastRules, expectRead, Swallowing, ThrowingCast, AwareCast, NullAsking,
+//   Peeking
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.contracts.testing.internal.Verify;
 import org.aristonis.diwan.contracts.validation.CastAwareRule;
 import org.aristonis.diwan.contracts.validation.CastValues;
+import org.aristonis.diwan.contracts.validation.DataAwareRule;
 import org.aristonis.diwan.contracts.validation.Failures;
 import org.aristonis.diwan.contracts.validation.TypeRule;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
@@ -17,10 +20,10 @@ import org.aristonis.diwan.contracts.validation.ValidationRule;
 /**
  * The sample rules of the cast value checks, with the assertion those checks share. The rule that
  * only reads one path is in {@link ValidatorStopRules}, and the plain type rules are in
- * {@link ValidatorRules}.
+ * {@link ValidatorRules}. The rule that reads both views during {@code validateMissing} is here
+ * too.
  *
- * <p>No rule keeps a {@link Failures} sink after its {@code validate} or {@code cast} method
- * returns.
+ * <p>No rule keeps a {@link Failures} sink after the method that received it returns.
  *
  * <p>Thread safety: not thread-safe; the rules keep plain counters, and a check uses each
  * instance from one thread.
@@ -31,6 +34,7 @@ final class ValidatorCastRules {
     private static final String NULL_NAME = "kit_ask_null";
     private static final String THROWING_CAST_NAME = "kit_throwing_cast";
     private static final String AWARE_CAST_NAME = "kit_aware_cast";
+    private static final String PEEK_NAME = "kit_peek";
 
     private ValidatorCastRules() {}
 
@@ -57,6 +61,7 @@ final class ValidatorCastRules {
         private final String path;
         private final String other;
         private final boolean throwsAfter;
+        private final boolean implicit;
         private CastValues casts;
         private int refused;
 
@@ -69,6 +74,11 @@ final class ValidatorCastRules {
          *     own after asking, instead of returning
          */
         Swallowing(String path, String other, boolean throwsAfter) {
+            this(path, other, throwsAfter, false);
+        }
+
+        private Swallowing(String path, String other, boolean throwsAfter, boolean implicit) {
+            this.implicit = implicit;
             this.path = Objects.requireNonNull(path, "path");
             this.other = Objects.requireNonNull(other, "other");
             this.throwsAfter = throwsAfter;
@@ -100,6 +110,21 @@ final class ValidatorCastRules {
             } catch (Throwable thrown) {
                 refused++;
             }
+        }
+
+        /**
+         * Builds a rule like this one that also runs on a missing input, where the default
+         * {@code validateMissing} makes it ask.
+         *
+         * @return a new implicit rule that asks for the same paths; never null
+         */
+        Swallowing implicitly() {
+            return new Swallowing(path, other, throwsAfter, true);
+        }
+
+        @Override
+        public boolean implicit() {
+            return implicit;
         }
 
         @Override
@@ -234,6 +259,110 @@ final class ValidatorCastRules {
          */
         int refused() {
             return refused;
+        }
+    }
+
+    /**
+     * An implicit data-aware and cast-aware rule that never fails and, during each
+     * {@code validateMissing} call, reads the input value and the cast value of another field.
+     */
+    static final class Peeking implements ValidationRule, DataAwareRule, CastAwareRule {
+
+        private final String other;
+        private Map<String, Object> data;
+        private CastValues casts;
+        private boolean hadData;
+        private boolean hadCasts;
+        private Object input;
+        private Object cast;
+        private int calls;
+
+        /**
+         * Builds the peeking rule.
+         *
+         * @param other the path of the field the rule reads; not null
+         */
+        Peeking(String other) {
+            this.other = Objects.requireNonNull(other, "other");
+        }
+
+        @Override
+        public void setData(Map<String, Object> data) {
+            this.data = data;
+        }
+
+        @Override
+        public void setCasts(CastValues casts) {
+            this.casts = casts;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            // Only the call for a missing field reads the views.
+        }
+
+        @Override
+        public void validateMissing(String attribute, Failures fail) {
+            calls++;
+            hadData = data != null;
+            hadCasts = casts != null;
+            input = hadData ? data.get(other) : null;
+            cast = hadCasts ? casts.get(other) : null;
+        }
+
+        @Override
+        public String ruleName() {
+            return PEEK_NAME;
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        /**
+         * Tells how often the rule was called for a missing field.
+         *
+         * @return the number of calls to {@code validateMissing}
+         */
+        int calls() {
+            return calls;
+        }
+
+        /**
+         * Tells whether the data view was set at the last {@code validateMissing} call.
+         *
+         * @return true if {@code setData} had given a view by then
+         */
+        boolean hadData() {
+            return hadData;
+        }
+
+        /**
+         * Tells whether the cast values were set at the last {@code validateMissing} call.
+         *
+         * @return true if {@code setCasts} had given a view by then
+         */
+        boolean hadCasts() {
+            return hadCasts;
+        }
+
+        /**
+         * Gives the input value the rule read from the data view.
+         *
+         * @return the value of the other field, or null when there was no view
+         */
+        Object input() {
+            return input;
+        }
+
+        /**
+         * Gives the cast value the rule read.
+         *
+         * @return the cast value of the other field, or null when there was no view
+         */
+        Object cast() {
+            return cast;
         }
     }
 }

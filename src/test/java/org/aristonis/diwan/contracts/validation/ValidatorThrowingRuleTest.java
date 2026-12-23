@@ -93,6 +93,58 @@ class ValidatorThrowingRuleTest {
         assertEquals(1, throwing.calls());
     }
 
+    /** Implicit rule that throws the given exception for a missing field and counts its calls. */
+    private static final class ThrowingOnMissing implements ValidationRule {
+
+        private final RuntimeException fault;
+        private int calls;
+
+        ThrowingOnMissing(RuntimeException fault) {
+            this.fault = fault;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            // The field is missing, so the validator never calls this.
+        }
+
+        @Override
+        public void validateMissing(String attribute, Failures fail) {
+            calls++;
+            throw fault;
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        @Override
+        public String ruleName() {
+            return "throwing_on_missing";
+        }
+    }
+
+    @Test
+    void throwFromValidateMissingEndsTheRunAndIsRethrownSame() {
+        // Arrange
+        IllegalStateException boom = new IllegalStateException("boom");
+        ThrowingOnMissing throwing = new ThrowingOnMissing(boom);
+        Validator validator = new ReferenceFactory().make(data(),
+                Collections.singletonMap("missing", Collections.singletonList(throwing)));
+
+        // Act
+        IllegalStateException first =
+                assertThrows(IllegalStateException.class, validator::fails);
+        IllegalStateException later =
+                assertThrows(IllegalStateException.class, validator::errors);
+
+        // Assert
+        assertSame(boom, first);
+        assertSame(boom, later);
+        assertEquals(1, throwing.calls);
+    }
+
     @Test
     void afterRuleThatThrowsMakesTheFirstResultCallThrowIt() {
         // Arrange

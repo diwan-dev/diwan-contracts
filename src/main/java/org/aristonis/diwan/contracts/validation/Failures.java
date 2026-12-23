@@ -7,15 +7,16 @@ package org.aristonis.diwan.contracts.validation;
 import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException;
 
 /**
- * Receives the failure messages a validation rule reports during one validate call.
+ * Receives the failure messages a validation rule reports during one rule call, such as
+ * {@link ValidationRule#validate} or {@link ValidationRule#validateMissing}.
  *
  * <p>A rule that finds its value invalid calls {@code fail}; a rule that never calls it has passed
  * the value. The validator supplies the instance and collects what it records.
  *
  * <p>This interface has two abstract methods, so it is deliberately not a lambda target.
  *
- * <p>Thread safety: an instance is not thread-safe and is valid only during the validate call it
- * was passed to.
+ * <p>Thread safety: an instance is not thread-safe and is valid only during the rule call it was
+ * passed to.
  *
  * @implSpec
  *     <ol>
@@ -32,7 +33,7 @@ import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmpt
  *           {@code DiwanContractsMessageEmptyException} with code {@code MESSAGE_EMPTY}, the same
  *           rule as {@code MessageBag.add}, so the validator can mirror the errors in its message
  *           bag.
- *       <li>The instance is valid only during the validate call it was passed to and is not
+ *       <li>The instance is valid only during the rule call it was passed to and is not
  *           thread-safe; a rule must not keep it.
  *     </ol>
  */
