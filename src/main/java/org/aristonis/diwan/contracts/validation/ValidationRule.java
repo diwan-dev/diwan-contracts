@@ -10,7 +10,7 @@ package org.aristonis.diwan.contracts.validation;
  * <p>The validator calls {@link #validate} at most once for each concrete path of each rule list
  * that holds the rule; see {@link Validator} for the order of the run and for the calls it skips.
  * For a missing field, {@link #validateMissing} takes the place of that call. A
- * {@link FieldAwareRule} gets its own two calls, which take the input values, in place of these
+ * {@link FieldAwareRule} gets its own two calls, which take the field values, in place of these
  * two.
  *
  * <ol>
@@ -44,14 +44,11 @@ package org.aristonis.diwan.contracts.validation;
  *       wrapped rule's {@code validateMissing}. A wrapper that does not forward it turns a
  *       missing field into a null value for the wrapped rule, so a wrapped rule that only
  *       requires the field to be present accepts a missing field. When the wrapped rule is a
- *       {@link FieldAwareRule}, a {@link DataAwareRule} or a {@link CastAwareRule}, the wrapper
- *       implements the same interface and passes the call on.
+ *       {@link FieldAwareRule}, the wrapper implements that interface and passes the call on.
  * </ol>
  *
- * <p>Thread safety: a rule that implements {@link DataAwareRule} or {@link CastAwareRule}
- * holds state and is called by one thread at a time. Any other rule, a {@link FieldAwareRule}
- * that implements neither included, is stateless or immutable and may be shared. A validator may
- * use one rule instance for several fields, so a rule must not keep per-field state across calls.
+ * <p>Thread safety: every rule is stateless or immutable and may be shared. A validator may use
+ * one rule instance for several fields, so a rule must not keep per-field state across calls.
  */
 public interface ValidationRule {
 
@@ -80,10 +77,9 @@ public interface ValidationRule {
      * implicit is not called at all for a missing field, so overriding this method has no effect
      * unless {@link #implicit()} returns true.
      *
-     * <p>{@link DataAwareRule#setData} and {@link CastAwareRule#setCasts} are called before this
-     * method exactly as before {@code validate}. The {@link Failures} and the {@link CastValues}
-     * are valid only during this call. A {@code fail} call here counts as a failure of an
-     * implicit rule, which ends the path. A throw ends the run like one from {@code validate}.
+     * <p>The {@link Failures} is valid only during this call. A {@code fail} call here counts as
+     * a failure of an implicit rule, which ends the path. A throw ends the run like one from
+     * {@code validate}.
      *
      * <p>This method is never called on an {@code after} rule or on a {@code TypeRule}: an
      * implicit type rule still gets {@code cast(attribute, null, fail)} for a missing field. A

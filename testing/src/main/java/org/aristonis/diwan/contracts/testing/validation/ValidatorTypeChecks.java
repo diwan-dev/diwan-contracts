@@ -203,7 +203,7 @@ final class ValidatorTypeChecks {
                 "the type rule changed the input map of the caller");
         Map<String, Object> view = viewing.view();
         Verify.isTrue(view != null && CAST_INPUT.equals(view.get(FIELD)),
-                "the data-aware view does not hold the input value of the cast field");
+                "get did not give a field-aware rule the input value of the cast field");
         Object afterData = afterRule.values().get(0);
         Verify.isTrue(afterData instanceof Map
                 && CAST_INPUT.equals(((Map<?, ?>) afterData).get(FIELD)),

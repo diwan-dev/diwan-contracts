@@ -6,6 +6,7 @@ package org.aristonis.diwan.contracts.validation;
 
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRuleMisplacedException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationTypeRuleDuplicateException;
 
 /**
@@ -32,7 +33,7 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       validator keeps is random-access. The list of a wildcard key runs path by path: it
  *       finishes one concrete path, its cast and then its rules, before it starts the next. A
  *       {@link FieldAwareRule} reads another field of the same item with a star of its own; see
- *       {@link InputValues}.
+ *       {@link FieldValues}.
  *   <li>List index. This grammar applies only when the segment addresses a list. In a rule key a
  *       list index is {@code 0|[1-9][0-9]*}: ASCII digits, no sign and no leading zero, such as
  *       {@code 0}, {@code 1} or {@code 10}. Any other segment, such as {@code 01}, {@code +1}, a
@@ -43,8 +44,8 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *   <li>Rule text. The validator never changes the text a rule reports and never renders text of
  *       its own: {@link ValidationError#message()} is the text as the rule gave it. An
  *       application translates by {@link ValidationRule#ruleName()} and field.
- *   <li>One view. The validator makes one read-only copy of the input and shares it with every
- *       data-aware rule.
+ *   <li>One view. The validator makes one read-only copy of the input, and the input values that
+ *       every {@link FieldAwareRule} reads through its {@link FieldValues} come from it.
  *   <li>Null. A null argument, or a null key or element in {@code rules}, is a
  *       {@link NullPointerException}.
  *   <li>Type rules. A rule list holds at most one {@link TypeRule}; see {@link TypeRule} and
@@ -69,8 +70,9 @@ public interface Factory {
      * @throws DiwanContractsValidationTypeRuleDuplicateException if a rule list holds more than
      *     one {@link TypeRule}, with code {@code VALIDATION_TYPE_RULE_DUPLICATE}; checked after
      *     the null checks
-     * @throws IllegalArgumentException if the implementation knows that a rule cannot work under
-     *     its rule key
+     * @throws DiwanContractsValidationRuleMisplacedException if the implementation knows that a
+     *     rule asks for a path with more stars than the rule key, with code
+     *     {@code VALIDATION_RULE_MISPLACED}
      */
     Validator make(Map<String, Object> data, Map<String, List<ValidationRule>> rules);
 }

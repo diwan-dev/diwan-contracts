@@ -1,26 +1,22 @@
 // --- about start ---
 // desc: The sample field-aware rules of the checks of the view of the input fields.
-// outline: ValidatorFieldRules, Reading, Failing, Acting, TypeAndReading, EveryView
+// outline: ValidatorFieldRules, Reading, Failing, Acting, TypeAndReading
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
-import org.aristonis.diwan.contracts.validation.CastAwareRule;
-import org.aristonis.diwan.contracts.validation.CastValues;
-import org.aristonis.diwan.contracts.validation.DataAwareRule;
 import org.aristonis.diwan.contracts.validation.Failures;
 import org.aristonis.diwan.contracts.validation.FieldAwareRule;
-import org.aristonis.diwan.contracts.validation.InputValues;
+import org.aristonis.diwan.contracts.validation.FieldValues;
 import org.aristonis.diwan.contracts.validation.TypeRule;
 
 /**
  * The sample rules of the field-aware checks. Only {@link Failing} fails a value.
  *
- * <p>No rule keeps an {@link InputValues} view or a {@link Failures} sink after the method that
+ * <p>No rule keeps a {@link FieldValues} view or a {@link Failures} sink after the method that
  * received it returns.
  *
  * <p>Thread safety: not thread-safe; a check uses each instance from one thread.
@@ -32,11 +28,14 @@ final class ValidatorFieldRules {
     private static final String FAIL_TEXT = "the kit field rule failed";
     private static final String ACTING_NAME = "kit_acting";
     private static final String TYPED_NAME = "kit_typed_reading";
-    private static final String EVERY_VIEW_NAME = "kit_every_view";
+    private static final String OWN_KEY = "~";
 
     private ValidatorFieldRules() {}
 
-    /** Records each call it gets and, for each path it asks, the answers of the view. */
+    /**
+     * Records each call it gets with the rule key the view gave and, for each path it asks, the
+     * input answers of the view. A leading {@code ~} of a path stands for that rule key.
+     */
     static final class Reading implements FieldAwareRule {
 
         private final boolean implicit;
@@ -44,6 +43,7 @@ final class ValidatorFieldRules {
         private final List<String> calls = new ArrayList<>();
         private final List<Object> answers = new ArrayList<>();
         private final List<Object> values = new ArrayList<>();
+        private final List<String> keys = new ArrayList<>();
 
         /**
          * Builds the reading rule.
@@ -57,22 +57,26 @@ final class ValidatorFieldRules {
         }
 
         @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
             calls.add("validate:" + attribute);
             values.add(value);
-            read(input);
+            read(fields);
         }
 
         @Override
-        public void validateMissing(String attribute, InputValues input, Failures fail) {
+        public void validateMissing(String attribute, FieldValues fields, Failures fail) {
             calls.add("missing:" + attribute);
-            read(input);
+            read(fields);
         }
 
-        private void read(InputValues input) {
+        private void read(FieldValues fields) {
+            keys.add(fields.ruleKey());
             for (String path : paths) {
-                answers.add(input.has(path));
-                answers.add(input.get(path));
+                String asked = path.startsWith(OWN_KEY)
+                        ? fields.ruleKey() + path.substring(OWN_KEY.length())
+                        : path;
+                answers.add(fields.has(asked));
+                answers.add(fields.get(asked));
             }
         }
 
@@ -105,6 +109,15 @@ final class ValidatorFieldRules {
         }
 
         /**
+         * Lists the rule key the view gave in each call.
+         *
+         * @return a copy of the keys in call order; never null
+         */
+        List<String> keys() {
+            return new ArrayList<>(keys);
+        }
+
+        /**
          * Lists, for each asked path of each call, the answer of {@code has} and then the value
          * of {@code get}.
          *
@@ -119,12 +132,12 @@ final class ValidatorFieldRules {
     static final class Failing implements FieldAwareRule {
 
         @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
             fail.fail(FAIL_TEXT);
         }
 
         @Override
-        public void validateMissing(String attribute, InputValues input, Failures fail) {
+        public void validateMissing(String attribute, FieldValues fields, Failures fail) {
             fail.fail(FAIL_TEXT);
         }
 
@@ -142,20 +155,20 @@ final class ValidatorFieldRules {
     /** An implicit rule that hands the view of each call to an action. */
     static final class Acting implements FieldAwareRule {
 
-        private final Consumer<InputValues> action;
+        private final Consumer<FieldValues> action;
 
         /**
          * Builds the acting rule.
          *
          * @param action what the rule does with the view; not null
          */
-        Acting(Consumer<InputValues> action) {
+        Acting(Consumer<FieldValues> action) {
             this.action = Objects.requireNonNull(action, "action");
         }
 
         @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
-            action.accept(input);
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            action.accept(fields);
         }
 
         @Override
@@ -200,12 +213,12 @@ final class ValidatorFieldRules {
         }
 
         @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
             otherCalls++;
         }
 
         @Override
-        public void validateMissing(String attribute, InputValues input, Failures fail) {
+        public void validateMissing(String attribute, FieldValues fields, Failures fail) {
             otherCalls++;
         }
 
@@ -235,66 +248,6 @@ final class ValidatorFieldRules {
          */
         int otherCalls() {
             return otherCalls;
-        }
-    }
-
-    /**
-     * An implicit rule that is field-aware, data-aware and cast-aware, and records what each of
-     * the three views gives for one field.
-     */
-    static final class EveryView implements FieldAwareRule, DataAwareRule, CastAwareRule {
-
-        private final String field;
-        private final List<Object> seen = new ArrayList<>();
-        private Object data;
-        private CastValues casts;
-
-        /**
-         * Builds the rule.
-         *
-         * @param field the top-level field read through each view; not null
-         */
-        EveryView(String field) {
-            this.field = Objects.requireNonNull(field, "field");
-        }
-
-        @Override
-        public void setData(Map<String, Object> data) {
-            this.data = data.get(field);
-        }
-
-        @Override
-        public void setCasts(CastValues casts) {
-            this.casts = casts;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
-            seen.add(data);
-            seen.add(casts == null ? null : casts.get(field));
-            seen.add(input.get(field));
-            data = null;
-            casts = null;
-        }
-
-        @Override
-        public String ruleName() {
-            return EVERY_VIEW_NAME;
-        }
-
-        @Override
-        public boolean implicit() {
-            return true;
-        }
-
-        /**
-         * Lists, for each call, the value of the field in the data view, in the cast view and in
-         * the input view; null for a view that was not set before the call.
-         *
-         * @return a copy of the values in order; never null
-         */
-        List<Object> seen() {
-            return new ArrayList<>(seen);
         }
     }
 }

@@ -88,8 +88,7 @@ final class BrokenPath {
                 new BrokenCase<>(
                         "ParsesWithParseInt",
                         new ReferenceFactory(ParsesWithParseInt::new),
-                        "validator.path.indexPlainDigitsOnly",
-                        "validator.casts.pathGrammar"));
+                        "validator.path.indexPlainDigitsOnly"));
         cases.add(
                 new BrokenCase<>(
                         "IndexByFind",
@@ -99,14 +98,12 @@ final class BrokenPath {
                 new BrokenCase<>(
                         "IndexGrammarOnMapKeys",
                         new ReferenceFactory(IndexGrammarOnMapKeys::new),
-                        "validator.wildcard.mapValuesAndListOrder",
-                        "validator.casts.pathGrammar"));
+                        "validator.wildcard.mapValuesAndListOrder"));
         cases.add(
                 new BrokenCase<>(
                         "CompilesKeyAsPattern",
                         new ReferenceFactory(CompilesKeyAsPattern::new),
-                        "validator.wildcard.concretePathPerItem",
-                        "validator.casts.pathGrammar"));
+                        "validator.wildcard.concretePathPerItem"));
         return cases;
     }
 

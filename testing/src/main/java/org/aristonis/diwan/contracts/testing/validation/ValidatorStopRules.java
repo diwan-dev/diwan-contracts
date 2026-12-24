@@ -13,9 +13,9 @@ import java.util.Objects;
 import static org.aristonis.diwan.contracts.testing.validation.ValidatorKit.fresh;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.testing.internal.Verify;
-import org.aristonis.diwan.contracts.validation.CastAwareRule;
-import org.aristonis.diwan.contracts.validation.CastValues;
 import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+import org.aristonis.diwan.contracts.validation.FieldValues;
 import org.aristonis.diwan.contracts.validation.TypeRule;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
@@ -188,12 +188,13 @@ final class ValidatorStopRules {
         }
     }
 
-    /** A cast-aware rule that reads one path from the cast values each time it runs. */
-    static final class Asking implements ValidationRule, CastAwareRule {
+    /** A field-aware rule that reads the cast value of one path each time it runs. */
+    static final class Asking implements FieldAwareRule {
 
+        // Null stands for the rule key of the list that holds the rule.
         private final String path;
+        private final boolean implicit;
         private final List<Object> found = new ArrayList<>();
-        private CastValues casts;
 
         /**
          * Builds the asking rule.
@@ -201,20 +202,33 @@ final class ValidatorStopRules {
          * @param path the path the rule reads; not null
          */
         Asking(String path) {
-            this.path = Objects.requireNonNull(path, "path");
+            this(Objects.requireNonNull(path, "path"), false);
+        }
+
+        private Asking(String path, boolean implicit) {
+            this.path = path;
+            this.implicit = implicit;
+        }
+
+        /**
+         * Builds an implicit rule that reads the cast value at its own rule key.
+         *
+         * @return the new rule; never null
+         */
+        static Asking ownKey() {
+            return new Asking(null, true);
         }
 
         @Override
-        public void setCasts(CastValues casts) {
-            this.casts = casts;
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            String asked = path == null ? fields.ruleKey() : path;
+            found.add(fields.hasCast(asked));
+            found.add(fields.getCast(asked));
         }
 
         @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            if (casts != null) {
-                found.add(casts.has(path));
-                found.add(casts.get(path));
-            }
+        public boolean implicit() {
+            return implicit;
         }
 
         @Override
@@ -225,8 +239,8 @@ final class ValidatorStopRules {
         /**
          * Lists what the rule read.
          *
-         * @return a copy holding, for each call that had a view, the answer of {@code has} and
-         *     then the value of {@code get}; never null
+         * @return a copy holding, for each call, the answer of {@code hasCast} and then the value
+         *     of {@code getCast}; never null
          */
         List<Object> found() {
             return new ArrayList<>(found);

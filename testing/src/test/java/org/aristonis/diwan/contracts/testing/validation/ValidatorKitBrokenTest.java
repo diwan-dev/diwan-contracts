@@ -53,8 +53,8 @@ class ValidatorKitBrokenTest {
     private static final int READ_ONLY_ROWS = 5;
     private static final int TYPE_ROWS = 10;
     private static final int STOP_ROWS = 21;
-    private static final int CAST_ROWS = 12;
-    private static final int FIELD_ROWS = 19;
+    private static final int CAST_ROWS = 15;
+    private static final int FIELD_ROWS = 20;
 
     @Test
     void holdersKeepTheirRowCounts() {

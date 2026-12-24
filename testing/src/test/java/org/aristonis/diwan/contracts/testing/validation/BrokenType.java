@@ -18,11 +18,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.aristonis.diwan.contracts.testing.internal.BrokenCase;
-import org.aristonis.diwan.contracts.validation.DataAwareRule;
 import org.aristonis.diwan.contracts.validation.Factory;
 import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.FieldValues;
 import org.aristonis.diwan.contracts.validation.ReferenceFactory;
-import org.aristonis.diwan.contracts.validation.ReferencePaths;
 import org.aristonis.diwan.contracts.validation.ReferenceValidator;
 import org.aristonis.diwan.contracts.validation.TypeRule;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
@@ -91,7 +90,9 @@ final class BrokenType {
                         "WritesCastIntoInput",
                         new ReferenceFactory(WritesCastIntoInput::new),
                         "validator.type.inputUnchanged",
-                        "validator.after.attributeEmptyAndInputView"));
+                        "validator.after.attributeEmptyAndInputView",
+                        "validator.fields.inputValuesNotCast",
+                        "validator.fields.afterRuleReadsPlainNames"));
         cases.add(
                 new BrokenCase<>(
                         "DropsNullCast",
@@ -184,8 +185,8 @@ final class BrokenType {
     }
 
     /**
-     * Shows the cast values in the data a data-aware rule and an after rule see, as if the cast
-     * were written into the input.
+     * Shows the cast values in what {@code get} and an after rule give, as if the cast were
+     * written into the input.
      */
     private static final class WritesCastIntoInput extends ReferenceValidator {
 
@@ -204,20 +205,14 @@ final class BrokenType {
         }
 
         @Override
-        protected void callFieldRule(
-                ValidationRule rule, String path, Object value, Failures failures) {
-            super.callFieldRule(rule, path, value, failures);
-            if (rule instanceof DataAwareRule) {
-                ((DataAwareRule) rule).setData(withCasts());
-            }
-        }
-
-        @Override
-        protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
-            super.callMissingRule(rule, path, failures);
-            if (rule instanceof DataAwareRule) {
-                ((DataAwareRule) rule).setData(withCasts());
-            }
+        protected FieldValues fieldValues(ValidationRule rule, RulePlace place) {
+            return new Forwarding(super.fieldValues(rule, place)) {
+                @Override
+                public Object get(String path) {
+                    Object value = super.get(path);
+                    return casts.containsKey(path) ? casts.get(path) : value;
+                }
+            };
         }
 
         @Override
@@ -263,7 +258,10 @@ final class BrokenType {
                 }
                 copy.put(key, list);
             }
-            return new PlainValidator(ReferencePaths.deepCopyMap(data), copy);
+            // The reference factory copies the data with its keys as given; it gets no rules to
+            // check.
+            return new ReferenceFactory((copied, none) -> new PlainValidator(copied, copy))
+                    .make(data, Collections.emptyMap());
         }
     }
 

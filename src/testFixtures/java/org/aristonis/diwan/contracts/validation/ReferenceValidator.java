@@ -4,7 +4,7 @@
 // runImplicitFirst, declaringRules, orderAtPath, skipsNull, noteFailure, isStopped, stopsRun,
 // castAtPath, callTypeRule, recordCast, runCastAtPath, valueForRule, validatedValue,
 // checkOneTypeRule, requireOneTypeRule, runAtPath, callFieldRule, callMissingRule, callAfterRule,
-// runAfterRules, recordFailure, castHas, castGet, namesPath, typeListFor, listsAt,
+// runAfterRules, recordFailure, castHas, castGet, typeListFor, listsAt,
 // isTypeRuleCalled, viewValue, rethrowCastFault
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -23,6 +23,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.aristonis.diwan.contracts.support.InMemoryMessageBag;
 import org.aristonis.diwan.contracts.support.MessageBag;
 import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException;
@@ -299,7 +301,7 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
             if (stopsRun()) {
                 return;
             }
-            currentItems = itemsAt(items, i);
+            currentPlace = new RulePlace(ruleKey, itemsAt(items, i));
             runListAtPath(paths.get(i), rules);
         }
     }
@@ -359,22 +361,22 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
         if (!implicitDonePaths.add(path)) {
             return;
         }
-        List<Segment> ownItems = currentItems;
+        RulePlace ownPlace = currentPlace;
         List<ValidationRule> declared = declaringRules(path, rules);
-        List<List<Segment>> items = declaringItems(path, rules,
+        List<RulePlace> places = placesOf(path, declared, rules,
                 listsByPath().getOrDefault(path, Collections.emptyList()));
         for (int i = 0; i < declared.size(); i++) {
             ValidationRule rule = declared.get(i);
             if (rule.implicit() && !(rule instanceof TypeRule<?>)) {
-                // A rule of another list takes its stars from that list's rule key.
-                currentItems = itemsAt(items, i);
+                // A rule of another list takes its rule key and stars from that list.
+                currentPlace = places.get(i);
                 runAtPath(path, rule);
                 if (isStopped(path)) {
                     return;
                 }
             }
         }
-        currentItems = ownItems;
+        currentPlace = ownPlace;
     }
 
     /**
@@ -410,7 +412,8 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
                 for (int i = 0; i < paths.size(); i++) {
                     listsByPath.computeIfAbsent(paths.get(i), key -> new ArrayList<>())
                             .add(entry.getValue());
-                    noteItems(paths.get(i), itemsAt(items, i));
+                    notePlace(paths.get(i),
+                            new RulePlace(entry.getKey(), itemsAt(items, i)));
                 }
             }
         }
@@ -498,7 +501,8 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
         if (!isPresent && !rule.implicit()) {
             return;
         }
-        ReferenceCast.Outcome outcome = castOnce(currentList, path, rule);
+        ReferenceCast.Outcome outcome = castOnce(currentList, path, rule,
+                () -> present(path) ? lookup(path) : null);
         outcome.replay(new Sink(path, rule));
         if (outcome.failed()) {
             failedPaths.add(path);
@@ -510,10 +514,10 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
 
     // The one place that casts, for a turn and on demand, so a list casts a path only once.
     private ReferenceCast.Outcome castOnce(List<ValidationRule> list, String path,
-            TypeRule<?> rule) {
+            TypeRule<?> rule, Supplier<Object> read) {
         ReferenceCast.Outcome outcome = castRun.stored(list, path);
         if (outcome == null) {
-            Object value = present(path) ? lookup(path) : null;
+            Object value = read.get();
             outcome = new ReferenceCast.Outcome(path);
             outcome.value(callTypeRule(rule, path, value, outcome));
             castRun.store(list, path, outcome);
@@ -532,7 +536,6 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
      */
     protected Object callTypeRule(TypeRule<?> rule, String path, Object value,
             Failures failures) {
-        callAware(rule);
         return rule.cast(path, value, failures);
     }
 
@@ -608,14 +611,12 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
     /** Calls a field rule, then ends the run if a cast it asked for threw. */
     protected void callFieldRule(ValidationRule rule, String path, Object value,
             Failures failures) {
-        callAware(rule);
         callWithValue(rule, path, value, failures);
         rethrowCastFault();
     }
 
     /** Calls a rule for an absent path, then ends the run if a cast it asked for threw. */
     protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
-        callAware(rule);
         callWithoutValue(rule, path, failures);
         rethrowCastFault();
     }
@@ -623,54 +624,61 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
     /** Calls an after rule, then ends the run if a cast it asked for threw. */
     protected void callAfterRule(ValidationRule rule, Object value, Failures failures) {
         // An after rule has no rule key, so no star stands for anything.
-        currentItems = Collections.emptyList();
-        callAware(rule);
+        currentPlace = new RulePlace("", Collections.emptyList());
         callWithValue(rule, "", value, failures);
         rethrowCastFault();
     }
 
     /**
-     * Answers {@link CastValues#has}, casting the field if its type rule has not run.
+     * Answers {@link FieldValues#hasCast}, casting the field if its type rule has not run.
      *
-     * @param path the concrete field path
-     * @return false if the path names no present field or its cast failed; true otherwise
-     * @throws NullPointerException if {@code path} is null
+     * @param field the segments that name one field, the stars already filled
+     * @return false if the field is missing or its cast failed; true otherwise
      */
     @Override
-    protected boolean castHas(String path) {
-        Objects.requireNonNull(path, "path");
+    protected boolean castHas(List<Segment> field) {
         rethrowCastFault();
-        if (!namesPath(path) || !present(path)) {
+        Object value = inputAt(field);
+        if (value == MISSING) {
             return false;
         }
+        String path = textOf(field);
         Optional<List<ValidationRule>> list = typeListFor(path);
-        return !list.isPresent() || !castOnDemand(list.get(), path).failed();
+        return !list.isPresent() || !castOnDemand(list.get(), path, value).failed();
     }
 
     /**
-     * Answers {@link CastValues#get}, casting the field if its type rule has not run.
+     * Answers {@link FieldValues#getCast}, casting the field if its type rule has not run.
      *
-     * @param path the concrete field path
-     * @return the cast value, or the input value when no type rule is called for the path; null
+     * @param field the segments that name one field, the stars already filled
+     * @return the cast value, or the input value when no type rule is called for the field; null
      *     when {@link #castHas} is false
-     * @throws NullPointerException if {@code path} is null
      */
     @Override
-    protected Object castGet(String path) {
-        Objects.requireNonNull(path, "path");
+    protected Object castGet(List<Segment> field) {
         rethrowCastFault();
-        if (!namesPath(path) || !present(path)) {
+        Object value = inputAt(field);
+        if (value == MISSING) {
             return null;
         }
+        String path = textOf(field);
         Optional<List<ValidationRule>> list = typeListFor(path);
         if (!list.isPresent()) {
-            return viewValue(lookup(path));
+            return viewValue(value);
         }
-        ReferenceCast.Outcome outcome = castOnDemand(list.get(), path);
+        ReferenceCast.Outcome outcome = castOnDemand(list.get(), path, value);
         return outcome.failed() ? null : viewValue(outcome.value());
     }
 
-    private ReferenceCast.Outcome castOnDemand(List<ValidationRule> list, String path) {
+    // The rule lists of a path are indexed by its text.
+    private static String textOf(List<Segment> field) {
+        return field.stream()
+                .map(segment -> String.valueOf(segment.key()))
+                .collect(Collectors.joining("."));
+    }
+
+    private ReferenceCast.Outcome castOnDemand(List<ValidationRule> list, String path,
+            Object value) {
         TypeRule<?> type = null;
         for (ValidationRule rule : list) {
             if (rule instanceof TypeRule<?>) {
@@ -678,17 +686,12 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
             }
         }
         try {
-            return castOnce(list, path, type);
+            return castOnce(list, path, type, () -> value);
         } catch (Throwable thrown) {
             // Kept because the asking rule may catch it, and the run must still end with it.
             castRun.noteFault(thrown);
             throw sneaky(thrown);
         }
-    }
-
-    /** Reports whether a path asked through the view names one field. */
-    protected boolean namesPath(String path) {
-        return ReferencePaths.isConcrete(path);
     }
 
     /**

@@ -10,6 +10,7 @@ package org.aristonis.diwan.contracts.testing.validation;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -103,8 +104,9 @@ final class BrokenInput {
                         "validator.casts.errorsDiscardedWhenRunStops",
                         "validator.casts.valuesAreReadOnly",
                         "validator.casts.pathGrammar",
-                        "validator.casts.neverSetOnTypeRules",
-                        "validator.fields.starFollowsTheHoldingList"));
+                        "validator.casts.typeRuleGetsNoView",
+                        "validator.fields.starFollowsTheHoldingList",
+                        "validator.fields.ruleKeyNamesTheHoldingList"));
         cases.add(
                 new BrokenCase<>(
                         "DropsSecondFail",
@@ -704,7 +706,10 @@ final class BrokenInput {
 
         @Override
         public Validator make(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
-            return new KeepsCallerRules(ReferencePaths.deepCopyMap(data), rules);
+            // The reference factory copies the data with its keys as given; it gets no rules, so
+            // the caller's own reach the validator.
+            return new ReferenceFactory((copied, none) -> new KeepsCallerRules(copied, rules))
+                    .make(data, Collections.emptyMap());
         }
     }
 

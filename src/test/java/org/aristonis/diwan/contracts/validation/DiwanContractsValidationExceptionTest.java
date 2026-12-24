@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests the validation exception base and its other cases: code, kind, message, empty
-//   context and no cause.
+// desc: Tests the validation exception base and its other cases: code, kind, message, context
+//   and no cause.
 // outline: DiwanContractsValidationExceptionTest
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -14,11 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRuleMisplacedException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationTypeRuleDuplicateException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
@@ -106,6 +108,41 @@ class DiwanContractsValidationExceptionTest {
     }
 
     @Test
+    void ruleMisplacedHasCodeKindRuleContextAndNoCause() {
+        // Arrange
+        DiwanContractsValidationRuleMisplacedException error =
+                new DiwanContractsValidationRuleMisplacedException("required_if");
+
+        // Act and Assert
+        assertSame(DiwanContractsErrorCode.VALIDATION_RULE_MISPLACED, error.errorCode());
+        assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+        assertEquals(Map.of("rule", "required_if"), error.context());
+        assertNull(error.getCause());
+    }
+
+    @Test
+    void ruleMisplacedMessageIsConstantAndNamesNoRule() {
+        // Arrange
+        DiwanContractsValidationRuleMisplacedException error =
+                new DiwanContractsValidationRuleMisplacedException("required_if");
+
+        // Act
+        String message = error.getMessage();
+
+        // Assert
+        assertEquals("diwan.contracts.VALIDATION_RULE_MISPLACED: A rule cannot work where it was"
+                + " placed; ask for no more stars than the rule key has, and give a rule that"
+                + " works on a field to a rule list, not to after", message);
+    }
+
+    @Test
+    void ruleMisplacedRefusesANullRule() {
+        // Arrange and Act and Assert
+        assertThrows(NullPointerException.class,
+                () -> new DiwanContractsValidationRuleMisplacedException(null));
+    }
+
+    @Test
     void everyCaseIsCaughtThroughTheBase() {
         // Arrange
         List<Supplier<DiwanContractsValidationException>> cases = new ArrayList<>();
@@ -114,6 +151,7 @@ class DiwanContractsValidationExceptionTest {
         cases.add(DiwanContractsValidationVerifierUnavailableException::new);
         cases.add(DiwanContractsValidationRunInProgressException::new);
         cases.add(DiwanContractsValidationTypeRuleDuplicateException::new);
+        cases.add(() -> new DiwanContractsValidationRuleMisplacedException("required_if"));
 
         // Act and Assert
         for (Supplier<DiwanContractsValidationException> thrown : cases) {

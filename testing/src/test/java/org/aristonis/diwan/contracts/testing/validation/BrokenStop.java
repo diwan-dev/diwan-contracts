@@ -126,6 +126,7 @@ final class BrokenStop {
                         "validator.implicit.failureSkipsRestOfPath",
                         "validator.implicit.runsFirstAcrossLists",
                         "validator.implicit.typeRuleKeepsItsPlace",
+                        "validator.casts.castsOtherFieldOnce",
                         "validator.casts.errorsRecordedAtFieldTurn"));
         cases.add(
                 new BrokenCase<>(
@@ -145,7 +146,8 @@ final class BrokenStop {
                         "ImplicitTypeTreatedAsImplicit",
                         new ReferenceFactory(ImplicitTypeTreatedAsImplicit::new),
                         "validator.implicit.typeRuleKeepsItsPlace",
-                        "validator.fields.starFollowsTheHoldingList"));
+                        "validator.fields.starFollowsTheHoldingList",
+                        "validator.fields.ruleKeyNamesTheHoldingList"));
         cases.add(
                 new BrokenCase<>(
                         "RuleByRule",
@@ -170,7 +172,9 @@ final class BrokenStop {
                         new ReferenceFactory(StopsBetweenListsOnly::new),
                         "validator.stopOnFirstFailure.stopsBetweenPaths",
                         "validator.fields.starReadsTheSameItem",
-                        "validator.fields.listAndMapNamedByText"));
+                        "validator.fields.listAndMapNamedByText",
+                        "validator.fields.ruleKeyNamesTheHoldingList",
+                        "validator.fields.inputValuesNotCast"));
         cases.add(
                 new BrokenCase<>(
                         "StopsOnOwnFieldOnly",

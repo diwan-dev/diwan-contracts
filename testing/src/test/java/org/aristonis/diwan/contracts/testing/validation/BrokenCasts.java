@@ -1,10 +1,11 @@
 // --- about start ---
-// desc: Test-only broken validators for the cast value checks: when a field is cast, what has and
-//   get answer, what becomes of errors and throws, and who is given the view.
-// outline: BrokenCasts, cases, OnDemandAware, CastsAgainAtTurn, HasOnlyTypedPaths,
-// FailedCastHasValue, RecastsNull, CastsAllowedNull, FirstListDecides,
+// desc: Test-only broken validators for the cast value checks: when a field is cast, what hasCast
+//   and getCast answer, what becomes of errors and throws, and who is given the view.
+// outline: BrokenCasts, cases, textOf, OnDemandAware, CastsAgainAtTurn,
+// HasOnlyTypedPaths, FailedCastHasValue, RecastsNull, CastsAllowedNull, FirstListDecides,
 // RecordsCastErrorsWhenAsked, FlushesHeldErrors, SwallowsCastThrow, ReturnsLiveValues,
-// ReadsPathAsSplit, SetsCastsOnTypeRule, Held, Discard
+// TypeRuleSeesViewToo, CastPathsIgnoreStars, CastStarsFilledByText,
+// MistakenCastPathReadsMissing, CastPathsReadInsideParentCast, Held, Discard
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
@@ -16,19 +17,21 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.aristonis.diwan.contracts.testing.internal.BrokenCase;
-import org.aristonis.diwan.contracts.validation.CastAwareRule;
-import org.aristonis.diwan.contracts.validation.CastValues;
 import org.aristonis.diwan.contracts.validation.Factory;
 import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+import org.aristonis.diwan.contracts.validation.FieldValues;
 import org.aristonis.diwan.contracts.validation.ReferenceFactory;
 import org.aristonis.diwan.contracts.validation.ReferenceValidator;
 import org.aristonis.diwan.contracts.validation.TypeRule;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRuleMisplacedException;
 
 /**
- * Broken variants of the reference validator whose defect is in the cast values a cast-aware rule
- * reads.
+ * Broken variants of the reference validator whose defect is in the cast values a field-aware
+ * rule reads.
  *
  * <p>Each variant is a nested subclass of {@link ReferenceValidator} that overrides one step of
  * the view or of a cast.
@@ -61,7 +64,8 @@ final class BrokenCasts {
                         "validator.casts.missingAndFailedHaveNoValue",
                         "validator.casts.lastListDecides",
                         "validator.casts.errorsRecordedAtFieldTurn",
-                        "validator.casts.neverSetOnTypeRules"));
+                        "validator.casts.typeRuleGetsNoView",
+                        "validator.casts.starReadsTheSameItem"));
         cases.add(
                 new BrokenCase<>(
                         "RecastsNull",
@@ -91,9 +95,10 @@ final class BrokenCasts {
                         "validator.casts.castThrowEndsRun"));
         cases.add(
                 new BrokenCase<>(
-                        "SetsCastsOnTypeRule",
-                        new ReferenceFactory(SetsCastsOnTypeRule::new),
-                        "validator.casts.neverSetOnTypeRules"));
+                        "TypeRuleSeesViewToo",
+                        new ReferenceFactory(TypeRuleSeesViewToo::new),
+                        "validator.casts.typeRuleGetsNoView",
+                        "validator.fields.typeRuleStillCast"));
     }
 
     private static void addViewCases(List<BrokenCase<Factory>> cases) {
@@ -104,7 +109,9 @@ final class BrokenCasts {
                         "validator.casts.pathWithoutTypeRuleGivesInput",
                         "validator.casts.allowsNullIsNotCast",
                         "validator.casts.valuesAreReadOnly",
-                        "validator.casts.pathGrammar"));
+                        "validator.casts.pathGrammar",
+                        "validator.casts.starReadsTheSameItem",
+                        "validator.fields.afterRuleReadsPlainNames"));
         cases.add(
                 new BrokenCase<>(
                         "FailedCastHasValue",
@@ -125,9 +132,35 @@ final class BrokenCasts {
                         "validator.casts.valuesAreReadOnly"));
         cases.add(
                 new BrokenCase<>(
-                        "ReadsPathAsSplit",
-                        new ReferenceFactory(ReadsPathAsSplit::new),
-                        "validator.casts.pathGrammar"));
+                        "CastPathsIgnoreStars",
+                        new ReferenceFactory(CastPathsIgnoreStars::new),
+                        "validator.casts.starReadsTheSameItem",
+                        "validator.casts.castThrowEndsRun",
+                        "validator.fields.mistakenPathThrows",
+                        "validator.fields.afterRuleReadsPlainNames"));
+        cases.add(
+                new BrokenCase<>(
+                        "CastStarsFilledByText",
+                        new ReferenceFactory(CastStarsFilledByText::new),
+                        "validator.casts.starReadsTheSameItem",
+                        "validator.fields.listAndMapNamedByText"));
+        cases.add(
+                new BrokenCase<>(
+                        "MistakenCastPathReadsMissing",
+                        new ReferenceFactory(MistakenCastPathReadsMissing::new),
+                        "validator.fields.mistakenPathThrows",
+                        "validator.fields.afterRuleReadsPlainNames"));
+        cases.add(
+                new BrokenCase<>(
+                        "CastPathsReadInsideParentCast",
+                        new ReferenceFactory(CastPathsReadInsideParentCast::new),
+                        "validator.casts.pathWithoutTypeRuleGivesInput"));
+    }
+
+    private static String textOf(List<ReferenceValidator.Segment> field) {
+        return field.stream()
+                .map(segment -> String.valueOf(segment.key()))
+                .collect(Collectors.joining("."));
     }
 
     /** Tells apart a cast made for the view from a cast made at the turn of its type rule. */
@@ -168,20 +201,20 @@ final class BrokenCasts {
         }
 
         @Override
-        protected boolean castHas(String path) {
+        protected boolean castHas(List<Segment> field) {
             isAsking = true;
             try {
-                return super.castHas(path);
+                return super.castHas(field);
             } finally {
                 isAsking = false;
             }
         }
 
         @Override
-        protected Object castGet(String path) {
+        protected Object castGet(List<Segment> field) {
             isAsking = true;
             try {
-                return super.castGet(path);
+                return super.castGet(field);
             } finally {
                 isAsking = false;
             }
@@ -221,9 +254,10 @@ final class BrokenCasts {
         }
 
         @Override
-        protected Object castGet(String path) {
-            Object found = super.castGet(path);
-            if (found == null && super.castHas(path)) {
+        protected Object castGet(List<Segment> field) {
+            Object found = super.castGet(field);
+            if (found == null && super.castHas(field)) {
+                String path = textOf(field);
                 Optional<List<ValidationRule>> list = typeListFor(path);
                 if (list.isPresent()) {
                     for (ValidationRule rule : list.get()) {
@@ -339,30 +373,21 @@ final class BrokenCasts {
         }
     }
 
-    /** Gives the view to a cast-aware type rule. */
-    private static final class SetsCastsOnTypeRule extends ReferenceValidator {
+    /** Calls a field-aware type rule through its method with the view, then casts as it should. */
+    private static final class TypeRuleSeesViewToo extends ReferenceValidator {
 
-        SetsCastsOnTypeRule(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+        TypeRuleSeesViewToo(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
             super(data, rules);
         }
 
         @Override
-        protected void attachCasts(ValidationRule rule) {
-            if (!(rule instanceof CastAwareRule && rule instanceof TypeRule<?>)) {
-                super.attachCasts(rule);
-                return;
+        protected Object callTypeRule(
+                TypeRule<?> rule, String path, Object value, Failures failures) {
+            if (rule instanceof FieldAwareRule) {
+                ((FieldAwareRule) rule).validate(path, value,
+                        fieldValues(rule, new RulePlace("", List.of())), failures);
             }
-            ((CastAwareRule) rule).setCasts(new CastValues() {
-                @Override
-                public boolean has(String path) {
-                    return castHas(path);
-                }
-
-                @Override
-                public Object get(String path) {
-                    return castGet(path);
-                }
-            });
+            return super.callTypeRule(rule, path, value, failures);
         }
     }
 
@@ -374,8 +399,8 @@ final class BrokenCasts {
         }
 
         @Override
-        protected boolean castHas(String path) {
-            return typeListFor(path).isPresent() && super.castHas(path);
+        protected boolean castHas(List<Segment> field) {
+            return typeListFor(textOf(field)).isPresent() && super.castHas(field);
         }
     }
 
@@ -387,9 +412,13 @@ final class BrokenCasts {
         }
 
         @Override
-        protected boolean castHas(String path) {
-            return super.castHas(path)
-                    || namesPath(path) && present(path) && typeListFor(path).isPresent();
+        protected FieldValues fieldValues(ValidationRule rule, RulePlace place) {
+            return new Forwarding(super.fieldValues(rule, place)) {
+                @Override
+                public boolean hasCast(String path) {
+                    return super.hasCast(path) || super.has(path);
+                }
+            };
         }
     }
 
@@ -427,16 +456,113 @@ final class BrokenCasts {
         }
     }
 
-    /** Looks up any path it is asked, without checking its segments. */
-    private static final class ReadsPathAsSplit extends ReferenceValidator {
+    /** Reads a star path of the cast methods as written, so it names no item. */
+    private static final class CastPathsIgnoreStars extends ReferenceValidator {
 
-        ReadsPathAsSplit(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+        CastPathsIgnoreStars(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
             super(data, rules);
         }
 
         @Override
-        protected boolean namesPath(String path) {
-            return true;
+        protected FieldValues fieldValues(ValidationRule rule, RulePlace place) {
+            return new Forwarding(super.fieldValues(rule, place)) {
+                @Override
+                public boolean hasCast(String path) {
+                    return !path.contains("*") && super.hasCast(path);
+                }
+
+                @Override
+                public Object getCast(String path) {
+                    return path.contains("*") ? null : super.getCast(path);
+                }
+            };
+        }
+    }
+
+    /** Fills the field of a cast with the text of each item key, split at its dots. */
+    private static final class CastStarsFilledByText extends ReferenceValidator {
+
+        CastStarsFilledByText(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+        }
+
+        @Override
+        protected boolean castHas(List<Segment> field) {
+            return super.castHas(byText(field));
+        }
+
+        @Override
+        protected Object castGet(List<Segment> field) {
+            return super.castGet(byText(field));
+        }
+
+        private static List<Segment> byText(List<Segment> field) {
+            List<Segment> split = new ArrayList<>();
+            for (Segment segment : field) {
+                if (segment.isPosition()) {
+                    split.add(segment);
+                } else {
+                    for (String part : String.valueOf(segment.key()).split("\\.", -1)) {
+                        split.add(new Segment(part, false));
+                    }
+                }
+            }
+            return split;
+        }
+    }
+
+    /** Takes a mistaken path of the cast methods for a missing field. */
+    private static final class MistakenCastPathReadsMissing extends ReferenceValidator {
+
+        MistakenCastPathReadsMissing(
+                Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+        }
+
+        @Override
+        protected FieldValues fieldValues(ValidationRule rule, RulePlace place) {
+            return new Forwarding(super.fieldValues(rule, place)) {
+                @Override
+                public boolean hasCast(String path) {
+                    try {
+                        return super.hasCast(path);
+                    } catch (IllegalArgumentException
+                            | DiwanContractsValidationRuleMisplacedException mistake) {
+                        return false;
+                    }
+                }
+
+                @Override
+                public Object getCast(String path) {
+                    try {
+                        return super.getCast(path);
+                    } catch (IllegalArgumentException
+                            | DiwanContractsValidationRuleMisplacedException mistake) {
+                        return null;
+                    }
+                }
+            };
+        }
+    }
+
+    /** Looks a child of a field with a type rule up in the cast value of that field. */
+    private static final class CastPathsReadInsideParentCast extends ReferenceValidator {
+
+        CastPathsReadInsideParentCast(
+                Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+        }
+
+        @Override
+        protected Object castGet(List<Segment> field) {
+            if (field.size() == 2 && !typeListFor(textOf(field)).isPresent()) {
+                Object parent = super.castGet(field.subList(0, 1));
+                Object key = field.get(1).key();
+                if (parent instanceof Map<?, ?> && ((Map<?, ?>) parent).containsKey(key)) {
+                    return ((Map<?, ?>) parent).get(key);
+                }
+            }
+            return super.castGet(field);
         }
     }
 

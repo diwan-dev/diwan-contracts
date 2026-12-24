@@ -8,13 +8,15 @@
 package org.aristonis.diwan.contracts.testing.validation;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.testing.internal.Verify;
-import org.aristonis.diwan.contracts.validation.DataAwareRule;
 import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+import org.aristonis.diwan.contracts.validation.FieldValues;
 import org.aristonis.diwan.contracts.validation.TypeRule;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
@@ -23,7 +25,7 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
 /**
  * The rules the validator checks hand to an implementation, kept in one place so no check group
  * repeats them. Each rule has a fixed behaviour: it counts, records, fails, throws, casts, marks,
- * keeps the data view it was given or probes the validator that runs it.
+ * keeps what its view gave for its own field or probes the validator that runs it.
  *
  * <p>No rule keeps a {@link Failures} sink after the method that received it returns. Rule names
  * match {@code [a-z][a-z0-9_]*}, and every text a rule reports is a fixed English sentence that
@@ -701,19 +703,14 @@ final class ValidatorRules {
         }
     }
 
-    /** A rule that never fails and keeps the read-only data view the validator gives it. */
-    static final class Viewing implements ValidationRule, DataAwareRule {
+    /** A field-aware rule that never fails and keeps what {@code get} gave for its own field. */
+    static final class Viewing implements FieldAwareRule {
 
         private Map<String, Object> view;
 
         @Override
-        public void setData(Map<String, Object> data) {
-            this.view = data;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            // The rule only keeps the view; it never reports a failure.
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            this.view = Collections.singletonMap(attribute, fields.get(attribute));
         }
 
         @Override
@@ -722,10 +719,10 @@ final class ValidatorRules {
         }
 
         /**
-         * Gives the view the rule was last given.
+         * Gives what the rule read in its last call.
          *
-         * @return the very map the validator passed to {@code setData}, or {@code null} when the
-         *     validator never called it
+         * @return a map from the attribute of the call to the value {@code get} gave for it, or
+         *     {@code null} when the rule was never called
          */
         Map<String, Object> view() {
             return view;

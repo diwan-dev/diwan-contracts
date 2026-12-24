@@ -106,7 +106,6 @@ validator.casts.errorsDiscardedWhenRunStops
 validator.casts.castThrowEndsRun
 validator.casts.valuesAreReadOnly
 validator.casts.pathGrammar
-validator.casts.neverSetOnTypeRules
 validator.input.missingCallsValidateMissing
 validator.input.missingRuleGetsViews
 validator.fields.callsCarryTheView
@@ -120,4 +119,6 @@ validator.fields.mistakenPathThrows
 validator.fields.afterRuleReadsPlainNames
 validator.fields.valuesAreReadOnly
 validator.fields.typeRuleStillCast
-validator.fields.otherViewsStillReachTheRule
+validator.casts.typeRuleGetsNoView
+validator.casts.starReadsTheSameItem
+validator.fields.ruleKeyNamesTheHoldingList

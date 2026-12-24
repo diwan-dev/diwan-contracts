@@ -1,14 +1,13 @@
 // --- about start ---
 // desc: Small rule classes that the validation contract tests use as stand-in rules, with
 // failure texts that are finished sentences naming the field and never the value.
-// outline: Required, MaxLength, TextOnly, Counting, AwareProbe, CrossField, AfterMatch, Throwing,
+// outline: Required, MaxLength, TextOnly, Counting, CrossField, AfterMatch, Throwing,
 // ReentrantProbe, Never, Failing, Nullable, Bail, IntegerType
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -129,69 +128,6 @@ public final class SampleRules {
          */
         public List<Object> values() {
             return Collections.unmodifiableList(values);
-        }
-    }
-
-    /** Rule that logs the aware callbacks and checks that the data it receives is read-only. */
-    public static final class AwareProbe
-            implements ValidationRule, DataAwareRule {
-
-        /** Callback log, in call order. */
-        public final List<String> log = new ArrayList<>();
-
-        /** True when a put on the top-level data map threw UnsupportedOperationException. */
-        public boolean topLevelRejected;
-
-        /** True when a put on the first nested map threw UnsupportedOperationException. */
-        public boolean nestedRejected;
-
-        /** The data views given to setData, in call order, by identity. */
-        public final List<Map<String, Object>> views = new ArrayList<>();
-
-        private Map<String, Object> copy = new LinkedHashMap<>();
-
-        @Override
-        public void setData(Map<String, Object> data) {
-            log.add("setData");
-            views.add(data);
-            copy = ReferencePaths.deepCopyMap(data);
-            topLevelRejected = rejectsPut(data);
-            for (Object value : data.values()) {
-                if (value instanceof Map<?, ?>) {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> nested = (Map<String, Object>) value;
-                    nestedRejected = rejectsPut(nested);
-                    break;
-                }
-            }
-        }
-
-        private static boolean rejectsPut(Map<String, Object> map) {
-            try {
-                map.put("x", 1);
-                return false;
-            } catch (UnsupportedOperationException e) {
-                return true;
-            }
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            log.add("validate:" + attribute);
-        }
-
-        @Override
-        public String ruleName() {
-            return "aware";
-        }
-
-        /**
-         * Returns the deep copy of the data given to setData.
-         *
-         * @return the copy, never null
-         */
-        public Map<String, Object> copy() {
-            return copy;
         }
     }
 

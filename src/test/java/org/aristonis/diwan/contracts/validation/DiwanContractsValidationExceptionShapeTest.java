@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Tests the shape of the validation exceptions: an abstract base with only protected
-//   constructors and four final cases that extend it.
+//   constructors and the final cases that extend it.
 // outline: DiwanContractsValidationExceptionShapeTest
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -18,6 +18,7 @@ import java.util.List;
 import org.aristonis.diwan.contracts.error.DiwanContractsException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRuleMisplacedException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationTypeRuleDuplicateException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationVerifierUnavailableException;
@@ -30,7 +31,8 @@ class DiwanContractsValidationExceptionShapeTest {
             DiwanContractsValidationAlreadyRunException.class,
             DiwanContractsValidationVerifierUnavailableException.class,
             DiwanContractsValidationRunInProgressException.class,
-            DiwanContractsValidationTypeRuleDuplicateException.class);
+            DiwanContractsValidationTypeRuleDuplicateException.class,
+            DiwanContractsValidationRuleMisplacedException.class);
 
     @Test
     void baseIsPublicAbstractAndExtendsDiwanContractsException() {

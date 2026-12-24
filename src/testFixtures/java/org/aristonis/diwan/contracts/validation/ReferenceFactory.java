@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Test-only Factory that copies its inputs, rejects two type rules, and calls a Maker.
-// outline: ReferenceFactory, make, Maker
+// outline: ReferenceFactory, make, copyData, Maker
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -41,7 +41,31 @@ public final class ReferenceFactory implements Factory {
     public Validator make(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(rules, "rules");
-        return maker.make(ReferencePaths.deepCopyMap(data), copyRules(rules));
+        return maker.make(copyData(data), copyRules(rules));
+    }
+
+    // Keys stay as given, so that the view of a validator finds an item by its real key.
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> copyData(Map<String, Object> data) {
+        return (Map<String, Object>) copy(data);
+    }
+
+    private static Object copy(Object value) {
+        if (value instanceof Map<?, ?>) {
+            Map<Object, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+                copy.put(entry.getKey(), copy(entry.getValue()));
+            }
+            return copy;
+        }
+        if (value instanceof List<?>) {
+            List<Object> copy = new ArrayList<>();
+            for (Object item : (List<?>) value) {
+                copy.add(copy(item));
+            }
+            return copy;
+        }
+        return value;
     }
 
     private static Map<String, List<ValidationRule>> copyRules(

@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: The checks of the cast values a cast-aware rule reads: when a field is cast, what has and
-//   get answer, what becomes of errors and throws, and which paths name a value.
+// desc: The checks of the cast values a field-aware rule reads: when a field is cast, what
+//   hasCast and getCast answer, and what becomes of errors and throws.
 // outline: ValidatorCastChecks, of
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
@@ -29,9 +29,10 @@ import org.aristonis.diwan.contracts.validation.ValidationError;
 import org.aristonis.diwan.contracts.validation.Validator;
 
 /**
- * The checks of {@code CastValues}: a field is cast once, on demand or at its turn, missing,
- * failed, null and untyped fields stay apart, the errors and throws of a cast made on demand
- * reach the run, and the values handed out are read-only.
+ * The checks of the cast values of {@code FieldValues}: a field is cast once, on demand or at its
+ * turn, missing, failed, null and untyped fields stay apart, the errors and throws of a cast made
+ * on demand reach the run, and the values handed out are read-only. The paths that name a cast
+ * value are checked in {@link ValidatorCastPathChecks}.
  *
  * <p>Check names have the shape {@code validator.casts.<rule>} and never change once shipped.
  * Every check builds its own validator from the factory, so no check depends on another.
@@ -84,10 +85,8 @@ final class ValidatorCastChecks {
                 () -> castThrowEndsRun(factory)));
         checks.add(new ContractCheck("validator.casts.valuesAreReadOnly",
                 () -> valuesAreReadOnly(factory)));
-        checks.add(new ContractCheck("validator.casts.pathGrammar",
-                () -> pathGrammar(factory)));
-        checks.add(new ContractCheck("validator.casts.neverSetOnTypeRules",
-                () -> neverSetOnTypeRules(factory)));
+        checks.add(new ContractCheck("validator.casts.typeRuleGetsNoView",
+                () -> typeRuleGetsNoView(factory)));
         return checks;
     }
 
@@ -96,6 +95,31 @@ final class ValidatorCastChecks {
         askedAfterTheTurnAndByOwnList(factory);
         failedCastAskedTwice(factory);
         sharedRulesOverTwoValidators(factory);
+        ownFieldAskedByImplicitRule(factory);
+        twoFieldsAskingEachOther(factory);
+    }
+
+    private static void ownFieldAskedByImplicitRule(Supplier<? extends Factory> factory) {
+        ValidatorRules.Casting cast = new ValidatorRules.Casting();
+        ValidatorStopRules.Asking own = ValidatorStopRules.Asking.ownKey();
+        Validator validator = make(factory, data(fresh(START), fresh(DIGITS)),
+                rules(fresh(START), cast, own));
+        Verify.isTrue(!validator.fails(), "a run that asks for its rule key failed");
+        expectRead("the rule key asked by an implicit rule", own, true, 25);
+        expectCalls("the type rule of a field asked by its implicit rule", cast.calls(), 1);
+    }
+
+    private static void twoFieldsAskingEachOther(Supplier<? extends Factory> factory) {
+        ValidatorRules.Casting cast = new ValidatorRules.Casting();
+        ValidatorCastRules.CrossAsking asking =
+                new ValidatorCastRules.CrossAsking("1", "pair.x", "pair.y");
+        Validator validator = make(factory,
+                data(fresh("pair"), data(fresh("x"), fresh("1"), fresh("y"), fresh("2"))),
+                rules(fresh("pair.*"), cast, asking));
+        Verify.isTrue(!validator.fails(), "a run of two fields that ask each other failed");
+        Verify.isTrue(list(2, 1).equals(asking.found()),
+                "two fields that ask each other did not get each other's cast value");
+        expectCalls("the type rule of two fields that ask each other", cast.calls(), 2);
     }
 
     private static void askedBeforeTheTurn(Supplier<? extends Factory> factory) {
@@ -154,7 +178,7 @@ final class ValidatorCastChecks {
         ValidatorRules.Casting cast = new ValidatorRules.Casting();
         ValidatorRules.Counting count = new ValidatorRules.Counting();
         for (String digits : new String[] {DIGITS, "41"}) {
-            // An aware rule belongs to one validator, so only the other rules are shared.
+            // The asking rule keeps what it read, so each validator gets its own.
             ValidatorStopRules.Asking asking = asking(START);
             Validator validator = make(() -> built,
                     data(fresh(END), fresh(PLAIN_INPUT), fresh(START), fresh(digits)),
@@ -188,6 +212,17 @@ final class ValidatorCastChecks {
         expectRead("an unruled Integer", small, true, 6);
         expectRead("an untyped present null", none, true, null);
         expectCalls("the type rule under an untyped parent", cast.calls(), 1);
+        childOfCastParentReadsInput(factory);
+    }
+
+    private static void childOfCastParentReadsInput(Supplier<? extends Factory> factory) {
+        ValidatorStopRules.Asking child = asking("p.b");
+        Validator validator = make(factory,
+                data(fresh(ASKER), fresh(PLAIN_INPUT), fresh("p"), data(fresh("b"), fresh("1"))),
+                rules(fresh(ASKER), child, fresh("p"),
+                        new ValidatorRules.Marking(data("b", 9), false)));
+        Verify.isTrue(!validator.fails(), "a run that asks under a cast parent failed");
+        expectRead("a child of a cast parent, read from the input", child, true, "1");
     }
 
     private static void missingAndFailedHaveNoValue(Supplier<? extends Factory> factory) {
@@ -201,9 +236,11 @@ final class ValidatorCastChecks {
         ValidatorStopRules.Asking second = asking(OTHER_FIELD);
         ValidatorRules.Casting missingCast = new ValidatorRules.Casting();
         ValidatorRules.Casting badCast = new ValidatorRules.Casting();
+        ValidatorFieldRules.Reading input =
+                new ValidatorFieldRules.Reading(false, OTHER_FIELD, "gone");
         Validator validator = make(factory,
                 data(fresh(ASKER), fresh(PLAIN_INPUT), fresh(OTHER_FIELD), fresh(BAD_INPUT)),
-                rules(fresh(ASKER), missing, first, second, fresh("gone"), missingCast,
+                rules(fresh(ASKER), missing, first, second, input, fresh("gone"), missingCast,
                         fresh(OTHER_FIELD), badCast));
         expectErrorFields(validator, "a failed cast beside a missing field", OTHER_FIELD);
         expectCalls("a type rule that failed and was asked twice", badCast.calls(), 1);
@@ -211,6 +248,8 @@ final class ValidatorCastChecks {
         expectRead("a missing field", missing, false, null);
         expectRead("a failed cast", first, false, null);
         expectRead("a failed cast asked again", second, false, null);
+        Verify.isTrue(list(true, BAD_INPUT, false, null).equals(input.answers()),
+                "has and get did not tell a failed cast from a missing field");
     }
 
     private static void nullAndEmptyCastsHaveValues(Supplier<? extends Factory> factory) {
@@ -391,6 +430,8 @@ final class ValidatorCastChecks {
     }
 
     private static void castThrowEndsRun(Supplier<? extends Factory> factory) {
+        endsWithTheThrowUnderStar(factory, ValidatorRules.Throwing.fault());
+        endsWithTheThrowUnderStar(factory, ValidatorRules.Throwing.error());
         for (boolean isMissing : new boolean[] {false, true}) {
             for (boolean throwsAfter : new boolean[] {true, false}) {
                 endsWithTheCastThrow(
@@ -399,6 +440,22 @@ final class ValidatorCastChecks {
                         factory, ValidatorRules.Throwing.error(), throwsAfter, isMissing);
             }
         }
+    }
+
+    private static void endsWithTheThrowUnderStar(Supplier<? extends Factory> factory,
+            ValidatorRules.Throwing thrower) {
+        ValidatorCastRules.Swallowing swallowing =
+                new ValidatorCastRules.Swallowing("prices.*", "prices.*", false).implicitly();
+        Validator validator = make(factory,
+                data(fresh("items"), list(fresh("x")), fresh("prices"), list(fresh(DIGITS))),
+                rules(fresh("items.*"), swallowing,
+                        fresh("prices.*"), new ValidatorCastRules.ThrowingCast(thrower)));
+        for (ResultCall call : ResultCall.values()) {
+            Verify.expectSame(thrower.thrown(), () -> call.call(validator));
+        }
+        expectCalls("the type rule that threw under a star", thrower.calls(), 1);
+        Verify.isTrue(swallowing.refused() == 3,
+                "hasCast and getCast did not all throw after a cast under a star threw");
     }
 
     private static void endsWithTheCastThrow(Supplier<? extends Factory> factory,
@@ -426,7 +483,7 @@ final class ValidatorCastChecks {
         }
         expectCalls("the type rule that threw", thrower.calls(), 1);
         Verify.isTrue(swallowing.refused() == 3,
-                "has and get did not all throw to the asking rule after the cast threw");
+                "hasCast and getCast did not all throw to the asking rule after the cast threw");
         expectCalls("the type rule asked for after another one threw", later.calls(), 0);
         expectCalls("the rule behind the asking rule", next.calls(), 0);
         expectCalls("the after rule of a run a cast ended", after.calls(), 0);
@@ -469,72 +526,7 @@ final class ValidatorCastChecks {
         ReadOnlyProbe.assertReadOnly(asking.found().get(1), what);
     }
 
-    private static void pathGrammar(Supplier<? extends Factory> factory) {
-        Object[][] cases = {
-            {"a list index", "tags.1", true, "second"},
-            {"a signed index", "tags.+1", false, null},
-            {"a negative zero index", "tags.-0", false, null},
-            {"a zero-padded index", "tags.01", false, null},
-            {"a non-ASCII digit index", "tags.\u0661", false, null},
-            {"a star over a list", "tags.*", false, null},
-            {"a map key of one digit", "map.1", true, "one"},
-            {"a zero-padded map key", "map.01", true, "zero-one"},
-            {"a trailing dot", "a.", false, null},
-            {"an empty path", "", false, null},
-            {"a leading dot", ".a", false, null},
-            {"a doubled dot", "a..b", false, null},
-            {"a star as the whole path", "*", false, null},
-            {"a star under a map", "stars.*", false, null},
-            {"a typed key with a plus sign", "a+b", true, 7},
-            {"an untyped key beside it", "aab", true, "8"},
-            {"a key with brackets", "x(1)", true, "ex"},
-            {"a key with a dollar sign", "$1", true, "dollar"},
-            {"a key with a backslash", "a\\b", true, "slash"},
-            {"a plus sign under a wildcard", "m.a+b", true, 1},
-            {"a plain key under a wildcard", "m.aab", true, 2},
-            {"brackets under a wildcard", "m.x(1)", true, 3},
-            {"a dollar sign under a wildcard", "m.$1", true, 4},
-            {"a backslash under a wildcard", "m.a\\b", true, 5},
-        };
-        List<ValidatorStopRules.Asking> askers = new ArrayList<>();
-        List<Object> fieldRules = list(fresh(ASKER));
-        for (Object[] one : cases) {
-            ValidatorStopRules.Asking asking = asking((String) one[1]);
-            askers.add(asking);
-            fieldRules.add(asking);
-        }
-        ValidatorCastRules.NullAsking nullAsking = new ValidatorCastRules.NullAsking();
-        fieldRules.add(nullAsking);
-        fieldRules.addAll(list(fresh("a+b"), new ValidatorRules.Casting(),
-                fresh("m.*"), new ValidatorRules.Casting()));
-        Validator validator = make(factory, grammarData(), rules(fieldRules.toArray()));
-        Verify.isTrue(!validator.fails(), "a run that asks for paths of every form failed");
-        Verify.isTrue(nullAsking.refused() == 2, "has or get accepted a null path");
-        for (int i = 0; i < cases.length; i++) {
-            expectRead((String) cases[i][0], askers.get(i), cases[i][2], cases[i][3]);
-        }
-    }
-
-    // The entries under "a" and "" give a path with an empty segment something to find in a
-    // validator that splits it without checking the segments.
-    private static Map<String, Object> grammarData() {
-        return data(fresh(ASKER), fresh(PLAIN_INPUT),
-                fresh("tags"), list("first", "second"),
-                fresh("map"), data(fresh("1"), "one", fresh("01"), "zero-one"),
-                fresh("a"), data("", data("b", "deep")),
-                "", data("a", "dot-first"),
-                fresh("*"), "star",
-                fresh("stars"), data(fresh("*"), "inner-star"),
-                fresh("a+b"), fresh("7"),
-                fresh("aab"), fresh("8"),
-                fresh("x(1)"), "ex",
-                fresh("$1"), "dollar",
-                fresh("a\\b"), "slash",
-                fresh("m"), data(fresh("a+b"), "1", fresh("aab"), "2", fresh("x(1)"), "3",
-                        fresh("$1"), "4", fresh("a\\b"), "5"));
-    }
-
-    private static void neverSetOnTypeRules(Supplier<? extends Factory> factory) {
+    private static void typeRuleGetsNoView(Supplier<? extends Factory> factory) {
         ValidatorCastRules.AwareCast aware = new ValidatorCastRules.AwareCast(MARKER);
         ValidatorStopRules.Asking before = asking(OTHER_FIELD);
         ValidatorStopRules.Asking after = asking(OTHER_FIELD);
@@ -542,11 +534,11 @@ final class ValidatorCastChecks {
                 data(fresh(FIELD), fresh(PLAIN_INPUT), fresh(OTHER_FIELD), fresh(PLAIN_INPUT)),
                 rules(fresh(FIELD), before, fresh(OTHER_FIELD), aware));
         validator.after(after);
-        Verify.isTrue(!validator.fails(), "a run with a cast-aware type rule failed");
-        expectCalls("the cast-aware type rule", aware.calls(), 1);
-        Verify.isTrue(aware.views() == 0, "setCasts was called on a type rule");
-        expectRead("a cast-aware field rule", before, true, MARKER);
-        expectRead("a cast-aware after rule", after, true, MARKER);
+        Verify.isTrue(!validator.fails(), "a run with a field-aware type rule failed");
+        expectCalls("the field-aware type rule asked for before its turn", aware.calls(), 1);
+        Verify.isTrue(aware.views() == 0, "a type rule was called through a method with a view");
+        expectRead("a field rule asking a field-aware type rule", before, true, MARKER);
+        expectRead("an after rule asking a field-aware type rule", after, true, MARKER);
     }
 
     private static ValidatorStopRules.Asking asking(String path) {

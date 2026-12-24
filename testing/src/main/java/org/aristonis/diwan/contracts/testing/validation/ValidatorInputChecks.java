@@ -28,9 +28,9 @@ import org.aristonis.diwan.contracts.validation.Validator;
  * null runs every rule when no rule of the path allows null and none of them fails, and falsy
  * values such as an empty text, zero, false and empty collections reach their rules unchanged. An
  * implicit rule that is not a type rule is called through {@code validateMissing} for a missing
- * field and through {@code validate} for every present one, with its data and cast views set in
- * both cases. It also holds the check that {@code make} copies the data and the rules, so a change
- * the caller makes afterwards never reaches the run.
+ * field and through {@code validate} for every present one, and a field-aware rule gets its view
+ * in the call for a missing field. It also holds the check that {@code make} copies the data and
+ * the rules, so a change the caller makes afterwards never reaches the run.
  *
  * <p>Check names have the shape {@code validator.<group>.<rule>} and never change once shipped.
  * Every check builds its own validator from the factory, so no check depends on another.
@@ -227,12 +227,10 @@ final class ValidatorInputChecks {
                         fresh(NUMBER_FIELD), new ValidatorRules.Casting())).fails();
         Verify.isTrue(peeking.calls() == 1, "an implicit rule on a missing field got "
                 + peeking.calls() + " validateMissing calls, expected one");
-        Verify.isTrue(peeking.hadData(), "no data view was set before validateMissing");
-        Verify.isTrue(peeking.hadCasts(), "no cast values were set before validateMissing");
         Verify.isTrue(DIGITS.equals(peeking.input()),
-                "in validateMissing the data view did not hold the input value of another field");
+                "in validateMissing get did not give the input value of another field");
         Verify.isTrue(Integer.valueOf(DIGITS).equals(peeking.cast()),
-                "in validateMissing the cast values did not give the cast value of another field");
+                "in validateMissing getCast did not give the cast value of another field");
     }
 
     private static void copiesDataAndRules(Supplier<? extends Factory> factory) {

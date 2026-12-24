@@ -15,8 +15,8 @@ run time. It also adds the test kit artifact `org.aristonis:diwan-contracts-test
 Version 0.4.0 adds the validation package `org.aristonis.diwan.contracts.validation`, which holds
 the rule and error types that validation libraries share, and the support package
 `org.aristonis.diwan.contracts.support` with `MessageProvider`, `MessageBag` and
-`DiwanContractsMessageBagException`. The validation package also holds `TypeRule`, `ValidatesWhenResolved`, `DataAwareRule`,
-`CastAwareRule`, `CastValues`, `FieldAwareRule`, `InputValues` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
+`DiwanContractsMessageBagException`. The validation package also holds `TypeRule`, `ValidatesWhenResolved`,
+`FieldAwareRule`, `FieldValues` and `UncompromisedVerifier`. The test kit adds `MessageBagContract` for
 checking a message bag, `UncompromisedVerifierContract` for checking a verifier, and
 `ValidatorContract` for checking a validator factory, and `KernelContract` for checking a
 `ConsoleKernel`.
@@ -224,15 +224,20 @@ public final class Present implements ValidationRule {
 }
 ```
 
-A rule that reads other input fields implements `FieldAwareRule`: the call brings an `InputValues`
-view, where `has(path)` tells a present `null` from a missing field and `get(path)` gives the input
-value. A `*` in the path means the current item. The rule stores nothing, so it may be shared. The
-calls without the view throw `UnsupportedOperationException`.
+A rule that reads other input fields implements `FieldAwareRule`: the call brings a `FieldValues`
+view. `has(path)` tells a present `null` from a missing field and `get(path)` gives the input value,
+without a cast. `hasCast(path)` and `getCast(path)` read the value as the type rule of the path casts
+it, and may run that cast and throw. `get(ruleKey())` is the rule's own input value,
+`get(ruleKey() + "_confirmation")` a sibling, and a `*` is the same item; `ruleKey()` is empty in an
+`after` rule. The rule holds no state, so it may be shared. A wrapper passes the view on, a type rule
+never gets it, and the calls without the view throw `UnsupportedOperationException`. A path with more
+stars than the rule key throws `DiwanContractsValidationRuleMisplacedException`
+(`VALIDATION_RULE_MISPLACED`).
 
 ```java
 import org.aristonis.diwan.contracts.validation.Failures;
 import org.aristonis.diwan.contracts.validation.FieldAwareRule;
-import org.aristonis.diwan.contracts.validation.InputValues;
+import org.aristonis.diwan.contracts.validation.FieldValues;
 
 public final class RequiredWhenShipped implements FieldAwareRule {
     @Override
@@ -247,19 +252,13 @@ public final class RequiredWhenShipped implements FieldAwareRule {
 
     // Registered on "items.*.code": the path reads the type of the same item.
     @Override
-    public void validate(String attribute, Object value, InputValues input, Failures fail) {
-        if (value == null && "shipped".equals(input.get("items.*.type"))) {
+    public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+        if (value == null && "shipped".equals(fields.get("items.*.type"))) {
             fail.fail("The " + attribute + " field is required for a shipped item.");
         }
     }
 }
 ```
-
-A rule that also implements `DataAwareRule` receives the input through `setData(Map)`. The
-validator builds one read-only copy of the input and passes that same view to every data-aware
-rule, so the rule keeps it as given and never copies it. Such a rule holds state, so one instance
-must not be shared between validators. A rule that compares with the cast value of another
-field implements `CastAwareRule` and reads it from the `CastValues` view that `setCasts` gives it.
 
 `Factory.make(data, rules)` builds a validator from the input and the rules per field path, in run
 order. A list index in a rule key is `0|[1-9][0-9]*`; a map key is matched by `equals`. `sometimes`,

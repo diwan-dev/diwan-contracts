@@ -9,12 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.testing.internal.BrokenCase;
-import org.aristonis.diwan.contracts.validation.DataAwareRule;
 import org.aristonis.diwan.contracts.validation.Factory;
 import org.aristonis.diwan.contracts.validation.Failures;
-import org.aristonis.diwan.contracts.validation.FieldAwareRule;
 import org.aristonis.diwan.contracts.validation.ReferenceFactory;
-import org.aristonis.diwan.contracts.validation.ReferencePaths;
 import org.aristonis.diwan.contracts.validation.ReferenceValidator;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 
@@ -56,11 +53,12 @@ final class BrokenMissing {
                         new ReferenceFactory(MissingWithoutViews::new),
                         "validator.input.missingRuleGetsViews",
                         "validator.casts.castThrowEndsRun",
+                        "validator.casts.starReadsTheSameItem",
                         "validator.fields.callsCarryTheView",
                         "validator.fields.starReadsTheSameItem",
                         "validator.fields.starKeepsADottedKey",
                         "validator.fields.valuesAreReadOnly",
-                        "validator.fields.otherViewsStillReachTheRule"));
+                        "validator.fields.ruleKeyNamesTheHoldingList"));
         cases.add(
                 new BrokenCase<>(
                         "SwallowsMissingRuleThrow",
@@ -105,7 +103,7 @@ final class BrokenMissing {
         }
     }
 
-    /** Calls a rule for a missing field without giving it the data and cast views first. */
+    /** Calls a rule for a missing field through the method without the view. */
     private static final class MissingWithoutViews extends ReferenceValidator {
 
         MissingWithoutViews(Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
@@ -137,28 +135,31 @@ final class BrokenMissing {
         }
     }
 
-    /** Gives a rule for a missing field its views, but drops the check for a cast fault. */
+    /** Gives a rule for a missing field its view, but drops the check for a cast fault. */
     private static final class SkipsMissingCastFault extends ReferenceValidator {
 
-        private final Map<String, Object> input;
+        private boolean isCallingForMissing;
 
         SkipsMissingCastFault(
                 Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
             super(data, rules);
-            this.input = ReferencePaths.unmodifiableDeep(data);
         }
 
         @Override
         protected void callMissingRule(ValidationRule rule, String path, Failures failures) {
-            if (rule instanceof FieldAwareRule) {
+            isCallingForMissing = true;
+            try {
                 super.callMissingRule(rule, path, failures);
-                return;
+            } finally {
+                isCallingForMissing = false;
             }
-            if (rule instanceof DataAwareRule) {
-                ((DataAwareRule) rule).setData(input);
+        }
+
+        @Override
+        protected void rethrowCastFault() {
+            if (!isCallingForMissing) {
+                super.rethrowCastFault();
             }
-            attachCasts(rule);
-            rule.validateMissing(path, failures);
         }
     }
 }

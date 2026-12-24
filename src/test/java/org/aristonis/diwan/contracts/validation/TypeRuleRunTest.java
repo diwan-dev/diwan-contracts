@@ -1,9 +1,9 @@
 // --- about start ---
 // desc: Tests the run of a rule list with a type rule on the reference validator and factory.
-// outline: TypeRuleRunTest, ToInteger, Probe, typeRulePlacedLastRunsFirst,
+// outline: TypeRuleRunTest, ToInteger, Probe, ReadsAge, typeRulePlacedLastRunsFirst,
 // failedCastSkipsOtherRulesAtThatPathOnly, failureOnOtherAttributeCountsAsFailedCast,
 // otherRuleReceivesCastValue, validatedHoldsCastValueAndPlainFieldKeepsInput,
-// inputAndDataAwareViewStayInput, afterRuleSeesInput, nullCastWithoutFailIsKept,
+// inputAndFieldValuesStayInput, afterRuleSeesInput, nullCastWithoutFailIsKept,
 // wildcardCastsAndSkipsPerPath, lastCastInRunOrderWins,
 // implicitTypeRuleGetsNullForMissingFieldAndNonImplicitIsNotCalled,
 // duplicateTypeRuleFailsAtMake, duplicateTypeRuleFailsAtSometimesEvenWithFalseCondition,
@@ -80,13 +80,12 @@ class TypeRuleRunTest {
         }
     }
 
-    /** Records every call, and optionally implements the aware interfaces' data view. */
-    private static final class Probe implements ValidationRule, DataAwareRule {
+    /** Records every call. */
+    private static final class Probe implements ValidationRule {
 
         private final List<String> calls = new ArrayList<>();
         private final List<Object> values = new ArrayList<>();
         private final String name;
-        private Map<String, Object> seen;
 
         Probe(String name) {
             this.name = name;
@@ -99,13 +98,24 @@ class TypeRuleRunTest {
         }
 
         @Override
-        public void setData(Map<String, Object> data) {
-            this.seen = data;
+        public String ruleName() {
+            return name;
+        }
+    }
+
+    /** Records what the input holds at {@code age} when it is called. */
+    private static final class ReadsAge implements FieldAwareRule {
+
+        private final List<Object> seen = new ArrayList<>();
+
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            seen.add(fields.get("age"));
         }
 
         @Override
         public String ruleName() {
-            return name;
+            return "reads_age";
         }
     }
 
@@ -303,19 +313,19 @@ class TypeRuleRunTest {
     }
 
     @Test
-    void inputAndDataAwareViewStayInput() {
+    void inputAndFieldValuesStayInput() {
         // Arrange
         Map<String, Object> input = data("age", "25");
-        Probe probe = new Probe("probe");
+        ReadsAge reader = new ReadsAge();
         Validator validator = factory.make(
-                input, rules("age", list(new ToInteger(), probe)));
+                input, rules("age", list(new ToInteger(), reader)));
 
         // Act
         validator.validated();
 
         // Assert
         assertEquals(data("age", "25"), input);
-        assertEquals("25", probe.seen.get("age"));
+        assertEquals(Arrays.<Object>asList("25"), reader.seen);
     }
 
     @Test

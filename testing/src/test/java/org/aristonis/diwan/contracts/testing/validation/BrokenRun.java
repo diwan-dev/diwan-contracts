@@ -106,10 +106,11 @@ final class BrokenRun {
                         "validator.casts.errorsRecordedAtFieldTurn",
                         "validator.casts.errorsDiscardedWhenRunStops",
                         "validator.casts.castThrowEndsRun",
-                        "validator.casts.neverSetOnTypeRules",
+                        "validator.casts.typeRuleGetsNoView",
                         "validator.input.missingCallsValidateMissing",
                         "validator.fields.mistakenPathThrows",
-                        "validator.fields.afterRuleReadsPlainNames"));
+                        "validator.fields.afterRuleReadsPlainNames",
+                        "validator.fields.ruleKeyNamesTheHoldingList"));
         cases.add(
                 new BrokenCase<>(
                         "ChangesResult",
@@ -161,13 +162,15 @@ final class BrokenRun {
                         "RerunsAfterThrow",
                         new ReferenceFactory(RerunsAfterThrow::new),
                         "validator.throwing.ruleNotRunAgain",
-                        "validator.casts.castThrowEndsRun"));
+                        "validator.casts.castThrowEndsRun",
+                        "validator.fields.mistakenPathThrows"));
         cases.add(
                 new BrokenCase<>(
                         "KeepsRunningAfterThrow",
                         new ReferenceFactory(KeepsRunningAfterThrow::new),
                         "validator.throwing.endsTheRun",
-                        "validator.casts.castThrowEndsRun"));
+                        "validator.casts.castThrowEndsRun",
+                        "validator.fields.mistakenPathThrows"));
         cases.add(
                 new BrokenCase<>(
                         "CatchesRuntimeOnly",

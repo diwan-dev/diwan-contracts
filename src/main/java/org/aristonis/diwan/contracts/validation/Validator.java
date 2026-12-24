@@ -13,6 +13,7 @@ import java.util.function.Predicate;
 import org.aristonis.diwan.contracts.support.MessageProvider;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRuleMisplacedException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationTypeRuleDuplicateException;
 
@@ -59,11 +60,11 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       path and any failure is recorded in the run, on any attribute, no further path and no
  *       further list runs.
  *   <li>Field-aware rules. A {@link FieldAwareRule} that is not a type rule is called through
- *       its own {@code validate} and {@code validateMissing}, which take an
- *       {@link InputValues} view, wherever this contract has one of the calls of
- *       {@link ValidationRule}. Under a wildcard key, a star in a path the rule asks for stands
- *       for the item of that call, by the rule key of the list that holds the rule; a rule that
- *       runs ahead of its list, as an implicit rule does, keeps the stars of its own list.
+ *       its own {@code validate} and {@code validateMissing}, which take a
+ *       {@link FieldValues} view of input and cast values, wherever this contract has one of the
+ *       calls of {@link ValidationRule}. Under a wildcard key, a star in a path the rule asks for
+ *       stands for the item of that call, by the rule key of the list that holds the rule; a rule
+ *       that runs ahead of its list, as an implicit rule does, keeps the stars of its own list.
  *   <li>{@code sometimes}, {@code after} and {@code stopOnFirstFailure} called before the run are
  *       stored, the first two in call order. Called once the run has started, during it, after
  *       it or after a run that ended in a throw, they throw
@@ -79,13 +80,13 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       order. It is called with attribute {@code ""} and the read-only input map as its value,
  *       and reports through {@link Failures#fail(String, String)} with the attribute it names;
  *       {@link Failures#fail(String)} records under {@code ""}. The errors it records carry its
- *       {@link ValidationRule#ruleName()}. It may also implement {@link FieldAwareRule}, whose
- *       view then takes paths without a star, {@link DataAwareRule} and
- *       {@link CastAwareRule}. Its {@link ValidationRule#allowsNull()} and
- *       {@link ValidationRule#stopsOnFailure()} are not read. After
- *       {@link #stopOnFirstFailure()} no {@code after} rule runs once a failure is recorded, by
- *       a field rule or by an earlier {@code after} rule; without it every {@code after} rule
- *       runs.
+ *       {@link ValidationRule#ruleName()}. It may also implement {@link FieldAwareRule}. Its
+ *       view then has an empty {@link FieldValues#ruleKey()} and takes paths without a star; a
+ *       star is a {@link DiwanContractsValidationRuleMisplacedException}. Its
+ *       {@link ValidationRule#allowsNull()} and {@link ValidationRule#stopsOnFailure()} are not
+ *       read. After {@link #stopOnFirstFailure()} no {@code after} rule runs once a failure is
+ *       recorded, by a field rule or by an earlier {@code after} rule; without it every
+ *       {@code after} rule runs.
  *   <li>A rule that throws. An exception or an {@link Error} thrown by a field rule or an
  *       {@code after} rule ends the run: the first result call throws that same object, and every
  *       later result call throws the same object without running anything. A
@@ -96,10 +97,10 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       validator never counts a throw as a pass; to handle a throw for one rule, wrap that rule
  *       in another rule that catches it and then reports a failure or tries again. To retry the
  *       whole run, build a new validator.
- *       <p>A type rule that throws while it is cast on demand through {@link CastValues} ends the
- *       run with that same object, even when the asking rule catches it, returns or throws
- *       something else. No further cast runs after it. A {@link VirtualMachineError} thrown
- *       afterwards still passes through.
+ *       <p>A type rule that throws while it is cast on demand through {@link FieldValues#getCast}
+ *       or {@link FieldValues#hasCast} ends the run with that same object, even when the asking
+ *       rule catches it, returns or throws something else. No further cast runs after it. A
+ *       {@link VirtualMachineError} thrown afterwards still passes through.
  *   <li>Run in progress. A result call made while the run is in progress, for example from
  *       inside a rule, throws {@link DiwanContractsValidationRunInProgressException}, code
  *       {@code VALIDATION_RUN_IN_PROGRESS}, kind {@code USAGE}. So does every result call after a
@@ -117,11 +118,11 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       type rules reach the same path, the cast of the last list in run order is kept. A present
  *       null that a rule allows stays null unless an implicit type rule cast it. A field
  *       missing from the input stays out of the result, even when an implicit type rule was
- *       called for it. The caller's input, the data-aware view and the data given to {@code
- *       after} rules stay the input values. It keeps the input shape: a map stays a map, and
- *       the items kept from a list stay a {@link List}, in input order and renumbered from 0, so a
- *       rule on {@code tags.1} alone gives {@code tags -> [item]}. A dotted rule key keeps its
- *       nesting, so {@code address.city} gives {@code address -> {city}}.
+ *       called for it. The caller's input, what {@link FieldValues#get} reads and the data
+ *       given to {@code after} rules stay the input values. It keeps the input shape: a map stays
+ *       a map, and the items kept from a list stay a {@link List}, in input order and renumbered
+ *       from 0, so a rule on {@code tags.1} alone gives {@code tags -> [item]}. A dotted rule key
+ *       keeps its nesting, so {@code address.city} gives {@code address -> {city}}.
  *   <li>{@link #failed()} returns an unmodifiable map from attribute to an unmodifiable list of
  *       the rule objects that failed, with attributes in order of first failure. Each rule is the
  *       same object that was given, by identity; one instance used on two fields appears under
@@ -210,8 +211,9 @@ public interface Validator extends MessageProvider {
      * @throws DiwanContractsValidationTypeRuleDuplicateException if {@code rules} holds more than
      *     one {@link TypeRule}, with code {@code VALIDATION_TYPE_RULE_DUPLICATE}
      * @throws NullPointerException if an argument is null
-     * @throws IllegalArgumentException if the implementation knows that a rule cannot work under
-     *     its rule key
+     * @throws DiwanContractsValidationRuleMisplacedException if the implementation knows that a
+     *     rule asks for a path with more stars than the rule key, with code
+     *     {@code VALIDATION_RULE_MISPLACED}
      */
     Validator sometimes(
             String attribute, List<ValidationRule> rules, Predicate<Map<String, Object>> condition);
@@ -231,8 +233,9 @@ public interface Validator extends MessageProvider {
      * @throws DiwanContractsValidationTypeRuleDuplicateException if {@code rules} holds more than
      *     one {@link TypeRule}, with code {@code VALIDATION_TYPE_RULE_DUPLICATE}
      * @throws NullPointerException if an argument is null
-     * @throws IllegalArgumentException if the implementation knows that a rule cannot work under
-     *     its rule key
+     * @throws DiwanContractsValidationRuleMisplacedException if the implementation knows that a
+     *     rule asks for a path with more stars than the rule key, with code
+     *     {@code VALIDATION_RULE_MISPLACED}
      */
     Validator sometimes(
             Collection<String> attributes,
@@ -252,8 +255,9 @@ public interface Validator extends MessageProvider {
      * @throws DiwanContractsValidationAlreadyRunException if the validator has already run,
      *     with code {@code VALIDATION_ALREADY_RUN}
      * @throws NullPointerException if {@code rule} is null
-     * @throws IllegalArgumentException if the implementation knows that the rule works on a field
-     *     only
+     * @throws DiwanContractsValidationRuleMisplacedException if the implementation knows that a
+     *     rule that works on a field is given to {@code after}, with code
+     *     {@code VALIDATION_RULE_MISPLACED}
      */
     Validator after(ValidationRule rule);
 

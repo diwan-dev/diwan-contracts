@@ -1,21 +1,25 @@
 // --- about start ---
-// desc: Test-only base of ReferenceValidator: what a rule is handed around its call, the input
-// view with its stars and the cast view included.
-// outline: ReferenceRuleViews, callWithValue, callWithoutValue, callAware, attachCasts,
-// readsInput, inputValues, fillStars, starItems, Segment, View, Input
+// desc: Test-only base of ReferenceValidator: what a rule is handed around its call, the view of
+// the fields with its stars included.
+// outline: ReferenceRuleViews, callWithValue, callWithoutValue, readsFields, fieldValues,
+// fillStars, starItems, castHas, castGet, inputAt, RulePlace, Segment, View
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRuleMisplacedException;
 
 /**
- * The views that {@link ReferenceValidator} hands to a rule, and the calls that hand them over.
+ * The view that {@link ReferenceValidator} hands to a rule, and the calls that hand it over.
  *
  * <p>It is a class of its own only to keep the validator small: its protected steps are steps of
  * the validator, and a subclass of the validator overrides them in the same way.
@@ -24,7 +28,8 @@ import java.util.Objects;
  */
 public abstract class ReferenceRuleViews {
 
-    private static final Object MISSING = new Object();
+    /** Stands for a field the input does not hold, which a present null is not. */
+    static final Object MISSING = new Object();
 
     /** The read-only copy of the data, with text keys. */
     final Map<String, Object> data;
@@ -32,12 +37,11 @@ public abstract class ReferenceRuleViews {
     /** The data with its map keys as given, which the copy in {@code data} turns into text. */
     final Map<String, Object> input;
 
-    /** What the stars stand for in the rule call being made. */
-    List<Segment> currentItems = Collections.emptyList();
+    /** The place of the rule call being made. */
+    RulePlace currentPlace = new RulePlace("", Collections.emptyList());
 
-    private final CastValues view = new View();
-    // For each list that reaches a path, what the stars of its rule key stand for there.
-    private final Map<String, List<List<Segment>>> itemsByPath = new HashMap<>();
+    // For each list that reaches a path, the place of its rules there.
+    private final Map<String, List<RulePlace>> placesByPath = new HashMap<>();
 
     @SuppressWarnings("unchecked")
     ReferenceRuleViews(Map<String, Object> data, Object input) {
@@ -46,71 +50,74 @@ public abstract class ReferenceRuleViews {
     }
 
     /**
-     * Answers {@link CastValues#has}.
+     * Answers {@link FieldValues#hasCast}.
      *
-     * @param path the concrete field path
-     * @return true if the path has a value to read
+     * @param field the segments that name one field, the stars already filled
+     * @return true if the field has a cast value to read
      */
-    protected abstract boolean castHas(String path);
+    protected abstract boolean castHas(List<Segment> field);
 
     /**
-     * Answers {@link CastValues#get}.
+     * Answers {@link FieldValues#getCast}.
      *
-     * @param path the concrete field path
-     * @return the value at the path
+     * @param field the segments that name one field, the stars already filled
+     * @return the cast value of the field
      */
-    protected abstract Object castGet(String path);
+    protected abstract Object castGet(List<Segment> field);
 
     void callWithValue(ValidationRule rule, String path, Object value,
             Failures failures) {
-        if (readsInput(rule)) {
+        if (readsFields(rule)) {
             ((FieldAwareRule) rule)
-                    .validate(path, value, inputValues(currentItems), failures);
+                    .validate(path, value, fieldValues(rule, currentPlace), failures);
         } else {
             rule.validate(path, value, failures);
         }
     }
 
     void callWithoutValue(ValidationRule rule, String path, Failures failures) {
-        if (readsInput(rule)) {
+        if (readsFields(rule)) {
             ((FieldAwareRule) rule)
-                    .validateMissing(path, inputValues(currentItems), failures);
+                    .validateMissing(path, fieldValues(rule, currentPlace), failures);
         } else {
             rule.validateMissing(path, failures);
         }
     }
 
-    void callAware(ValidationRule rule) {
-        if (rule instanceof DataAwareRule) {
-            ((DataAwareRule) rule).setData(data);
-        }
-        attachCasts(rule);
+    void notePlace(String path, RulePlace place) {
+        placesByPath.computeIfAbsent(path, key -> new ArrayList<>()).add(place);
     }
 
-    /** Gives a cast-aware rule the view of the cast values; a type rule never gets it. */
-    protected void attachCasts(ValidationRule rule) {
-        if (rule instanceof CastAwareRule && !(rule instanceof TypeRule<?>)) {
-            ((CastAwareRule) rule).setCasts(view);
-        }
-    }
-
-    void noteItems(String path, List<Segment> items) {
-        itemsByPath.computeIfAbsent(path, key -> new ArrayList<>()).add(items);
-    }
-
-    // Lines up with the declaring rules of a path: one entry for each rule, in the same order.
-    List<List<Segment>> declaringItems(String path, List<ValidationRule> current,
-            List<List<ValidationRule>> lists) {
-        List<List<Segment>> items = new ArrayList<>();
+    // Pairing by identity keeps a rule at the place of the list that holds it when a subclass
+    // reorders, drops or adds rules; a rule held by two lists takes their places in run order.
+    List<RulePlace> placesOf(String path, List<ValidationRule> declared,
+            List<ValidationRule> current, List<List<ValidationRule>> lists) {
+        Map<ValidationRule, Deque<RulePlace>> held = new IdentityHashMap<>();
         boolean isIndexed = false;
         for (int i = 0; i < lists.size(); i++) {
             isIndexed |= lists.get(i) == current;
-            items.addAll(Collections.nCopies(lists.get(i).size(), itemsByPath.get(path).get(i)));
+            hold(held, lists.get(i), placesByPath.get(path).get(i));
         }
         if (!isIndexed) {
-            items.addAll(Collections.nCopies(current.size(), currentItems));
+            hold(held, current, currentPlace);
         }
-        return items;
+        List<RulePlace> places = new ArrayList<>();
+        for (ValidationRule rule : declared) {
+            Deque<RulePlace> own = held.get(rule);
+            if (own == null) {
+                places.add(currentPlace);
+            } else {
+                places.add(own.size() > 1 ? own.pollFirst() : own.peekFirst());
+            }
+        }
+        return places;
+    }
+
+    private static void hold(Map<ValidationRule, Deque<RulePlace>> held,
+            List<ValidationRule> list, RulePlace place) {
+        for (ValidationRule rule : list) {
+            held.computeIfAbsent(rule, key -> new ArrayDeque<>()).addLast(place);
+        }
     }
 
     // A subclass may expand a key into other paths than starItems walks.
@@ -124,45 +131,47 @@ public abstract class ReferenceRuleViews {
      * @param rule the rule about to be called
      * @return true for a field-aware rule that is not a type rule
      */
-    protected boolean readsInput(ValidationRule rule) {
+    protected boolean readsFields(ValidationRule rule) {
         return rule instanceof FieldAwareRule && !(rule instanceof TypeRule<?>);
     }
 
     /**
-     * Builds the view of the input for one rule call.
+     * Builds the view of the fields for one rule call.
      *
-     * @param items what the stars of the rule key stand for in this call, in order
-     * @return a view of the input values
+     * @param rule the rule about to be called
+     * @param place the rule key of its list and what the stars stand for in this call
+     * @return a view of the field values
      */
-    protected InputValues inputValues(List<Segment> items) {
-        return new Input(items);
+    protected FieldValues fieldValues(ValidationRule rule, RulePlace place) {
+        return new View(rule, place);
     }
 
     /**
      * Splits an asked path and puts the items of the current call in place of its stars.
      *
+     * @param rule the rule that asks, named by the error for a star too many
      * @param path the asked path
      * @param items what the stars of the rule key stand for, in order
      * @return the segments that name one field
      * @throws NullPointerException if {@code path} is null
-     * @throws IllegalArgumentException if a segment is empty or the path has more stars than
+     * @throws IllegalArgumentException if {@code path} is empty or has an empty segment
+     * @throws DiwanContractsValidationRuleMisplacedException if {@code path} has more stars than
      *     {@code items} has entries
      */
-    protected List<Segment> fillStars(String path, List<Segment> items) {
+    protected List<Segment> fillStars(ValidationRule rule, String path, List<Segment> items) {
         Objects.requireNonNull(path, "path");
         List<Segment> filled = new ArrayList<>();
         int stars = 0;
         for (String part : path.split("\\.", -1)) {
             if (part.isEmpty()) {
-                throw new IllegalArgumentException("Empty segment in the path \"" + path + "\"");
+                throw new IllegalArgumentException("A path and each of its segments is non-empty");
             }
             if (!"*".equals(part)) {
                 filled.add(new Segment(part, false));
             } else if (stars < items.size()) {
                 filled.add(items.get(stars++));
             } else {
-                throw new IllegalArgumentException(
-                        "More stars than the rule key in the path \"" + path + "\"");
+                throw new DiwanContractsValidationRuleMisplacedException(rule.ruleName());
             }
         }
         return filled;
@@ -235,7 +244,7 @@ public abstract class ReferenceRuleViews {
         return MISSING;
     }
 
-    private Object inputAt(List<Segment> segments) {
+    Object inputAt(List<Segment> segments) {
         Object current = input;
         for (Segment segment : segments) {
             current = child(current, segment);
@@ -243,17 +252,19 @@ public abstract class ReferenceRuleViews {
         return current;
     }
 
-    /** The view given to a cast-aware rule; each call goes to an overridable step. */
-    private final class View implements CastValues {
+    /**
+     * The place a rule is called from.
+     *
+     * <p>Thread safety: immutable when the keys of the items are.
+     *
+     * @param ruleKey the rule key of the list that holds the rule; empty for an {@code after} rule
+     * @param items what the stars of the rule key stand for in this call, in order
+     */
+    public record RulePlace(String ruleKey, List<Segment> items) {
 
-        @Override
-        public boolean has(String path) {
-            return castHas(path);
-        }
-
-        @Override
-        public Object get(String path) {
-            return castGet(path);
+        /** Copies the items, so a later change to the given list does not show. */
+        public RulePlace {
+            items = List.copyOf(items);
         }
     }
 
@@ -268,24 +279,46 @@ public abstract class ReferenceRuleViews {
     public record Segment(Object key, boolean isPosition) {
     }
 
-    /** The input values as one rule call sees them. */
-    private final class Input implements InputValues {
+    /** The field values as one rule call sees them. */
+    private final class View implements FieldValues {
 
-        private final List<Segment> items;
+        private final ValidationRule rule;
+        private final RulePlace place;
 
-        Input(List<Segment> items) {
-            this.items = items;
+        View(ValidationRule rule, RulePlace place) {
+            this.rule = rule;
+            this.place = place;
+        }
+
+        @Override
+        public String ruleKey() {
+            return place.ruleKey();
         }
 
         @Override
         public boolean has(String path) {
-            return inputAt(fillStars(path, items)) != MISSING;
+            return inputAt(field(path)) != MISSING;
         }
 
         @Override
         public Object get(String path) {
-            Object value = inputAt(fillStars(path, items));
+            Object value = inputAt(field(path));
             return value == MISSING ? null : value;
+        }
+
+        @Override
+        public boolean hasCast(String path) {
+            return castHas(field(path));
+        }
+
+        @Override
+        public Object getCast(String path) {
+            return castGet(field(path));
+        }
+
+        // Every method fills the stars first, so a mistake is refused before a read or a cast.
+        private List<Segment> field(String path) {
+            return fillStars(rule, path, place.items());
         }
     }
 }

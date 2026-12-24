@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Shared constants and builders of the validator check groups.
-// outline: ValidatorKit, data, list, rules, make, fresh, firstCall
+// outline: ValidatorKit, data, keyed, list, rules, make, fresh, firstCall
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
@@ -50,6 +50,25 @@ final class ValidatorKit {
                 throw new IllegalArgumentException("a data key must be a String");
             }
             result.put((String) keyValues[i], keyValues[i + 1]);
+        }
+        return result;
+    }
+
+    /**
+     * Builds an ordered map from alternating keys and values, for an inner map whose keys are
+     * not all texts.
+     *
+     * @param keyValues the keys and values in turn; a key may be null
+     * @return a new {@link LinkedHashMap} in the given order; never null
+     * @throws IllegalArgumentException if the count is odd
+     */
+    static Map<Object, Object> keyed(Object... keyValues) {
+        if (keyValues.length % 2 != 0) {
+            throw new IllegalArgumentException("keyed needs key and value pairs");
+        }
+        Map<Object, Object> result = new LinkedHashMap<>();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            result.put(keyValues[i], keyValues[i + 1]);
         }
         return result;
     }

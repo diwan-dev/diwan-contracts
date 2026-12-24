@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Tests the field-aware rule contract: its default methods and the calls a validator makes
-// to it, wrapped, shared and cast-aware rules included.
+// to it, wrapped, shared and type rules included.
 // outline: FieldAwareRuleTest, ReadsOther, Wrapper, TypeAndReader, CastReader
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -56,7 +56,7 @@ class FieldAwareRuleTest {
         ReadsOther rule = new ReadsOther();
 
         // Act
-        rule.validateMissing("a", emptyInput(), sink(new ArrayList<>()));
+        rule.validateMissing("a", emptyFields(), sink(new ArrayList<>()));
 
         // Assert
         assertEquals(List.of("a=null"), List.copyOf(rule.calls));
@@ -115,7 +115,7 @@ class FieldAwareRuleTest {
     }
 
     @Test
-    void castAwareRuleGetsItsCastsBeforeTheCallWithTheView() {
+    void castAndInputValuesAreReadFromOneView() {
         // Arrange
         CastReader rule = new CastReader();
         Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
@@ -188,8 +188,13 @@ class FieldAwareRuleTest {
         };
     }
 
-    private static InputValues emptyInput() {
-        return new InputValues() {
+    private static FieldValues emptyFields() {
+        return new FieldValues() {
+            @Override
+            public String ruleKey() {
+                return "a";
+            }
+
             @Override
             public boolean has(String path) {
                 return false;
@@ -197,6 +202,16 @@ class FieldAwareRuleTest {
 
             @Override
             public Object get(String path) {
+                return null;
+            }
+
+            @Override
+            public boolean hasCast(String path) {
+                return false;
+            }
+
+            @Override
+            public Object getCast(String path) {
                 return null;
             }
         };
@@ -208,8 +223,8 @@ class FieldAwareRuleTest {
         private final ConcurrentLinkedQueue<String> calls = new ConcurrentLinkedQueue<>();
 
         @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
-            String other = input.has("other") ? ":" + input.get("other") : "";
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            String other = fields.has("other") ? ":" + fields.get("other") : "";
             calls.add(attribute + "=" + value + other);
         }
 
@@ -233,13 +248,13 @@ class FieldAwareRuleTest {
         }
 
         @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
-            inner.validate(attribute, value, input, fail);
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            inner.validate(attribute, value, fields, fail);
         }
 
         @Override
-        public void validateMissing(String attribute, InputValues input, Failures fail) {
-            inner.validateMissing(attribute, input, fail);
+        public void validateMissing(String attribute, FieldValues fields, Failures fail) {
+            inner.validateMissing(attribute, fields, fail);
         }
 
         @Override
@@ -269,12 +284,12 @@ class FieldAwareRuleTest {
         }
 
         @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
             calls.add("view:" + attribute);
         }
 
         @Override
-        public void validateMissing(String attribute, InputValues input, Failures fail) {
+        public void validateMissing(String attribute, FieldValues fields, Failures fail) {
             calls.add("missing:" + attribute);
         }
 
@@ -294,23 +309,17 @@ class FieldAwareRuleTest {
         }
     }
 
-    private static final class CastReader implements FieldAwareRule, CastAwareRule {
+    private static final class CastReader implements FieldAwareRule {
 
         private final List<String> seen = new ArrayList<>();
-        private CastValues casts;
         private Class<?> castType;
         private Class<?> inputType;
 
         @Override
-        public void setCasts(CastValues values) {
-            casts = values;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
-            castType = casts.get("n").getClass();
-            inputType = input.get("n").getClass();
-            seen.add("cast=" + casts.get("n") + " input=" + input.get("n"));
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            castType = fields.getCast("n").getClass();
+            inputType = fields.get("n").getClass();
+            seen.add("cast=" + fields.getCast("n") + " input=" + fields.get("n"));
         }
 
         @Override

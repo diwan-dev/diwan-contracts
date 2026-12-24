@@ -29,10 +29,13 @@ package org.aristonis.diwan.contracts.validation;
  *       Accepting null and stopping early need no wrapper: they are these declarations.
  *   <li>Missing field. A cast reached only because the type rule is implicit can only fail the
  *       field; its value is not added to the result.
- *   <li>Cast on demand. A {@link CastAwareRule} may ask for the value of a path before the turn
- *       of its type rule, so {@code cast} is not always called in run order. The validator casts
- *       one path of one rule list at most once per run. It never calls
- *       {@link CastAwareRule#setCasts} on a type rule.
+ *   <li>Cast on demand. A {@link FieldAwareRule} may ask for the cast value of a path with
+ *       {@link FieldValues#getCast} or {@link FieldValues#hasCast} before the turn of its type
+ *       rule, so {@code cast} is not always called in run order. The validator casts one path of
+ *       one rule list at most once per run.
+ *   <li>No view. A type rule never gets the {@link FieldValues}, even when it also implements
+ *       {@link FieldAwareRule}: it is called through {@code cast} only, so a cast cannot ask for
+ *       another cast.
  * </ol>
  *
  * <p>Thread safety: as {@link ValidationRule}; a type rule must not keep per-field state across

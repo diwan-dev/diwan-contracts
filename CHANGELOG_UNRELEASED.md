@@ -10,7 +10,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 ### Added
 
 - New package `org.aristonis.diwan.contracts.validation`, the fourth exported package. It holds
-  `ValidationRule`, `Failures`, `DataAwareRule`, `CastAwareRule`, `CastValues`,
+  `ValidationRule`, `Failures`, `FieldAwareRule`, `FieldValues`,
   `UncompromisedVerifier`, `Validator`, `Factory`, `ValidatesWhenResolved`, `ValidationErrors`,
   `FieldErrors`, `ValidationError`, and the exceptions `DiwanContractsValidationException` (abstract base) and
   `DiwanContractsValidationFailedException`. A rule names itself with `ruleName()`, a lowercase
@@ -27,8 +27,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - `Validator.after(ValidationRule)` adds a rule that runs once after all field rules, with the
   whole input as its value. A result call made from inside a rule throws
   `new DiwanContractsValidationRunInProgressException()`.
-- The validator gives one read-only view of the input to every data-aware rule, and the rule keeps
-  it without copying. `validated()` returns the keys that have a rule of their own, plus the
+- The input values a field-aware rule reads come from one read-only copy of the input. `validated()` returns the keys that have a rule of their own, plus the
   parents that hold them, in the shape of the input: a map stays a map, and items kept from a
   list stay a `List` in input order. A present key whose value is null is kept with the value null, and keys come in rule order. A parent key with a rule and no ruled keys under it comes back
   whole.
@@ -44,7 +43,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New `UncompromisedVerifierContract` and `VerifierSource` in the test kit. It runs named checks
   for a verifier, under the `verifier.*` names, including that a source failure becomes
   `DiwanContractsValidationVerifierUnavailableException` with no cause.
-- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 112 named checks for a
+- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 113 named checks for a
   `Factory` and the `Validator` it builds, under the `validator.<group>.<name>` names. Run them
   with `new ValidatorContract(MyFactory::new).verifyAll()`. Check names do not change once shipped.
 - New `Jsonable` in the `support` package. `toJson()` returns one compact RFC 8259 value as a
@@ -176,31 +175,31 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `validate` for a missing field on an implicit rule. The default calls `validate` with a null
   value, so existing rules do not change. A rule that wraps another rule should forward it.
 - New `ValidatorContract` checks `validator.input.missingCallsValidateMissing` and
-  `validator.input.missingRuleGetsViews`: a missing field goes to `validateMissing`, with the data
-  and cast views set first.
+  `validator.input.missingRuleGetsViews`: a missing field goes to `validateMissing`, and a
+  field-aware rule gets its view there.
 - New `Validator.stopOnFirstFailure()`: once a list has finished a path and a failure is recorded, no
   further path, list or after rule runs. It is off by default.
-- New `CastAwareRule` and `CastValues`: a rule reads another field's cast value with `has(path)` and
-  `get(path)`, whatever the key order. Each list casts a path at most once per run.
 - New kit groups in `ValidatorContract`: `validator.allowsNull`, `validator.stopsOnFailure`,
   `validator.implicit`, `validator.stopOnFirstFailure` and `validator.casts`, and the check
   `validator.wildcard.pathByPath`.
-- New `FieldAwareRule` and `InputValues`: a rule gets a view of the input with the call, reads other
-  fields with `has(path)` and `get(path)`, tells a present null from a missing field, and reads the
-  same item with a `*` in the path. It stores nothing, so one object may serve many validators.
+- New `FieldAwareRule` and `FieldValues`: a rule gets a view of the fields with each call, so it
+  stores nothing and one object may serve many validators. `has` and `get` read input values,
+  `hasCast` and `getCast` read cast values (each list casts a path at most once per run), `ruleKey`
+  gives the rule's own key, and a `*` in a path reads the same item.
 - `FieldAwareRule.validate(attribute, value, fail)` and `validateMissing(attribute, fail)`, the calls
   without the view, throw `UnsupportedOperationException`, so an unrun check is never a pass.
 - A `Validator` implementation must call a `FieldAwareRule` that is not a `TypeRule` through
-  `validate(attribute, value, input, fail)` and `validateMissing(attribute, input, fail)`, `after`
+  `validate(attribute, value, fields, fail)` and `validateMissing(attribute, fields, fail)`, `after`
   rules included, with a view whose stars follow the key of the list that holds the rule.
-- `Factory.make` and `Validator.sometimes` may throw `IllegalArgumentException` when the
-  implementation knows that a rule cannot work under its rule key, and `Validator.after` when it
-  knows that the rule works on a field only.
+- New error code `VALIDATION_RULE_MISPLACED` (kind `USAGE`, context key `rule`) and its exception
+  `DiwanContractsValidationRuleMisplacedException`. A field view throws it for a path with more stars
+  than the rule key, and `Factory.make`, `Validator.sometimes` and `Validator.after` may throw it
+  when the implementation knows that a rule cannot work there.
 - New kit group `validator.fields` (12 checks) in `ValidatorContract` for field-aware rules:
   `callsCarryTheView`, `presentNullToldFromMissing`, `inputValuesNotCast`,
   `starReadsTheSameItem`, `starKeepsADottedKey`, `starFollowsTheHoldingList`,
   `listAndMapNamedByText`, `mistakenPathThrows`, `afterRuleReadsPlainNames`,
-  `valuesAreReadOnly`, `typeRuleStillCast` and `otherViewsStillReachTheRule`.
+  `valuesAreReadOnly`, `typeRuleStillCast` and `ruleKeyNamesTheHoldingList`.
 
 ### Changed
 - BREAKING: `ConfigSource` (released in 0.3.0) gains the abstract method `snapshot(String prefix)`.

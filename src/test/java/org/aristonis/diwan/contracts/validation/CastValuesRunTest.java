@@ -1,7 +1,7 @@
 // --- about start ---
-// desc: Tests the cast values a cast-aware rule reads: one cast per list and path, what has and
-//   get tell apart, and where the errors and throws of a cast made on demand go.
-// outline: CastValuesRunTest, Asking, AskingOnMissing, Casting
+// desc: Tests the cast values a field-aware rule reads: one cast per list and path, what has and
+//   hasCast tell apart, and where the errors and throws of a cast made on demand go.
+// outline: CastValuesRunTest, Asking, AskingOnMissing, Casting, AskingEveryItem
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -24,24 +24,18 @@ class CastValuesRunTest {
 
     private final Factory factory = new ReferenceFactory();
 
-    /** Cast-aware rule that hands the view to the test. */
-    private static final class Asking implements ValidationRule, CastAwareRule {
+    /** Field-aware rule that hands the view to the test. */
+    private static final class Asking implements FieldAwareRule {
 
-        private final Consumer<CastValues> asker;
-        private CastValues casts;
+        private final Consumer<FieldValues> asker;
 
-        Asking(Consumer<CastValues> asker) {
+        Asking(Consumer<FieldValues> asker) {
             this.asker = asker;
         }
 
         @Override
-        public void setCasts(CastValues view) {
-            casts = view;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            asker.accept(casts);
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            asker.accept(fields);
         }
 
         @Override
@@ -50,30 +44,24 @@ class CastValuesRunTest {
         }
     }
 
-    /** Implicit cast-aware rule that asks for a path, and catches the throw, when missing. */
-    private static final class AskingOnMissing implements ValidationRule, CastAwareRule {
+    /** Implicit field-aware rule that asks for a path, and catches the throw, when missing. */
+    private static final class AskingOnMissing implements FieldAwareRule {
 
         private final String path;
-        private CastValues casts;
 
         AskingOnMissing(String path) {
             this.path = path;
         }
 
         @Override
-        public void setCasts(CastValues view) {
-            casts = view;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
             // The field is missing, so the validator never calls this.
         }
 
         @Override
-        public void validateMissing(String attribute, Failures fail) {
+        public void validateMissing(String attribute, FieldValues fields, Failures fail) {
             try {
-                casts.get(path);
+                fields.getCast(path);
             } catch (IllegalStateException ignored) {
                 // The run has to end although the rule carries on.
             }
@@ -112,6 +100,31 @@ class CastValuesRunTest {
         }
     }
 
+    /** Field-aware rule that is implicit, so it is also called for a field that is missing. */
+    private static final class AskingEveryItem implements FieldAwareRule {
+
+        private final Consumer<FieldValues> asker;
+
+        AskingEveryItem(Consumer<FieldValues> asker) {
+            this.asker = asker;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            asker.accept(fields);
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        @Override
+        public String ruleName() {
+            return "asking_every_item";
+        }
+    }
+
     private static Map<String, Object> data(Object... pairs) {
         Map<String, Object> data = new LinkedHashMap<>();
         for (int i = 0; i < pairs.length; i += 2) {
@@ -132,8 +145,8 @@ class CastValuesRunTest {
         return rules;
     }
 
-    private static List<Object> read(CastValues casts, String path) {
-        return Arrays.asList(casts.has(path), casts.get(path));
+    private static List<Object> read(FieldValues fields, String path) {
+        return Arrays.asList(fields.has(path), fields.hasCast(path), fields.getCast(path));
     }
 
     private static List<String> fields(Validator validator) {
@@ -145,9 +158,9 @@ class CastValuesRunTest {
     }
 
     private static Asking swallowing(String path) {
-        return new Asking(casts -> {
+        return new Asking(fields -> {
             try {
-                casts.get(path);
+                fields.getCast(path);
             } catch (RuntimeException | Error ignored) {
                 // The run has to end although the rule carries on.
             }
@@ -161,9 +174,9 @@ class CastValuesRunTest {
         SampleRules.IntegerType type = new SampleRules.IntegerType(false);
         SampleRules.Counting next = new SampleRules.Counting();
         Validator validator = factory.make(data("end", "30", "start", "25"), rules(
-                "end", Arrays.asList(new Asking(casts -> {
-                    seen.add(casts.get("start"));
-                    seen.add(casts.get("start"));
+                "end", Arrays.asList(new Asking(fields -> {
+                    seen.add(fields.getCast("start"));
+                    seen.add(fields.getCast("start"));
                 })),
                 "start", Arrays.asList(type, next)));
 
@@ -183,7 +196,7 @@ class CastValuesRunTest {
         SampleRules.IntegerType type = new SampleRules.IntegerType(false);
         Validator validator = factory.make(data("start", "25", "end", "30"), rules(
                 "start", Arrays.asList(type),
-                "end", Arrays.asList(new Asking(casts -> seen.add(casts.get("start"))))));
+                "end", Arrays.asList(new Asking(fields -> seen.add(fields.getCast("start"))))));
 
         // Act
         validator.fails();
@@ -200,7 +213,7 @@ class CastValuesRunTest {
         Casting first = new Casting((value, fail) -> "first");
         Casting last = new Casting((value, fail) -> "last");
         Validator validator = factory.make(data("a", "x", "items", Arrays.asList("7")), rules(
-                "a", Arrays.asList(new Asking(casts -> seen.add(casts.get("items.0")))),
+                "a", Arrays.asList(new Asking(fields -> seen.add(fields.getCast("items.0")))),
                 "items.*", Arrays.asList(first),
                 "items.0", Arrays.asList(last)));
 
@@ -220,9 +233,9 @@ class CastValuesRunTest {
         List<Object> seen = new ArrayList<>();
         SampleRules.IntegerType type = new SampleRules.IntegerType(false);
         Validator validator = factory.make(data("x", "0", "a", "1", "b", "2"), rules(
-                "x", Arrays.asList(new Asking(casts -> {
-                    seen.add(casts.get("b"));
-                    seen.add(casts.get("a"));
+                "x", Arrays.asList(new Asking(fields -> {
+                    seen.add(fields.getCast("b"));
+                    seen.add(fields.getCast("a"));
                 })),
                 "a", Arrays.asList(type),
                 "b", Arrays.asList(type)));
@@ -241,9 +254,9 @@ class CastValuesRunTest {
         List<Object> seen = new ArrayList<>();
         SampleRules.IntegerType failing = new SampleRules.IntegerType(false);
         Validator validator = factory.make(data("a", "x", "bad", "abc"), rules(
-                "a", Arrays.asList(new Asking(casts -> {
-                    seen.add(read(casts, "missing"));
-                    seen.add(read(casts, "bad"));
+                "a", Arrays.asList(new Asking(fields -> {
+                    seen.add(read(fields, "missing"));
+                    seen.add(read(fields, "bad"));
                 })),
                 "bad", Arrays.asList(failing)));
 
@@ -252,7 +265,7 @@ class CastValuesRunTest {
 
         // Assert
         assertEquals(Arrays.asList(
-                Arrays.asList(false, null), Arrays.asList(false, null)), seen);
+                Arrays.asList(false, false, null), Arrays.asList(true, false, null)), seen);
         assertEquals(1, failing.calls());
     }
 
@@ -262,9 +275,9 @@ class CastValuesRunTest {
         List<Object> seen = new ArrayList<>();
         SampleRules.IntegerType type = new SampleRules.IntegerType(false);
         Validator validator = factory.make(data("a", "x", "n", null, "u", "7"), rules(
-                "a", Arrays.asList(new Asking(casts -> {
-                    seen.add(read(casts, "n"));
-                    seen.add(read(casts, "u"));
+                "a", Arrays.asList(new Asking(fields -> {
+                    seen.add(read(fields, "n"));
+                    seen.add(read(fields, "u"));
                 })),
                 "n", Arrays.asList(new SampleRules.Nullable(), type)));
 
@@ -273,7 +286,7 @@ class CastValuesRunTest {
 
         // Assert
         assertEquals(Arrays.asList(
-                Arrays.asList(true, null), Arrays.asList(true, "7")), seen);
+                Arrays.asList(true, true, null), Arrays.asList(true, true, "7")), seen);
         assertEquals(0, type.calls());
     }
 
@@ -283,25 +296,189 @@ class CastValuesRunTest {
         List<Boolean> seen = new ArrayList<>();
         Map<String, Object> input = data(
                 "tags", Arrays.asList("x", "y"),
-                "map", data("01", "z", "*", "s"),
-                "a", data("", data("b", 1)),
-                "", 2);
+                "map", data("01", "z", "*", "s"));
         Validator validator = factory.make(input, rules("tags", Arrays.asList(
-                new Asking(casts -> {
-                    for (String path : Arrays.asList("tags.1", "map.01", "tags.01", "tags.*",
-                            "map.*", "a.", "", ".a", "a..b")) {
-                        seen.add(casts.has(path));
+                new Asking(fields -> {
+                    for (String path : Arrays.asList("tags.1", "map.01", "tags.01")) {
+                        seen.add(fields.hasCast(path));
                     }
-                    assertThrows(NullPointerException.class, () -> casts.has(null));
-                    assertThrows(NullPointerException.class, () -> casts.get(null));
                 }))));
 
         // Act
         validator.fails();
 
         // Assert
-        assertEquals(Arrays.asList(
-                true, true, false, false, false, false, false, false, false), seen);
+        assertEquals(Arrays.asList(true, true, false), seen);
+    }
+
+    @Test
+    void starPathReadsTheCastValueOfTheSameItem() {
+        // Arrange
+        List<Object> seen = new ArrayList<>();
+        Validator validator = factory.make(
+                data("items", Arrays.asList(
+                        data("end", "1", "start", "9"), data("end", "2", "start", "8"))),
+                rules(
+                        "items.*.end", Arrays.asList(new Asking(
+                                fields -> seen.add(fields.getCast("items.*.start")))),
+                        "items.*.start", Arrays.asList(new SampleRules.IntegerType(false))));
+
+        // Act
+        validator.fails();
+
+        // Assert
+        assertEquals(Arrays.asList(9, 8), seen);
+    }
+
+    @Test
+    void castOfAnItemIsReadByItsRealKey() {
+        // Arrange
+        Map<Object, Object> items = new LinkedHashMap<>();
+        items.put("a.b", data("n", "1"));
+        items.put(2, data("n", "2"));
+        items.put(null, data("n", "3"));
+        items.put("", data("n", "4"));
+        List<Object> seen = new ArrayList<>();
+        AskingEveryItem asking = new AskingEveryItem(fields -> {
+            seen.add(fields.get("items.*.n"));
+            seen.add(fields.getCast("items.*.n"));
+        });
+
+        // Act
+        factory.make(data("items", items), rules(
+                "items.*.code", Arrays.asList(asking),
+                "items.*.n", Arrays.asList(new SampleRules.IntegerType(false)))).fails();
+
+        // Assert
+        assertEquals(Arrays.asList("1", 1, "2", 2, "3", 3, "4", 4), seen);
+    }
+
+    @Test
+    void implicitRuleAskingItsOwnFieldCastsItOnce() {
+        // Arrange
+        List<Object> seen = new ArrayList<>();
+        SampleRules.IntegerType type = new SampleRules.IntegerType(false);
+        SampleRules.Counting next = new SampleRules.Counting();
+        AskingEveryItem asking =
+                new AskingEveryItem(fields -> seen.add(fields.getCast(fields.ruleKey())));
+        Validator validator = factory.make(data("items", Arrays.asList("7")), rules(
+                "items.*", Arrays.asList(asking, type, next)));
+
+        // Act
+        validator.fails();
+
+        // Assert
+        assertEquals(Collections.singletonList(7), seen);
+        assertEquals(1, type.calls());
+        assertEquals(Collections.singletonList(7), next.values());
+    }
+
+    @Test
+    void pathsOfOneListAskingEachOtherCastEachOnce() {
+        // Arrange
+        List<Object> seen = new ArrayList<>();
+        SampleRules.IntegerType type = new SampleRules.IntegerType(false);
+        Validator validator = factory.make(data("items", Arrays.asList("1", "2")), rules(
+                "items.*", Arrays.asList(type, new Asking(fields -> {
+                    seen.add(fields.getCast("items.0"));
+                    seen.add(fields.getCast("items.1"));
+                }))));
+
+        // Act
+        validator.fails();
+
+        // Assert
+        assertEquals(Arrays.asList(1, 2, 1, 2), seen);
+        assertEquals(2, type.calls());
+    }
+
+    @Test
+    void castPathIsLookedUpInTheInputAndNotInTheCastOfAParent() {
+        // Arrange
+        List<Object> seen = new ArrayList<>();
+        Casting type = new Casting((value, fail) -> data("b", 9));
+        Validator validator = factory.make(data("c", "x", "a", data("b", "1")), rules(
+                "c", Arrays.asList(new Asking(fields -> {
+                    seen.add(fields.getCast("a.b"));
+                    seen.add(fields.getCast("a"));
+                })),
+                "a", Arrays.asList(type)));
+
+        // Act
+        validator.fails();
+
+        // Assert
+        assertEquals(Arrays.asList("1", data("b", 9)), seen);
+    }
+
+    @Test
+    void textKeyOfAMapItemNamesTheListPositionOfAnotherPath() {
+        // Arrange
+        List<Object> seen = new ArrayList<>();
+        SampleRules.IntegerType type = new SampleRules.IntegerType(false);
+        Validator validator = factory.make(
+                data("items", data("0", "x"), "prices", Arrays.asList("5")),
+                rules(
+                        "items.*", Arrays.asList(new Asking(
+                                fields -> seen.add(fields.getCast("prices.*")))),
+                        "prices.*", Arrays.asList(type)));
+
+        // Act
+        validator.fails();
+
+        // Assert
+        assertEquals(Collections.singletonList(5), seen);
+        assertEquals(1, type.calls());
+    }
+
+    @Test
+    void integerKeyOfAMapItemNamesNoListPosition() {
+        // Arrange
+        List<Object> seen = new ArrayList<>();
+        SampleRules.IntegerType type = new SampleRules.IntegerType(false);
+        Map<Object, Object> items = new LinkedHashMap<>();
+        items.put(1, "x");
+
+        // Act
+        factory.make(
+                data("items", items, "prices", Arrays.asList("5", "6")),
+                rules(
+                        "items.*", Arrays.asList(new Asking(fields -> {
+                            seen.addAll(read(fields, "prices.*"));
+                            seen.add(fields.get("prices.*"));
+                            seen.add(type.calls());
+                        })),
+                        "prices.*", Arrays.asList(type))).fails();
+
+        // Assert
+        assertEquals(Arrays.asList(false, false, null, null, 0), seen);
+    }
+
+    @Test
+    void castThrowUnderAStarEndsTheRunAlthoughTheRuleCatchesIt() {
+        // Arrange
+        IllegalStateException boom = new IllegalStateException("boom");
+        // Only the cast on demand throws, so only a kept throw can end the run.
+        boolean[] isThrown = new boolean[1];
+        Casting type = new Casting((value, fail) -> {
+            if (!isThrown[0]) {
+                isThrown[0] = true;
+                throw boom;
+            }
+            return value;
+        });
+        Validator validator = factory.make(
+                data("items", Arrays.asList(data("a", "x", "b", "y"))),
+                rules(
+                        "items.*.a", Arrays.asList(swallowing("items.*.b")),
+                        "items.*.b", Arrays.asList(type)));
+
+        // Act
+        IllegalStateException thrown =
+                assertThrows(IllegalStateException.class, validator::fails);
+
+        // Assert
+        assertSame(boom, thrown);
     }
 
     @Test
@@ -311,7 +488,7 @@ class CastValuesRunTest {
         Casting type = new Casting((value, fail) ->
                 data("list", new ArrayList<>(Arrays.asList("x"))));
         Validator validator = factory.make(data("a", "x", "m", "y"), rules(
-                "a", Arrays.asList(new Asking(casts -> seen.add(casts.get("m")))),
+                "a", Arrays.asList(new Asking(fields -> seen.add(fields.getCast("m")))),
                 "m", Arrays.asList(type)));
 
         // Act
@@ -331,7 +508,7 @@ class CastValuesRunTest {
         SampleRules.Counting besideAsking = new SampleRules.Counting();
         Validator validator = factory.make(data("a", "x", "c", "y", "d", "abc"), rules(
                 "a", Arrays.asList(new SampleRules.Bail(),
-                        new Asking(casts -> casts.get("d")), besideAsking),
+                        new Asking(fields -> fields.getCast("d")), besideAsking),
                 "c", Arrays.asList(new SampleRules.Failing("fails", "The c field is not valid.")),
                 "d", Arrays.asList(type)));
 
@@ -348,7 +525,7 @@ class CastValuesRunTest {
     void errorsOfACastOnDemandAreDroppedWhenTheRunStopsFirst() {
         // Arrange
         Validator validator = factory.make(data("a", "x", "b", "abc"), rules(
-                "a", Arrays.asList(new Asking(casts -> casts.get("b")),
+                "a", Arrays.asList(new Asking(fields -> fields.getCast("b")),
                         new SampleRules.Failing("fails", "The a field is not valid.")),
                 "b", Arrays.asList(new SampleRules.IntegerType(false))));
 
@@ -369,10 +546,10 @@ class CastValuesRunTest {
         Casting untouched = new Casting((value, fail) -> value);
         SampleRules.Counting next = new SampleRules.Counting();
         SampleRules.Counting after = new SampleRules.Counting();
-        Asking asking = new Asking(casts -> {
+        Asking asking = new Asking(fields -> {
             for (String path : Arrays.asList("b", "b", "c")) {
                 try {
-                    casts.get(path);
+                    fields.getCast(path);
                 } catch (IllegalStateException ignored) {
                     // Asking again must not cast again.
                 }
@@ -449,9 +626,9 @@ class CastValuesRunTest {
     void virtualMachineErrorThrownAfterACastThrowPassesThrough() {
         // Arrange
         StackOverflowError fatal = new StackOverflowError("deep");
-        Asking asking = new Asking(casts -> {
+        Asking asking = new Asking(fields -> {
             try {
-                casts.get("b");
+                fields.getCast("b");
             } catch (IllegalStateException ignored) {
                 // The rule then fails in a way no run may store.
             }

@@ -1,29 +1,29 @@
 // --- about start ---
-// desc: The sample rules and shared assertion of the checks of the cast values a cast-aware rule
-//   reads, and the rule that reads both views for a missing field.
-// outline: ValidatorCastRules, expectRead, Swallowing, ThrowingCast, AwareCast, NullAsking,
-//   Peeking
+// desc: The sample field-aware rules and shared assertion of the checks of the cast values a rule
+//   reads, and the rule that reads another field for a missing one.
+// outline: ValidatorCastRules, expectRead, Swallowing, ThrowingCast, AwareCast, BothKinds,
+//   CrossAsking, Peeking
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Map;
+import java.util.List;
 import java.util.Objects;
 import org.aristonis.diwan.contracts.testing.internal.Verify;
-import org.aristonis.diwan.contracts.validation.CastAwareRule;
-import org.aristonis.diwan.contracts.validation.CastValues;
-import org.aristonis.diwan.contracts.validation.DataAwareRule;
 import org.aristonis.diwan.contracts.validation.Failures;
+import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+import org.aristonis.diwan.contracts.validation.FieldValues;
 import org.aristonis.diwan.contracts.validation.TypeRule;
-import org.aristonis.diwan.contracts.validation.ValidationRule;
 
 /**
  * The sample rules of the cast value checks, with the assertion those checks share. The rule that
  * only reads one path is in {@link ValidatorStopRules}, and the plain type rules are in
- * {@link ValidatorRules}. The rule that reads both views during {@code validateMissing} is here
- * too.
+ * {@link ValidatorRules}. The rule that reads another field during {@code validateMissing} is
+ * here too.
  *
- * <p>No rule keeps a {@link Failures} sink after the method that received it returns.
+ * <p>No rule keeps a {@link FieldValues} view or a {@link Failures} sink after the method that
+ * received it returns.
  *
  * <p>Thread safety: not thread-safe; the rules keep plain counters, and a check uses each
  * instance from one thread.
@@ -31,7 +31,8 @@ import org.aristonis.diwan.contracts.validation.ValidationRule;
 final class ValidatorCastRules {
 
     private static final String SWALLOW_NAME = "kit_swallow";
-    private static final String NULL_NAME = "kit_ask_null";
+    private static final String BOTH_NAME = "kit_both_kinds";
+    private static final String CROSS_NAME = "kit_cross_ask";
     private static final String THROWING_CAST_NAME = "kit_throwing_cast";
     private static final String AWARE_CAST_NAME = "kit_aware_cast";
     private static final String PEEK_NAME = "kit_peek";
@@ -43,26 +44,25 @@ final class ValidatorCastRules {
      *
      * @param what the case checked, named in the failure message; not null
      * @param rule the asking rule
-     * @param answers for each expected call, the answer of {@code has} and then the value of
-     *     {@code get}
-     * @throws AssertionError if the answers differ, or the rule was given no view
+     * @param answers for each expected call, the answer of {@code hasCast} and then the value of
+     *     {@code getCast}
+     * @throws AssertionError if the answers differ
      */
     static void expectRead(String what, ValidatorStopRules.Asking rule, Object... answers) {
         Verify.isTrue(Arrays.asList(answers).equals(rule.found()),
-                what + ": the cast values gave a wrong answer of has or get");
+                what + ": the view gave a wrong answer of hasCast or getCast");
     }
 
     /**
-     * A cast-aware rule that asks twice for one path, catching whatever is thrown, and then
-     * either returns or throws an exception of its own.
+     * A field-aware rule that asks twice for the cast value of one path and once for another,
+     * catching whatever is thrown, and then either returns or throws an exception of its own.
      */
-    static final class Swallowing implements ValidationRule, CastAwareRule {
+    static final class Swallowing implements FieldAwareRule {
 
         private final String path;
         private final String other;
         private final boolean throwsAfter;
         private final boolean implicit;
-        private CastValues casts;
         private int refused;
 
         /**
@@ -85,18 +85,10 @@ final class ValidatorCastRules {
         }
 
         @Override
-        public void setCasts(CastValues casts) {
-            this.casts = casts;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            if (casts == null) {
-                return;
-            }
-            swallow(() -> casts.has(path));
-            swallow(() -> casts.get(path));
-            swallow(() -> casts.get(other));
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            swallow(() -> fields.hasCast(path));
+            swallow(() -> fields.getCast(path));
+            swallow(() -> fields.getCast(other));
             if (throwsAfter) {
                 throw new ValidatorRules.KitFault();
             }
@@ -168,15 +160,15 @@ final class ValidatorCastRules {
         }
     }
 
-    /** A type rule that is also cast-aware; it casts every value to a fixed marker. */
-    static final class AwareCast implements TypeRule<Object>, CastAwareRule {
+    /** A type rule that is also field-aware; it casts every value to a fixed marker. */
+    static final class AwareCast implements TypeRule<Object>, FieldAwareRule {
 
         private final Object marker;
         private int views;
         private int calls;
 
         /**
-         * Builds the cast-aware type rule.
+         * Builds the field-aware type rule.
          *
          * @param marker the value every cast returns; may be null
          */
@@ -185,14 +177,25 @@ final class ValidatorCastRules {
         }
 
         @Override
-        public void setCasts(CastValues casts) {
+        public Object cast(String attribute, Object value, Failures fail) {
+            calls++;
+            return marker;
+        }
+
+        // The three methods below are never called on a type rule; the count shows that one was.
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
             views++;
         }
 
         @Override
-        public Object cast(String attribute, Object value, Failures fail) {
-            calls++;
-            return marker;
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            views++;
+        }
+
+        @Override
+        public void validateMissing(String attribute, FieldValues fields, Failures fail) {
+            views++;
         }
 
         @Override
@@ -201,9 +204,9 @@ final class ValidatorCastRules {
         }
 
         /**
-         * Tells how often the rule was given a view.
+         * Tells how often a method other than {@code cast} ran.
          *
-         * @return the number of calls to {@code setCasts}
+         * @return the number of such calls
          */
         int views() {
             return views;
@@ -219,60 +222,109 @@ final class ValidatorCastRules {
         }
     }
 
-    /** A cast-aware rule that asks for a null path and counts the refusals. */
-    static final class NullAsking implements ValidationRule, CastAwareRule {
+    /**
+     * An implicit field-aware rule that never fails and reads both kinds of value of one path in
+     * every call.
+     */
+    static final class BothKinds implements FieldAwareRule {
 
-        private CastValues casts;
-        private int refused;
+        private final String path;
+        private final List<Object> found = new ArrayList<>();
 
-        @Override
-        public void setCasts(CastValues casts) {
-            this.casts = casts;
+        /**
+         * Builds the rule.
+         *
+         * @param path the path the rule reads; not null
+         */
+        BothKinds(String path) {
+            this.path = Objects.requireNonNull(path, "path");
         }
 
         @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            if (casts == null) {
-                return;
-            }
-            refuse(() -> casts.has(null));
-            refuse(() -> casts.get(null));
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            found.add(fields.has(path));
+            found.add(fields.get(path));
+            found.add(fields.hasCast(path));
+            found.add(fields.getCast(path));
         }
 
-        private void refuse(Runnable ask) {
-            try {
-                ask.run();
-            } catch (NullPointerException expected) {
-                refused++;
-            }
+        @Override
+        public boolean implicit() {
+            return true;
         }
 
         @Override
         public String ruleName() {
-            return NULL_NAME;
+            return BOTH_NAME;
         }
 
         /**
-         * Tells how many of the two asks threw a {@link NullPointerException}.
+         * Lists what the rule read.
          *
-         * @return the number of refusals
+         * @return a copy holding, for each call, the answers of {@code has}, {@code get},
+         *     {@code hasCast} and {@code getCast}; never null
          */
-        int refused() {
-            return refused;
+        List<Object> found() {
+            return new ArrayList<>(found);
         }
     }
 
     /**
-     * An implicit data-aware and cast-aware rule that never fails and, during each
-     * {@code validateMissing} call, reads the input value and the cast value of another field.
+     * An implicit field-aware rule that never fails and, for one of two fields, reads the cast
+     * value of the other one, told apart by its input value.
      */
-    static final class Peeking implements ValidationRule, DataAwareRule, CastAwareRule {
+    static final class CrossAsking implements FieldAwareRule {
+
+        private final Object firstValue;
+        private final String firstPath;
+        private final String secondPath;
+        private final List<Object> found = new ArrayList<>();
+
+        /**
+         * Builds the rule.
+         *
+         * @param firstValue the input value of the first field; not null
+         * @param firstPath the path of the first field; not null
+         * @param secondPath the path of the second field; not null
+         */
+        CrossAsking(Object firstValue, String firstPath, String secondPath) {
+            this.firstValue = Objects.requireNonNull(firstValue, "firstValue");
+            this.firstPath = Objects.requireNonNull(firstPath, "firstPath");
+            this.secondPath = Objects.requireNonNull(secondPath, "secondPath");
+        }
+
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            found.add(fields.getCast(firstValue.equals(value) ? secondPath : firstPath));
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        @Override
+        public String ruleName() {
+            return CROSS_NAME;
+        }
+
+        /**
+         * Lists the cast values the rule read.
+         *
+         * @return a copy of the values in call order; never null
+         */
+        List<Object> found() {
+            return new ArrayList<>(found);
+        }
+    }
+
+    /**
+     * An implicit field-aware rule that never fails and, during each {@code validateMissing}
+     * call, reads the input value and the cast value of another field.
+     */
+    static final class Peeking implements FieldAwareRule {
 
         private final String other;
-        private Map<String, Object> data;
-        private CastValues casts;
-        private boolean hadData;
-        private boolean hadCasts;
         private Object input;
         private Object cast;
         private int calls;
@@ -287,27 +339,15 @@ final class ValidatorCastRules {
         }
 
         @Override
-        public void setData(Map<String, Object> data) {
-            this.data = data;
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            // Only the call for a missing field reads the view.
         }
 
         @Override
-        public void setCasts(CastValues casts) {
-            this.casts = casts;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            // Only the call for a missing field reads the views.
-        }
-
-        @Override
-        public void validateMissing(String attribute, Failures fail) {
+        public void validateMissing(String attribute, FieldValues fields, Failures fail) {
             calls++;
-            hadData = data != null;
-            hadCasts = casts != null;
-            input = hadData ? data.get(other) : null;
-            cast = hadCasts ? casts.get(other) : null;
+            input = fields.get(other);
+            cast = fields.getCast(other);
         }
 
         @Override
@@ -330,27 +370,9 @@ final class ValidatorCastRules {
         }
 
         /**
-         * Tells whether the data view was set at the last {@code validateMissing} call.
+         * Gives the input value the rule read.
          *
-         * @return true if {@code setData} had given a view by then
-         */
-        boolean hadData() {
-            return hadData;
-        }
-
-        /**
-         * Tells whether the cast values were set at the last {@code validateMissing} call.
-         *
-         * @return true if {@code setCasts} had given a view by then
-         */
-        boolean hadCasts() {
-            return hadCasts;
-        }
-
-        /**
-         * Gives the input value the rule read from the data view.
-         *
-         * @return the value of the other field, or null when there was no view
+         * @return the input value of the other field, or null before a call for a missing field
          */
         Object input() {
             return input;
@@ -359,7 +381,7 @@ final class ValidatorCastRules {
         /**
          * Gives the cast value the rule read.
          *
-         * @return the cast value of the other field, or null when there was no view
+         * @return the cast value of the other field, or null before a call for a missing field
          */
         Object cast() {
             return cast;

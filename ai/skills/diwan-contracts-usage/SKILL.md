@@ -1,6 +1,6 @@
 ---
 name: diwan-contracts-usage
-description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, write a ConfigFile (a package's config keys and defaults), check one with ConfigValues.copyTree, test it with ConfigFileContract, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, FieldAwareRule that reads other fields through InputValues, DataAwareRule, CastAwareRule, allowsNull, stopsOnFailure), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch DiwanContractsJsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, DiwanContractsConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or ConfigFile, ConfigFileContract or ConfigValues.copyTree, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, TypeRule, Failures, Validator, ValidatesWhenResolved, FieldAwareRule, InputValues, DataAwareRule, CastAwareRule, CastValues, validateMissing(), allowsNull(), stopsOnFailure(), stopOnFirstFailure(), UncompromisedVerifier, UncompromisedVerifierContract, DiwanContractsValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, DiwanContractsJsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
+description: Add Diwan Contracts to a project, implement the Arrayable contract on a class, read an Arrayable and convert nested values, read configuration through ConfigSource or ConfigRepository with typed reads (getInt, getEnum, getDuration, getStringList), implement a config source or repository, write a ConfigFile (a package's config keys and defaults), check one with ConfigValues.copyTree, test it with ConfigFileContract, run the config test kit, catch DiwanException, read an error code or kind, or define a Diwan package's error codes, or pin a package's shipped error codes with ErrorCodePin, or write a validation rule (ValidationRule, FieldAwareRule that reads other fields through FieldValues, allowsNull, stopsOnFailure), run a Validator from a Factory (Factory.make), add an after rule, read its ValidationErrors, test a Factory with ValidatorContract, implement or test an UncompromisedVerifier, or use a MessageBag, or implement Jsonable, write a JsonEncoder adapter, catch DiwanContractsJsonEncodingException, or test with JsonEncoderContract or JsonableContract, or implement ConsoleKernel, run a command by name with call or handle, write the command-line entry that ends with terminate, or list command names, or test a ConsoleKernel with KernelContract. Use when code mentions Arrayable or toMap(), ConfigSource, ConfigRepository, ConfigKeys, DiwanContractsConfigException, ConfigSourceContract, ConfigRepositoryContract or a config test kit, or ConfigFile, ConfigFileContract or ConfigValues.copyTree, or when a Diwan library asks for an Arrayable or a config source, or when code catches DiwanException, reads an ErrorCode or ErrorKind, or a Diwan package defines its error codes, or code mentions ErrorCodePin, the pin kit or a shipped-codes.txt pin file, or when code mentions ValidationRule, TypeRule, Failures, Validator, ValidatesWhenResolved, FieldAwareRule, FieldValues, DiwanContractsValidationRuleMisplacedException, validateMissing(), allowsNull(), stopsOnFailure(), stopOnFirstFailure(), UncompromisedVerifier, UncompromisedVerifierContract, DiwanContractsValidationException, ValidationErrors, Factory, ValidatorContract, MessageBag or MessageProvider, or when code mentions Jsonable, toJson(), JsonEncoder, DiwanContractsJsonEncodingException, JsonEncoderContract, JsonableContract, a JSON_* error code, or JSON encoding of a Diwan value, or when code mentions ConsoleKernel, KernelContract, handle(, terminate(, commandNames(), maxCallDepth() or DEFAULT_MAX_CALL_DEPTH, or a command-line entry that runs commands by name.
 ---
 
 # Use Diwan Contracts
@@ -595,7 +595,7 @@ first, then lowercase letters, digits and underscores, no dot and no colon.
 
 A missing attribute reaches only a rule whose `implicit()` returns `true` (the default is `false`).
 For it the validator calls `validateMissing(String attribute, Failures fail)` instead of `validate`,
-after `setData` and `setCasts`. Its default calls `validate(attribute, null, fail)`; override it when a
+Its default calls `validate(attribute, null, fail)`; override it when a
 missing field must differ from a present `null`. An implicit type rule still gets `cast` with
 `null`, and an `after` rule never gets the call. A value that is present and `null` goes to `validate` as `null`,
 unless a rule of the path allows it. A value of the wrong type is a failure of the
@@ -719,91 +719,88 @@ public final class Present implements ValidationRule {
 
 ### Read other fields
 
-Pick the interface by what the rule reads:
+A rule that needs more than its own value implements `FieldAwareRule`. It writes `ruleName()` and
+`validate(String attribute, Object value, FieldValues fields, Failures fail)`, and overrides
+`validateMissing(String attribute, FieldValues fields, Failures fail)` when a missing field must differ
+from a present `null`; the default passes `null` to `validate`. The rule holds no state, so one
+instance may serve many validators and threads. A wrapper passes the view on. A `TypeRule` never gets
+it. The calls without the view throw `UnsupportedOperationException`: do not override them.
 
-- another input field: `FieldAwareRule` (the default)
-- another field as its type rule casts it: `CastAwareRule`
-- the whole input map, or any other field from a `TypeRule`: `DataAwareRule`
+| `FieldValues` | Gives |
+|---|---|
+| `String ruleKey()` | the key of the rule list that holds the rule; empty in an `after` rule |
+| `boolean has(String path)` | `true` when the input holds the field, a `null` value included |
+| `Object get(String path)` | the input value, `null` for a null or missing field; never casts |
+| `boolean hasCast(String path)` | `false` for a missing field or a failed cast; may cast and throw |
+| `Object getCast(String path)` | the value as the path's type rule casts it; may cast and throw |
 
-A `FieldAwareRule` writes two methods: `ruleName()` and
-`validate(String attribute, Object value, InputValues input, Failures fail)`. Override
-`validateMissing(String attribute, InputValues input, Failures fail)` when a missing field must differ
-from a present `null`; the default passes `null` to `validate`. The rule stores nothing, so one
-instance may serve many validators and threads, unless it is also data-aware or cast-aware. The
-validator never calls a `TypeRule` this way. The calls without the view,
-`validate(attribute, value, fail)` and `validateMissing(attribute, fail)`, throw
-`UnsupportedOperationException`: do not override them.
-
-`InputValues` has `boolean has(String path)` (true for a present `null`) and `Object get(String path)`
-(`null` for a null or missing field). Both read input values, never cast values; maps and lists are
-read-only. Use the view only during that call. A path is written like a rule key, from the top of the
-input. A `*` takes the current item: the n-th star of the path stands for what the n-th star of the
-rule key stands for, where the rule key is the key of the list that holds the rule. These are mistakes
-and throw `IllegalArgumentException`: an empty path, an empty segment, more stars than the rule key
-has, and any star in an `after` rule. A null path throws `NullPointerException`.
+`value` is cast when the list has a type rule and the rule is not implicit; the rule cannot tell. To
+compare, read both sides the same way: `getCast(ruleKey())` with `getCast(other)`, or `get` with `get`.
+A path is written like a rule key, from the top of the input, and a `*` is the same item. Never build
+a path from an input value or key. `get(ruleKey())` is the rule's own input value and
+`get(ruleKey() + "_confirmation")` a sibling. Maps and lists are read-only. Use the view only during
+the call. Check the type of each value you read. A null path throws `NullPointerException`, an empty
+path or segment `IllegalArgumentException`, and more stars than the rule key (any star in an `after`
+rule) `DiwanContractsValidationRuleMisplacedException`.
 
 ```java
 import org.aristonis.diwan.contracts.validation.Failures;
 import org.aristonis.diwan.contracts.validation.FieldAwareRule;
-import org.aristonis.diwan.contracts.validation.InputValues;
+import org.aristonis.diwan.contracts.validation.FieldValues;
 
-public final class RequiredWhenShipped implements FieldAwareRule {
-    @Override public String ruleName() { return "required_when_shipped"; }
+final class RequiredWhen implements FieldAwareRule {
+    private final String other;
+    private final Object expected;
+
+    RequiredWhen(String other, Object expected) {
+        this.other = other;
+        this.expected = expected;
+    }
+
+    @Override public String ruleName() { return "required_when"; }
 
     @Override public boolean implicit() { return true; }
 
-    // Registered on "items.*.code": the path reads the type of the same item.
-    @Override public void validate(String attribute, Object value, InputValues input, Failures fail) {
-        if (value == null && "shipped".equals(input.get("items.*.type"))) {
-            fail.fail("The " + attribute + " field is required for a shipped item.");
+    @Override
+    public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+        if (value == null && expected.equals(fields.get(other))) {
+            fail.fail("The " + attribute + " is required.");
         }
     }
 }
 ```
 
-In Kotlin read the view as `input["items.*.type"]`.
+On `items.*.code`, `new RequiredWhen("items.*.type", "book")` reads the type of the same item. In
+Kotlin read the view as `fields[other]`.
 
-### Whole input and cast values
-
-A rule can also implement `DataAwareRule` (`setData(Map<String, Object>)`) to read the whole input,
-or `CastAwareRule` (`setCasts(CastValues)`) to read another field as its type rule casts it. The validator builds one
-read-only copy of the input and passes that same view to every data-aware rule, before each `validate`
-or `validateMissing` call. Keep the map as given and never copy it; any change throws `UnsupportedOperationException`.
-A data-aware or cast-aware rule holds state, so never share one instance between validators.
-
-`CastValues` has `boolean has(String path)` and `Object get(String path)`; use it only during the
-`validate` or `validateMissing` call that follows `setCasts`. `has` is `false` for a missing field or a failed cast, and
-`get` is then `null`; a path without a type rule gives the input value. Maps and lists are read-only.
-Each list casts a path at most once per run, on demand or at its turn. `setCasts` is never called on
-a type rule. A cast that throws on demand ends the run even when the rule catches it. Here `start`
-has your own type rule that casts to `LocalDate`:
+To compare cast values, call `getCast`. Here `end` and `start` both have your own type rule that casts
+to `LocalDate`, and `new After("start")` is on `end`:
 
 ```java
 import java.time.LocalDate;
-import org.aristonis.diwan.contracts.validation.CastAwareRule;
-import org.aristonis.diwan.contracts.validation.CastValues;
 import org.aristonis.diwan.contracts.validation.Failures;
-import org.aristonis.diwan.contracts.validation.ValidationRule;
+import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+import org.aristonis.diwan.contracts.validation.FieldValues;
 
-public final class AfterStart implements ValidationRule, CastAwareRule {
-    private CastValues casts;
+final class After implements FieldAwareRule {
+    private final String other;
 
-    @Override public void setCasts(CastValues casts) { this.casts = casts; }
+    After(String other) {
+        this.other = other;
+    }
 
-    @Override public String ruleName() { return "after_start"; }
+    @Override public String ruleName() { return "after"; }
 
-    @Override public void validate(String attribute, Object value, Failures fail) {
-        Object start = casts.get("start");
-        if (!(value instanceof LocalDate) || !(start instanceof LocalDate)
-                || !((LocalDate) value).isAfter((LocalDate) start)) {
-            fail.fail("The " + attribute + " must be a date after the start field.");
+    @Override
+    public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+        Object earlier = fields.getCast(other);
+        if (!(value instanceof LocalDate) || !(earlier instanceof LocalDate)
+                || !((LocalDate) value).isAfter((LocalDate) earlier)) {
+            fail.fail("The " + attribute + " must be a date after the " + other + " field.");
         }
     }
 }
 ```
-
-In Kotlin keep the view in a `private lateinit var` (a public `var casts` clashes with `setCasts`)
-and read it as `casts["start"]`.
 
 A `TypeRule<T>` (extends `ValidationRule`) implements `T cast(String attribute, Object value,
 Failures fail)`. Call `fail` and return anything to fail the cast; return `null` without `fail` for
@@ -815,7 +812,7 @@ at `make` or `sometimes`. A rule that wraps a type rule must implement `TypeRule
 An after rule is an ordinary `ValidationRule` registered with `validator.after(rule)`. It runs once
 after all field rules, with attribute `""` and the read-only input map as its value. It reports with
 `fail.fail(attribute, message)`; `fail.fail(message)` records under `""`. Its errors carry its
-`ruleName()`, and it may also implement `FieldAwareRule`, `DataAwareRule` and `CastAwareRule`.
+`ruleName()`, and it may also implement `FieldAwareRule`.
 
 ## Validate and read errors
 
@@ -825,8 +822,8 @@ as `tags.1`. Nothing runs when there are no items. A list index in a path is `0|
 sign and no leading zero. Any other segment, such as `01`, names no list item. This applies only to a
 list segment; a map key is matched by `equals`, so a map key `01` is found.
 
-An implementation may refuse a rule that it knows cannot work: `make` and `sometimes` then throw
-`IllegalArgumentException` for the rule key, and `after` for a rule that works on a field only.
+An implementation may refuse a rule that it knows cannot work: `make`, `sometimes` and `after` then
+throw `DiwanContractsValidationRuleMisplacedException`.
 
 The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or `getMessageBag()`
 runs the rules once. Later calls return the same result. `stopOnFirstFailure()` ends the run at its
@@ -900,7 +897,9 @@ try {
   what its rule checked. When a parent and keys under it both have rules, only the ruled keys under
   it come back. A present key whose value is null is kept with the value null. The keys come in rule order.
 - The validation exceptions have one class per code, with these codes: `VALIDATION_FAILED` (kind `DATA`), `VALIDATION_ALREADY_RUN`
-  (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`), `VALIDATION_TYPE_RULE_DUPLICATE` (kind `USAGE`) and `VALIDATION_VERIFIER_UNAVAILABLE`
+  (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`), `VALIDATION_TYPE_RULE_DUPLICATE` (kind `USAGE`),
+  `VALIDATION_RULE_MISPLACED` (kind `USAGE`, context `rule`, `DiwanContractsValidationRuleMisplacedException`:
+  a path with more stars than the rule key, or a field rule given to `after`) and `VALIDATION_VERIFIER_UNAVAILABLE`
   (kind `TRANSIENT`). `ValidatesWhenResolved.validateResolved()` returns on a pass and throws
   `DiwanContractsValidationFailedException` on a failure. Only `DiwanContractsValidationFailedException` has `errors()`, a frozen copy that is empty after
   deserialization. Its message is constant.
@@ -923,7 +922,7 @@ try {
 - `DiwanContractsValidationFailedException.errors()` is transient: never deserialize untrusted data into it.
 
 To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()` from the testing
-artifact. It runs 112 checks, named `validator.<group>.<name>`. The
+artifact. It runs 113 checks, named `validator.<group>.<name>`. The
 `validator.fields.*` group covers field-aware rules.
 
 ## Message bag
@@ -1339,7 +1338,7 @@ Never return it in an API response or write it to a shared log.
 
 ## Pitfalls
 
-- A `FieldAwareRule` that keeps its `InputValues`, or is called without one: the view lives for one
+- A `FieldAwareRule` that keeps its `FieldValues`, or is called without one: the view lives for one
   call, and the calls without it throw.
 - A wrapper around a field-aware rule that is not a `FieldAwareRule` itself: its call throws.
 - `toMap()` never returns `null`. An object with no data returns an empty map.

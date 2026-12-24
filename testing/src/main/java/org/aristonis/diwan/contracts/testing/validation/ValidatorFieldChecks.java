@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: The checks of the view of the input fields that a field-aware rule gets.
+// desc: The checks of the calls a field-aware rule gets, of the rule key and the input values its
+//   view gives, and of the paths the view refuses.
 // outline: ValidatorFieldChecks, of
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
@@ -7,6 +8,7 @@ package org.aristonis.diwan.contracts.testing.validation;
 import static org.aristonis.diwan.contracts.testing.validation.ValidatorKit.MARKER;
 import static org.aristonis.diwan.contracts.testing.validation.ValidatorKit.data;
 import static org.aristonis.diwan.contracts.testing.validation.ValidatorKit.fresh;
+import static org.aristonis.diwan.contracts.testing.validation.ValidatorKit.keyed;
 import static org.aristonis.diwan.contracts.testing.validation.ValidatorKit.list;
 import static org.aristonis.diwan.contracts.testing.validation.ValidatorKit.make;
 import static org.aristonis.diwan.contracts.testing.validation.ValidatorKit.rules;
@@ -17,17 +19,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.internal.Verify;
 import org.aristonis.diwan.contracts.validation.Factory;
-import org.aristonis.diwan.contracts.validation.InputValues;
+import org.aristonis.diwan.contracts.validation.FieldValues;
 import org.aristonis.diwan.contracts.validation.ValidationError;
 import org.aristonis.diwan.contracts.validation.Validator;
+import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRuleMisplacedException;
 
 /**
- * The checks of the calls a field-aware rule gets and of what its view of the input answers: the
- * values and failures of those calls, a missing field told from a present null, input values, the
- * item each star stands for, refused paths and read-only values.
+ * The checks of the calls a field-aware rule gets and of what its view answers: the values and
+ * failures of those calls, a missing field told from a present null, input values, the item each
+ * star stands for, the rule key, refused paths and read-only values.
  *
  * <p>Thread safety: this class holds no state and is safe to use from any thread.
  */
@@ -40,6 +44,8 @@ final class ValidatorFieldChecks {
     private static final String ITEMS_FIELD = "items";
     private static final String TYPE_PATH = "items.*.type";
     private static final String CODE_PATH = "items.*.code";
+    private static final String PRICES_FIELD = "prices";
+    private static final String PRICE_ITEMS = "prices.*";
 
     private ValidatorFieldChecks() {}
 
@@ -74,8 +80,8 @@ final class ValidatorFieldChecks {
                 () -> valuesAreReadOnly(factory)));
         checks.add(new ContractCheck("validator.fields.typeRuleStillCast",
                 () -> typeRuleStillCast(factory)));
-        checks.add(new ContractCheck("validator.fields.otherViewsStillReachTheRule",
-                () -> otherViewsStillReachTheRule(factory)));
+        checks.add(new ContractCheck("validator.fields.ruleKeyNamesTheHoldingList",
+                () -> ruleKeyNamesTheHoldingList(factory)));
         return checks;
     }
 
@@ -133,6 +139,19 @@ final class ValidatorFieldChecks {
         Verify.isTrue(Arrays.asList(7).equals(typed.values()),
                 "a field-aware rule next to a type rule did not get the cast value");
         expectAnswers(typed, "the field of the rule, next to its type rule", true, "7");
+        ownFieldAgainstAnother(factory);
+    }
+
+    private static void ownFieldAgainstAnother(Supplier<? extends Factory> factory) {
+        ValidatorFieldRules.Reading typed =
+                new ValidatorFieldRules.Reading(false, "~", OTHER_FIELD);
+        make(factory, data(fresh(FIELD), fresh("5"), fresh(OTHER_FIELD), fresh("5")),
+                rules(fresh(FIELD), new ValidatorRules.Casting(), typed,
+                        fresh(OTHER_FIELD), new ValidatorRules.Casting())).fails();
+        Verify.isTrue(Arrays.asList(5).equals(typed.values()),
+                "a field-aware rule next to a type rule did not get the cast value");
+        expectAnswers(typed, "get of the rule key against get of an equal field",
+                true, "5", true, "5");
     }
 
     private static void starReadsTheSameItem(Supplier<? extends Factory> factory) {
@@ -162,12 +181,24 @@ final class ValidatorFieldChecks {
 
     private static void starKeepsADottedKey(Supplier<? extends Factory> factory) {
         Map<String, Object> input = data(fresh(ITEMS_FIELD),
-                data("a.b", data("type", "dotted"),
-                        "a", data("b", data("type", "nested"))));
-        ValidatorFieldRules.Reading rule = new ValidatorFieldRules.Reading(true, TYPE_PATH);
+                data("a.b", data("type", "dotted", "code_confirmation", "own"),
+                        "a", data("b", data("type", "nested", "code_confirmation", "twin"))));
+        ValidatorFieldRules.Reading rule =
+                new ValidatorFieldRules.Reading(true, TYPE_PATH, "~_confirmation");
         make(factory, input, rules(CODE_PATH, rule)).fails();
-        expectAnswers(rule, "an item key with a dot beside a nested twin",
-                true, "dotted", false, null);
+        expectAnswers(rule, "an item key with a dot beside a nested twin, by a star path and by"
+                        + " a sibling of the rule key",
+                true, "dotted", true, "own", false, null, false, null);
+        integerAndNullKeys(factory);
+    }
+
+    private static void integerAndNullKeys(Supplier<? extends Factory> factory) {
+        ValidatorFieldRules.Reading rule = new ValidatorFieldRules.Reading(true, TYPE_PATH);
+        make(factory,
+                data(fresh(ITEMS_FIELD), keyed(Integer.valueOf(1), data("type", "integer"),
+                        null, data("type", "none"))),
+                rules(CODE_PATH, rule)).fails();
+        expectAnswers(rule, "an Integer item key and a null one", true, "integer", true, "none");
     }
 
     private static void starFollowsTheHoldingList(Supplier<? extends Factory> factory) {
@@ -191,42 +222,66 @@ final class ValidatorFieldChecks {
         expectAnswers(fromList, "a list position asked of a map, and no list index",
                 true, "zero", false, null, false, null);
         expectAnswers(fromMap, "a map key asked of a list", true, "first");
+        integerKeyAskedOfList(factory);
+    }
+
+    // The text of the key would name the second price, which the key itself does not.
+    private static void integerKeyAskedOfList(Supplier<? extends Factory> factory) {
+        ValidatorCastRules.BothKinds asking = new ValidatorCastRules.BothKinds(PRICE_ITEMS);
+        make(factory,
+                data(fresh(ITEMS_FIELD), keyed(Integer.valueOf(1), "x"),
+                        fresh(PRICES_FIELD), list(fresh("25"), fresh("41"))),
+                rules("items.*", asking, PRICE_ITEMS, new ValidatorRules.Casting())).fails();
+        Verify.isTrue(Arrays.asList(false, null, false, null).equals(asking.found()),
+                "an Integer item key asked of a list read a list item");
     }
 
     private static void mistakenPathThrows(Supplier<? extends Factory> factory) {
-        expectRefused(factory, "items.*", "items.*.*");
-        expectRefused(factory, ITEMS_FIELD, "items.*");
-        expectRefused(factory, "items.*", "");
-        expectRefused(factory, "items.*", "items..x");
-        expectRefused(factory, "items.*", "items.");
-        Throwable thrown = thrownByAsking(factory, ITEMS_FIELD, view -> view.has(null));
-        Verify.isTrue(thrown instanceof NullPointerException,
-                "a null path did not end the run with a NullPointerException");
+        Class<?> misplaced = DiwanContractsValidationRuleMisplacedException.class;
+        Class<?> illegal = IllegalArgumentException.class;
+        expectRefused(factory, "items.*", "prices.*.*", misplaced);
+        expectRefused(factory, ITEMS_FIELD, PRICE_ITEMS, misplaced);
+        expectRefused(factory, "items.*", "", illegal);
+        expectRefused(factory, "items.*", "prices..x", illegal);
+        expectRefused(factory, "items.*", "prices.", illegal);
+        expectRefused(factory, "items.*", ".prices", illegal);
+        expectRefused(factory, ITEMS_FIELD, null, NullPointerException.class);
     }
 
-    private static void expectRefused(
-            Supplier<? extends Factory> factory, String ruleKey, String path) {
-        List<Consumer<InputValues>> asks = new ArrayList<>();
+    private static void expectRefused(Supplier<? extends Factory> factory, String ruleKey,
+            String path, Class<?> expected) {
+        List<Consumer<FieldValues>> asks = new ArrayList<>();
         asks.add(view -> view.has(path));
         asks.add(view -> view.get(path));
-        for (Consumer<InputValues> ask : asks) {
-            Throwable thrown = thrownByAsking(factory, ruleKey, ask);
-            String what = "the path \"" + path + "\" under the rule key " + ruleKey;
-            Verify.isTrue(thrown instanceof IllegalArgumentException,
-                    what + " did not end the run with an IllegalArgumentException");
-            Verify.isTrue(!String.valueOf(thrown.getMessage()).contains(MARKER),
-                    what + " gave an exception that names a key or a value of the input");
+        asks.add(view -> view.hasCast(path));
+        asks.add(view -> view.getCast(path));
+        for (Consumer<FieldValues> ask : asks) {
+            ValidatorRules.Casting cast = new ValidatorRules.Casting();
+            Validator validator = make(factory,
+                    data(fresh(ITEMS_FIELD), data(fresh(MARKER), fresh(MARKER)),
+                            fresh(PRICES_FIELD), list(fresh("25"))),
+                    rules(ruleKey, new ValidatorFieldRules.Acting(ask), PRICE_ITEMS, cast));
+            Throwable first = thrownBy(validator);
+            String what = "the path " + (path == null ? "null" : "\"" + path + "\"")
+                    + " under the rule key " + ruleKey;
+            Verify.isTrue(first != null && first == thrownBy(validator),
+                    what + " did not end the run with one throwable on every result call");
+            expectThrown(first, expected, what);
+            Verify.isTrue(cast.calls() == 0, what + " ran a cast before it was refused");
         }
     }
 
-    /** Returns what two result calls throw, or null unless both throw the same object. */
-    private static Throwable thrownByAsking(
-            Supplier<? extends Factory> factory, String ruleKey, Consumer<InputValues> ask) {
-        Validator validator = make(factory,
-                data(fresh(ITEMS_FIELD), data(fresh(MARKER), fresh(MARKER))),
-                rules(ruleKey, new ValidatorFieldRules.Acting(ask)));
-        Throwable first = thrownBy(validator);
-        return first == thrownBy(validator) ? first : null;
+    // A subclass passes; the coded error is not an IllegalArgumentException, so the two stay apart.
+    private static void expectThrown(Throwable thrown, Class<?> expected, String what) {
+        Verify.isTrue(expected.isInstance(thrown),
+                what + " did not end the run with a " + expected.getSimpleName());
+        if (thrown instanceof DiwanContractsValidationRuleMisplacedException) {
+            Verify.isTrue(((DiwanContractsValidationRuleMisplacedException) thrown).errorCode()
+                            == DiwanContractsErrorCode.VALIDATION_RULE_MISPLACED,
+                    what + " did not give the code of a misplaced rule");
+        }
+        Verify.isTrue(!String.valueOf(thrown.getMessage()).contains(MARKER),
+                what + " gave an exception that names a key or a value of the input");
     }
 
     private static Throwable thrownBy(Validator validator) {
@@ -241,21 +296,39 @@ final class ValidatorFieldChecks {
     private static void afterRuleReadsPlainNames(Supplier<? extends Factory> factory) {
         Map<String, Object> input =
                 data(fresh(FIELD), data(fresh(OTHER_FIELD), fresh("v")),
-                        fresh(ITEMS_FIELD), list("x"));
-        ValidatorFieldRules.Reading plain = new ValidatorFieldRules.Reading(false, "a.b");
-        make(factory, input, rules()).after(plain).fails();
-        expectAnswers(plain, "a plain name asked by an after rule", true, "v");
-        // A field list with a star runs first, so a star left over from it would be found.
-        Validator starred = make(factory, input,
+                        fresh(ITEMS_FIELD), list("x"), fresh(NULL_FIELD), fresh("25"));
+        ValidatorFieldRules.Reading plain =
+                new ValidatorFieldRules.Reading(false, "a.b", NULL_FIELD);
+        ValidatorStopRules.Asking untyped = new ValidatorStopRules.Asking(fresh("a.b"));
+        ValidatorStopRules.Asking typed = new ValidatorStopRules.Asking(fresh(NULL_FIELD));
+        // A field list with a star runs first, so a star or a key left over would be found.
+        make(factory, input, rules("items.*", new ValidatorRules.Counting(),
+                        fresh(NULL_FIELD), new ValidatorRules.Casting()))
+                .after(plain).after(untyped).after(typed).fails();
+        expectAnswers(plain, "plain names asked by an after rule", true, "v", true, "25");
+        Verify.isTrue(Arrays.asList("").equals(plain.keys()),
+                "the rule key of an after rule is not empty");
+        Verify.isTrue(Arrays.asList(true, "v").equals(untyped.found()),
+                "an after rule did not read an untyped field through hasCast and getCast");
+        Verify.isTrue(Arrays.asList(true, 25).equals(typed.found()),
+                "an after rule did not read a cast value through hasCast and getCast");
+        Class<?> misplaced = DiwanContractsValidationRuleMisplacedException.class;
+        expectAfterRefused(factory, input, view -> view.has("a.*"), misplaced);
+        expectAfterRefused(factory, input, view -> view.getCast("a.*"), misplaced);
+        expectAfterRefused(factory, input, view -> view.get(""), IllegalArgumentException.class);
+    }
+
+    private static void expectAfterRefused(Supplier<? extends Factory> factory,
+            Map<String, Object> input, Consumer<FieldValues> ask, Class<?> expected) {
+        Validator validator = make(factory, input,
                 rules("items.*", new ValidatorRules.Counting()))
-                .after(new ValidatorFieldRules.Acting(view -> view.has("a.*")));
-        Verify.isTrue(thrownBy(starred) instanceof IllegalArgumentException,
-                "a star in an after rule did not end the run with an IllegalArgumentException");
+                .after(new ValidatorFieldRules.Acting(ask));
+        expectThrown(thrownBy(validator), expected, "a mistaken path of an after rule");
     }
 
     private static void valuesAreReadOnly(Supplier<? extends Factory> factory) {
         List<Boolean> refused = new ArrayList<>();
-        Consumer<InputValues> change = view -> {
+        Consumer<FieldValues> change = view -> {
             Map<?, ?> outer = (Map<?, ?>) view.get(FIELD);
             List<?> inner = (List<?>) outer.get(OTHER_FIELD);
             Map<?, ?> deepest = (Map<?, ?>) inner.get(0);
@@ -294,14 +367,34 @@ final class ValidatorFieldChecks {
                 "the validated data does not hold the cast value of a field-aware type rule");
     }
 
-    private static void otherViewsStillReachTheRule(Supplier<? extends Factory> factory) {
-        ValidatorFieldRules.EveryView rule = new ValidatorFieldRules.EveryView(NULL_FIELD);
-        make(factory, data(fresh(NULL_FIELD), fresh("7"), fresh(FIELD), fresh("v")),
-                rules(fresh(NULL_FIELD), new ValidatorRules.Casting(),
-                        fresh(FIELD), rule, fresh(MISSING_FIELD), rule)).fails();
-        Verify.isTrue(Arrays.asList("7", 7, "7", "7", 7, "7").equals(rule.seen()),
-                "a rule that is also data-aware and cast-aware was not given every view before "
-                        + "its call, for a present and for a missing field");
+    private static void ruleKeyNamesTheHoldingList(Supplier<? extends Factory> factory) {
+        ValidatorFieldRules.Reading own =
+                new ValidatorFieldRules.Reading(false, "~", "~_confirmation");
+        ValidatorFieldRules.Reading plain = new ValidatorFieldRules.Reading(false);
+        ValidatorFieldRules.Reading ahead = new ValidatorFieldRules.Reading(true);
+        ValidatorFieldRules.Reading missing = new ValidatorFieldRules.Reading(true);
+        ValidatorFieldRules.Reading added = new ValidatorFieldRules.Reading(false);
+        ValidatorFieldRules.Reading after = new ValidatorFieldRules.Reading(false);
+        // The implicit rules of the later lists run ahead of their own lists.
+        Validator validator = make(factory,
+                data(fresh(FIELD), fresh("v"), fresh("a_confirmation"), fresh("w"),
+                        fresh(ITEMS_FIELD), list(data("a", "i0"))),
+                rules(fresh(FIELD), own, "items.*.a", plain, "items.0.a", ahead,
+                        "items.*.m", new ValidatorRules.Counting(), "items.0.m", missing));
+        ValidatorStopRules.addAlways(validator, FIELD, added);
+        validator.after(after).fails();
+        expectAnswers(own, "the field of the rule key and its sibling", true, "v", true, "w");
+        expectKey(own, FIELD, "a rule of a plain list");
+        expectKey(plain, "items.*.a", "a rule of a list with a star");
+        expectKey(ahead, "items.0.a", "an implicit rule run ahead of its list");
+        expectKey(missing, "items.0.m", "validateMissing run ahead of its list");
+        expectKey(added, FIELD, "a rule added by sometimes");
+        expectKey(after, "", "an after rule");
+    }
+
+    private static void expectKey(ValidatorFieldRules.Reading rule, String key, String what) {
+        Verify.isTrue(Arrays.asList(key).equals(rule.keys()),
+                what + ": ruleKey did not give the key of the list that holds the rule");
     }
 
     private static void expectAnswers(

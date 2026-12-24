@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Test helpers for dotted data paths, list indexes, kept-list writes and map copies.
-// outline: deepCopy, deepCopyMap, unmodifiableDeep, freeze, isConcrete, present, lookup, expand,
+// outline: deepCopy, deepCopyMap, unmodifiableDeep, freeze, present, lookup, expand,
 // indexOf, put, settle
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
@@ -105,23 +105,6 @@ public final class ReferencePaths {
             return Collections.unmodifiableList(copy);
         }
         return value;
-    }
-
-    /**
-     * Tells whether a path names one field: no empty segment, a trailing dot included, and no
-     * {@code *} segment.
-     *
-     * @param path the dotted path
-     * @return true when the path is concrete
-     */
-    static boolean isConcrete(String path) {
-        // The limit keeps trailing empty segments, which split drops by default.
-        for (String segment : path.split(SEPARATOR_REGEX, -1)) {
-            if (segment.isEmpty() || WILDCARD.equals(segment)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**

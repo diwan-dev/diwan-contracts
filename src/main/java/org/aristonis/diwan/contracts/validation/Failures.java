@@ -23,7 +23,7 @@ import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmpt
  *       <li>An implementation records each failure at once, in call order. The sink of a
  *           {@link TypeRule#cast} call is the exception: its failures may be recorded when the
  *           cast returns, still in call order. For a cast made on demand through
- *           {@link CastValues} they are held and recorded under the type rule at the field's own
+ *           {@link FieldValues} they are held and recorded under the type rule at the field's own
  *           turn, or discarded when that turn never comes. A null or an empty message still
  *           throws at the call.
  *       <li>{@link #fail(String)} records the message under the attribute the rule was called for;
