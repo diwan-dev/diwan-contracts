@@ -12,8 +12,9 @@ import org.aristonis.diwan.contracts.validation.DiwanContractsValidationExceptio
  * The error raised when a rule cannot work where it was placed, code
  * {@code VALIDATION_RULE_MISPLACED}.
  *
- * <p>There are two causes: the rule asks for a path with more stars than its rule key, or a rule
- * that works on a field is given to {@code after}, which has no field.
+ * <p>There are three causes: the rule asks for a path with more stars than its rule key, a rule
+ * that works on a field is given to {@code after}, which has no field, or a rule that builds a
+ * field name from its rule key has a key that ends in a star.
  *
  * <p>The context key {@code rule} holds the rule name. The message is constant text, no path,
  * field name or input value is carried, and no cause is attached.
@@ -37,7 +38,8 @@ public final class DiwanContractsValidationRuleMisplacedException
         super(
                 DiwanContractsErrorCode.VALIDATION_RULE_MISPLACED,
                 "A rule cannot work where it was placed; ask for no more stars than the rule key"
-                        + " has, and give a rule that works on a field to a rule list, not to after",
+                        + " has, give a rule that works on a field to a rule list, not to after, and"
+                        + " give a rule that needs a field name a key that does not end in a star",
                 context(RULE, Objects.requireNonNull(rule, RULE)));
     }
 }

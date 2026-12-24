@@ -131,8 +131,9 @@ class DiwanContractsValidationExceptionTest {
 
         // Assert
         assertEquals("diwan.contracts.VALIDATION_RULE_MISPLACED: A rule cannot work where it was"
-                + " placed; ask for no more stars than the rule key has, and give a rule that"
-                + " works on a field to a rule list, not to after", message);
+                + " placed; ask for no more stars than the rule key has, give a rule that"
+                + " works on a field to a rule list, not to after, and give a rule that needs a"
+                + " field name a key that does not end in a star", message);
     }
 
     @Test
