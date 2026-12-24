@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.DiwanCoreErrorCode;
 import org.aristonis.diwan.contracts.error.DiwanException;
@@ -45,6 +46,12 @@ class EncoderAdapterTest {
     private static final String TYPE_KEY = "type";
     private static final String DEPTH_KEY = "depth";
     private static final String CAUSE_TYPE_KEY = "causeType";
+
+    /**
+     * Room for the deepest nesting of the kit. The default stack is almost full there, and how
+     * much a frame takes depends on what the JVM has compiled so far.
+     */
+    private static final long KIT_STACK_BYTES = 8L * 1024 * 1024;
 
     /** The failure kinds a library reports in its own exception type. */
     private enum Problem {
@@ -261,12 +268,28 @@ class EncoderAdapterTest {
     }
 
     @Test
-    void userAdapterPassesTheKit() {
+    void userAdapterPassesTheKit() throws InterruptedException {
         // Arrange
         JsonEncoderContract kit = new JsonEncoderContract(LibraryAdapter::new);
+        AtomicReference<Throwable> thrown = new AtomicReference<>();
+        Thread runner = new Thread(null, () -> {
+            try {
+                kit.verifyAll();
+            } catch (Throwable failure) {
+                thrown.set(failure);
+            }
+        }, "encoder-kit", KIT_STACK_BYTES);
 
-        // Act and Assert
-        assertDoesNotThrow(kit::verifyAll);
+        // Act
+        runner.start();
+        runner.join();
+
+        // Assert
+        assertDoesNotThrow(() -> {
+            if (thrown.get() != null) {
+                throw thrown.get();
+            }
+        });
     }
 
     @Test
