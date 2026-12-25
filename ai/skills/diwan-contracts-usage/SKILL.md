@@ -1230,6 +1230,9 @@ new KernelContract(fixture -> {
 - The factory registers `fixture.commands()` under their names, `fixture.aliases()` as alternative
   names, and `fixture.defaultCommand()` as the command an empty argument list runs. It wires
   `fixture::bootstrapStep` into bootstrap and `fixture::endStep` into terminate.
+- Register only the commands and aliases of the fixture, and turn off the commands your kernel
+  brings itself, such as `list` and `help`: the kit expects `commandNames()` to hold exactly the
+  registered names.
 - The kit runs 56 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 55 of them and leaves
   out `kernel.locale.turkishLookup`, which sets the JVM default locale for the whole process. Run
   that check alone from `checks()`, never in parallel with locale-dependent tests.

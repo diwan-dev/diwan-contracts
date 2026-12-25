@@ -113,7 +113,9 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   for a `ConsoleKernel`, under the `kernel.<group>.<rule>` names. `verifyAll()` runs 55 of them;
   `kernel.locale.turkishLookup` sets the JVM default locale, so it runs only from `checks()`. Run
   them with a factory that builds the kernel from a `KernelFixture` and call `verifyAll()`. A
-  kernel that does nothing fails every group. Check names do not change once shipped.
+  kernel that does nothing fails every group. Check names do not change once shipped. Register only
+  the commands and aliases of the fixture, and turn off the commands your kernel brings itself, such
+  as `list` and `help`: the kit expects `commandNames()` to hold exactly the registered names.
 - New `KernelFixture` in the kit. It describes the application under test: its commands, aliases,
   default command, bootstrap step and end step.
 - New `KitCommand` in the kit. A fixture registers it as a command, and its `run(List<String>,

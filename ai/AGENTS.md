@@ -198,6 +198,9 @@ process; run that check on its own, from `checks()`. The factory gets a `KernelF
 kit commands, their aliases, the default command and two lifecycle steps. Each check builds its
 own kernels from the factory, a new kernel on every call, and a check may call the factory more
 than once. The factory must not bootstrap the kernel or run a command before it returns.
+Register only the commands and aliases of the fixture, and turn off the commands your kernel brings
+itself, such as `list` and `help`: the kit expects `commandNames()` to hold exactly the registered
+names.
 `KitCommand.run` declares `throws Exception`; adapt it for a client interface that does not
 declare it by rethrowing a `RuntimeException` or an `Error` as it is and wrapping a checked
 `Exception`. Wire the bootstrap step as `fixture::bootstrapStep`, never `fixture.bootstrapStep()`.

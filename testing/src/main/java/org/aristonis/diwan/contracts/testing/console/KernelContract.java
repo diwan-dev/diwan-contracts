@@ -64,6 +64,10 @@ import org.aristonis.diwan.contracts.testing.internal.KitLocale;
  * }).verifyAll();
  * }</pre>
  *
+ * <p>Register only the commands and aliases of the fixture, and turn off the commands your kernel
+ * brings itself, such as {@code list} and {@code help}: the kit expects
+ * {@link ConsoleKernel#commandNames()} to hold exactly the registered names.
+ *
  * <p>{@code KitCommand.run} declares {@code throws Exception}. A client command interface that
  * does not declare it needs an adapter like the lambda above: it rethrows a
  * {@link RuntimeException} or an {@link Error} as it is and wraps a checked {@link Exception}. A
