@@ -17,6 +17,7 @@ import org.aristonis.diwan.contracts.support.Arrayable;
 import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
+import org.aristonis.diwan.contracts.testing.internal.ConcurrentRun;
 import org.aristonis.diwan.contracts.testing.internal.Verify;
 
 /**
@@ -37,11 +38,15 @@ import org.aristonis.diwan.contracts.testing.internal.Verify;
  * finishes and fails the check with a message. Failure texts name the check and a kind, never a
  * data value.
  *
+ * <p>Every check runs on its own thread with a large stack, because the re-entrant values take
+ * several frames per level and almost fill a default stack at the limit.
+ *
  * <p>Thread safety: this class holds no mutable state and is safe to use from any thread.
  */
 final class EncoderDepthChecks {
 
     private static final String GROUP = "depth";
+    private static final String THREAD_NAME = "encoder-thread-check-depth";
     private static final String ARRAYABLE_KEY = "next";
 
     private EncoderDepthChecks() {}
@@ -68,7 +73,8 @@ final class EncoderDepthChecks {
     }
 
     private static ContractCheck check(String rule, Runnable body) {
-        return new ContractCheck(EncoderKit.name(GROUP, rule), body);
+        return new ContractCheck(EncoderKit.name(GROUP, rule),
+                () -> ConcurrentRun.onLargeStack(body, THREAD_NAME));
     }
 
     private static void limitWritten(Supplier<? extends JsonEncoder> factory) {

@@ -1,6 +1,8 @@
 // --- about start ---
-// desc: The shared scaffolding of the concurrency checks: daemon pool, start latch, bounded join.
-// outline: ConcurrentRun, daemonPool, awaitStart, awaitLatch, awaitBlocked, joinAll, spinWait
+// desc: The shared scaffolding of the concurrency checks: daemon pool, start latch, bounded join,
+// and a run on a thread with a large stack.
+// outline: ConcurrentRun, daemonPool, awaitStart, awaitLatch, awaitBlocked, joinAll,
+// onLargeStack, spinWait
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.internal;
 
@@ -19,7 +21,8 @@ import java.util.concurrent.TimeoutException;
  * {@link AssertionError}.
  *
  * <p>The pool threads are daemon threads, so an implementation that blocks forever cannot keep the
- * test process alive. The waits are fixed bounds that never change once shipped.
+ * test process alive. The waits are fixed bounds that never change once shipped; only
+ * {@link #onLargeStack} waits without a bound, as a run on the calling thread would.
  */
 public final class ConcurrentRun {
 
@@ -188,6 +191,36 @@ public final class ConcurrentRun {
                 Thread.currentThread().interrupt();
                 Verify.fail("the check was interrupted while joining the " + threads, interrupted);
             }
+        }
+    }
+
+    /**
+     * Runs a body on one pool thread with the large stack of {@link #THREAD_STACK_BYTES} bytes and
+     * waits until it ends. What the body throws reaches the caller as the same object, so a check
+     * fails in the same way as on the calling thread.
+     *
+     * <p>For a check that nests hundreds of calls on one thread. How much stack a call takes
+     * depends on what the virtual machine has compiled so far, so such a check can overflow the
+     * default stack in some runs only.
+     *
+     * @param body the code to run on the thread
+     * @param threadName the name given to the thread
+     */
+    public static void onLargeStack(Runnable body, String threadName) {
+        ExecutorService pool = daemonPool(1, threadName);
+        try {
+            pool.submit(body).get();
+        } catch (ExecutionException failed) {
+            Throwable cause = failed.getCause();
+            if (cause instanceof Error) {
+                throw (Error) cause;
+            }
+            throw (RuntimeException) cause;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            Verify.fail("the check was interrupted while waiting for its thread", interrupted);
+        } finally {
+            pool.shutdownNow();
         }
     }
 
