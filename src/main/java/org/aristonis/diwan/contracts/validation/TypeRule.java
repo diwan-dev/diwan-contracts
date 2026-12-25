@@ -34,8 +34,11 @@ package org.aristonis.diwan.contracts.validation;
  *       rule, so {@code cast} is not always called in run order. The validator casts one path of
  *       one rule list at most once per run.
  *   <li>No view. A type rule never gets the {@link FieldValues}, even when it also implements
- *       {@link FieldAwareRule}: it is called through {@code cast} only, so a cast cannot ask for
- *       another cast.
+ *       {@link FieldAwareRule}: it is called through {@code cast} only, so its cast cannot ask
+ *       for another cast. A validator may have a type rule of its own that holds other rules and
+ *       casts with them. The rules it holds are called as this contract says, so a
+ *       {@link FieldAwareRule} among them may read other fields and their casts. Such a
+ *       validator refuses two casts that need each other with an exception that ends the run.
  * </ol>
  *
  * <p>Thread safety: as {@link ValidationRule}; a type rule must not keep per-field state across
