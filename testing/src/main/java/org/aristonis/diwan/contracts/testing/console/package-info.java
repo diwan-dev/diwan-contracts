@@ -17,7 +17,7 @@
  *
  * <p>The kit moves with the contract version. When the forms a contract accepts grow, the matching
  * checks change in the same release, and the release notes name them. {@code KernelContract} has
- * 56 checks named {@code kernel.<group>.<rule>}; {@code verifyAll()} runs 55 of them, and {@code
+ * 60 checks named {@code kernel.<group>.<rule>}; {@code verifyAll()} runs 59 of them, and {@code
  * kernel.locale.turkishLookup}, which sets the JVM default locale, runs on its own from {@code
  * checks()}.
  */

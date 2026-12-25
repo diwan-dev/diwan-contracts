@@ -43,6 +43,7 @@ final class BrokenKernelLookup {
                         "kernel.status.passesThroughInRange",
                         "kernel.status.outOfRangeIsOne",
                         "kernel.throwable.handleWritesOneFailureLine",
+                        "kernel.throwable.messageLineBreaksAreSpaces",
                         "kernel.throwable.callKeepsDiwanExceptionSame",
                         "kernel.throwable.callWrapsOtherAsUnknown",
                         "kernel.throwable.errorPropagates",

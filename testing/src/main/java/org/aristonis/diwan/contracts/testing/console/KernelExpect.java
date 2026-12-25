@@ -3,7 +3,7 @@
 // failure with no foreign cause, a refused null that runs nothing, the command names read from
 // the kernel, and a marker scan that also reads the context values of a DiwanException.
 // outline: KernelExpect, Run, call, handle, tokens, freshTokens, withName, commandName,
-// expectOneFailureLine, exactLine, expectUsage, expectNpe, commandNames,
+// expectOneFailureLine, isOneLine, exactLine, expectUsage, expectNpe, commandNames,
 // markerFree
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.console;
@@ -41,24 +41,35 @@ final class KernelExpect {
 
     private KernelExpect() {}
 
-    /** What one run left behind: the text written to the writer and the status returned. */
+    /** What one run left behind: the text written to each writer and the status returned. */
     static final class Run {
 
         private final String text;
+        private final String errorText;
         private final int status;
 
-        Run(String text, int status) {
+        Run(String text, String errorText, int status) {
             this.text = text;
+            this.errorText = errorText;
             this.status = status;
         }
 
         /**
-         * Returns the text the run wrote, flushed.
+         * Returns the text the run wrote to its output writer, flushed.
          *
          * @return the written text; never null
          */
         String text() {
             return text;
+        }
+
+        /**
+         * Returns the text the run wrote to its error writer, flushed.
+         *
+         * @return the written text; never null
+         */
+        String errorText() {
+            return errorText;
         }
 
         /**
@@ -72,7 +83,7 @@ final class KernelExpect {
     }
 
     /**
-     * Runs a command through {@code call} with a fresh writer and keeps what it left behind.
+     * Runs a command through {@code call} with two fresh writers and keeps what it left behind.
      *
      * @param kernel the kernel under test; not null
      * @param name the command name to ask for; not null
@@ -82,13 +93,17 @@ final class KernelExpect {
     static Run call(ConsoleKernel kernel, String name, List<String> arguments) {
         StringWriter sink = new StringWriter();
         PrintWriter output = new PrintWriter(sink);
-        int status = kernel.call(name, arguments, output);
+        StringWriter errorSink = new StringWriter();
+        PrintWriter errors = new PrintWriter(errorSink);
+        int status = kernel.call(name, arguments, output, errors);
         output.flush();
-        return new Run(sink.toString(), status);
+        errors.flush();
+        return new Run(sink.toString(), errorSink.toString(), status);
     }
 
     /**
-     * Runs the tokens through {@code handle} with a fresh writer and keeps what it left behind.
+     * Runs the tokens through {@code handle} with two fresh writers and keeps what it left
+     * behind.
      *
      * @param kernel the kernel under test; not null
      * @param tokens the command-line tokens, command name first; not null
@@ -97,9 +112,12 @@ final class KernelExpect {
     static Run handle(ConsoleKernel kernel, List<String> tokens) {
         StringWriter sink = new StringWriter();
         PrintWriter output = new PrintWriter(sink);
-        int status = kernel.handle(tokens, output);
+        StringWriter errorSink = new StringWriter();
+        PrintWriter errors = new PrintWriter(errorSink);
+        int status = kernel.handle(tokens, output, errors);
         output.flush();
-        return new Run(sink.toString(), status);
+        errors.flush();
+        return new Run(sink.toString(), errorSink.toString(), status);
     }
 
     /**
@@ -151,8 +169,8 @@ final class KernelExpect {
     }
 
     /**
-     * Fails the current check unless the run returned the failure status and wrote exactly one
-     * line.
+     * Fails the current check unless the run returned the failure status, wrote exactly one line
+     * to its error writer and nothing to its output writer.
      *
      * @param run the run of {@code handle} to check; not null
      * @param when where the failure was provoked, for the message; not null
@@ -160,11 +178,21 @@ final class KernelExpect {
     static void expectOneFailureLine(Run run, String when) {
         Verify.isTrue(run.status() == FAILURE_STATUS,
                 "handle did not return status 1 " + when);
-        String text = run.text();
+        Verify.isTrue(isOneLine(run.errorText()),
+                "handle did not write exactly one failure line to the error writer " + when);
+        Verify.isTrue(run.text().isEmpty(), "handle wrote to the output writer " + when);
+    }
+
+    /**
+     * Tells whether the text is exactly one line that ends with {@link System#lineSeparator()}.
+     *
+     * @param writerText the text a writer holds; not null
+     * @return {@code true} for one terminated line
+     */
+    static boolean isOneLine(String writerText) {
         String separator = System.lineSeparator();
-        Verify.isTrue(text.endsWith(separator) && text.indexOf(separator) == text.length()
-                        - separator.length(),
-                "handle did not write exactly one failure line " + when);
+        return writerText.endsWith(separator)
+                && writerText.indexOf(separator) == writerText.length() - separator.length();
     }
 
     /**
@@ -173,7 +201,7 @@ final class KernelExpect {
      * <p>The line must end with {@link System#lineSeparator()}, the separator a {@code println}
      * of the kernel writes, so the check holds on every platform.
      *
-     * @param writerText the text the kernel wrote to its writer; not null
+     * @param writerText the text the kernel wrote to one of its writers; not null
      * @param expected the exact line expected, without a line ending; not null
      * @throws NullPointerException if an argument is {@code null}
      * @throws AssertionError if the text is not the expected line followed by one line separator
@@ -216,31 +244,39 @@ final class KernelExpect {
      * Runs an action that must be refused as a null before any work starts.
      *
      * <p>The action must throw a {@link NullPointerException}. Afterwards the bootstrap step must
-     * not have run, the end step must not have been called and the writer must hold no text. The
-     * writer is flushed first, so output still held in its buffer is seen.
+     * not have run, the end step must not have been called and neither writer may hold text. The
+     * writers are flushed first, so output still held in a buffer is seen.
      *
      * @param scene the scene whose probes are read; not null
-     * @param output the writer the action gives the kernel; not null
+     * @param output the output writer the action gives the kernel; not null
      * @param sink the string writer {@code output} writes into; not null
+     * @param errors the error writer the action gives the kernel; not null
+     * @param errorSink the string writer {@code errors} writes into; not null
      * @param action the action expected to throw; not null
      * @throws NullPointerException if an argument is {@code null}
      * @throws AssertionError if the action does not throw a NullPointerException, or any probe
      *     shows work started
      */
     static void expectNpe(
-            KernelScene scene, PrintWriter output, StringWriter sink, Runnable action) {
+            KernelScene scene, PrintWriter output, StringWriter sink, PrintWriter errors,
+            StringWriter errorSink, Runnable action) {
         Objects.requireNonNull(scene, "scene");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(sink, "sink");
+        Objects.requireNonNull(errors, "errors");
+        Objects.requireNonNull(errorSink, "errorSink");
         Objects.requireNonNull(action, "action");
         Verify.expectNpe(action);
         output.flush();
+        errors.flush();
         Verify.isTrue(scene.bootstrapRuns() == 0,
                 "the bootstrap step ran before the null was refused");
         Verify.isTrue(scene.endCalls().isEmpty(),
                 "the end step ran before the null was refused");
         Verify.isTrue(sink.getBuffer().length() == 0,
                 "the writer got text before the null was refused");
+        Verify.isTrue(errorSink.getBuffer().length() == 0,
+                "the error writer got text before the null was refused");
     }
 
     /**

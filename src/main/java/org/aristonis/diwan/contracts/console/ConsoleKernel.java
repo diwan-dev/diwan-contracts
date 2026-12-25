@@ -11,10 +11,10 @@ import java.util.List;
  * Runs commands by name for one application, from code or from the command line.
  *
  * <p>The kernel lives as long as the application and is bootstrapped once. A unit of work
- * lives for one {@link #handle(List, PrintWriter)} or one top-level
- * {@link #call(String, List, PrintWriter)} and ends with {@link #terminate(List, int)}. A unit
- * never relies on {@code terminate} for durable state. One kernel serves units one after
- * another or at once.
+ * lives for one {@link #handle(List, PrintWriter, PrintWriter)} or one top-level
+ * {@link #call(String, List, PrintWriter, PrintWriter)} and ends with
+ * {@link #terminate(List, int)}. A unit never relies on {@code terminate} for durable state. One
+ * kernel serves units one after another or at once.
  *
  * <p>The contract names no platform: the same contract serves a console entry, a queue worker,
  * a server or Android. The exit status belongs to the entry point, never to the kernel. A unit
@@ -24,7 +24,8 @@ import java.util.List;
  * @implSpec Implementations are thread-safe. Many threads may call {@code handle},
  *     {@code call} and {@code commandNames} on one kernel at once. No per-call data, such as
  *     the last output, a start time or a lazily built object, lives in a field, and the
- *     outputs of concurrent calls never mix.
+ *     texts of concurrent calls that were given different writers never mix. A writer that the
+ *     caller shares between concurrent calls receives their text interleaved.
  * @apiNote A method added later is a default method with a documented fallback, or comes from
  *     a superinterface that declares only methods this interface already declares, so
  *     existing implementations still compile.
@@ -43,11 +44,16 @@ import java.util.List;
  *           kernel keeps no reference to the list.</li>
  *       <li>A null command, list, element or writer throws {@code NullPointerException} before
  *           bootstrap and before any unit starts.</li>
- *       <li>Output goes only to the writer of the caller. The kernel keeps no last-output
- *           state and offers no {@code output()} method. It flushes the writer before it
- *           returns, on success, on failure and when an {@code Error} propagates, never closes
- *           it and never stores it. A writer in error state ({@code PrintWriter.checkError}
+ *       <li>A run has two writers, both of the caller: {@code output} for the result of the
+ *           command and {@code errors} for warnings and errors. The command receives both, and
+ *           the kernel writes the text of a run nowhere else. The one-writer forms of
+ *           {@code handle} and {@code call} pass their writer as both.</li>
+ *       <li>The kernel flushes both writers before it returns, on success, on failure and when
+ *           an {@code Error} propagates. It never closes or stores either and offers no
+ *           {@code output()} method. A writer in error state ({@code PrintWriter.checkError}
  *           true) does not change the status the kernel returns.</li>
+ *       <li>Both parameters may be the same writer, and its text then keeps the order it was
+ *           written in. Between two different writers no order is promised.</li>
  *       <li>Status is from 0 to 255 and 0 means success only. A failure the kernel reports is
  *           1. A parent process on POSIX sees only 8 bits, Windows has a 32-bit code with 259
  *           to avoid, and Java has no range of its own. A command status outside 0 to 255 is
@@ -73,10 +79,12 @@ import java.util.List;
  *           caller that needs the exact case matches
  *           {@code org.aristonis.diwan.contracts.error.ErrorCode#code()}.</li>
  *       <li>Failure is never silent: every {@code Exception} that {@code handle} turns into
- *           status 1 is reported to the writer of the caller as one line free of the
- *           arguments after the command word. That line is the message of a
- *           {@code DiwanException}, which holds none, or only the class name of any other
- *           {@code Exception}. The status is never the only trace.</li>
+ *           status 1 is reported as one line in {@code errors}, never in {@code output}
+ *           unless both are the same writer. The line is free of the arguments after the
+ *           command word. That line is the message of a {@code DiwanException}, which holds
+ *           none, or only the class name of any other {@code Exception}. Each line break in
+ *           the message ({@code \r\n}, {@code \r} or {@code \n}) is written as one space, so a
+ *           message never adds a second line. The status is never the only trace.</li>
  *       <li>Privacy: no error text and no text the kernel writes holds an argument after the
  *           command word; how an unknown command is coded and worded belongs to the
  *           implementing package. No message carries values, and the message of a foreign
@@ -122,17 +130,18 @@ public interface ConsoleKernel {
      * second caller that arrives while the first is working waits and returns only after the
      * first has finished, so no caller sees a half-ready kernel. The kernel is ready only after
      * the step succeeded. A failed bootstrap is final for the kernel object: it is never ready,
-     * every later call throws again ({@link #handle(List, PrintWriter)} returns 1 again) and no
-     * new attempt is made; to retry, make a new kernel. When bootstrap fails, every caller
-     * waiting for it is released and gets the same failure.
+     * every later call throws again ({@link #handle(List, PrintWriter, PrintWriter)} returns 1
+     * again) and no new attempt is made; to retry, make a new kernel. When bootstrap fails,
+     * every caller waiting for it is released and gets the same failure.
      *
      * <p>A call to {@code bootstrap}, {@code handle}, {@code call} or {@code commandNames} from
      * the thread that is running bootstrap throws a {@code DiwanException} of kind
      * {@code USAGE} at once and never waits for itself; {@code handle} reports it as status 1.
      *
-     * <p>{@link #call(String, List, PrintWriter)}, {@link #handle(List, PrintWriter)} and
-     * {@link #commandNames()} run this step themselves under the same once-only guard, so an
-     * explicit call is optional. {@link #terminate(List, int)} does not.
+     * <p>{@link #call(String, List, PrintWriter, PrintWriter)},
+     * {@link #handle(List, PrintWriter, PrintWriter)} and {@link #commandNames()} run this step
+     * themselves under the same once-only guard, so an explicit call is optional.
+     * {@link #terminate(List, int)} does not.
      *
      * @implSpec An implementation that reads its depth-limit key through
      *     {@link org.aristonis.diwan.contracts.config.ConfigSource} reads and checks it here,
@@ -148,6 +157,26 @@ public interface ConsoleKernel {
     void bootstrap();
 
     /**
+     * Runs the command named by the first token with one writer for output and errors.
+     *
+     * <p>The failure line and every warning go to the same writer as the output. Use
+     * {@link #handle(List, PrintWriter, PrintWriter)} when a program reads the output.
+     *
+     * @implSpec The default passes {@code output} as both writers of
+     *     {@link #handle(List, PrintWriter, PrintWriter)}. An implementation that overrides it
+     *     keeps that result.
+     * @param arguments the command-line tokens, command name first; never null, no null element
+     * @param output the caller's writer for the output and the errors of the run; never null
+     * @return the exit status of the command, from 0 to 255; 1 for any failure the kernel
+     *     reports
+     * @throws NullPointerException if {@code arguments}, an element of it or {@code output} is
+     *     null
+     */
+    default int handle(List<String> arguments, PrintWriter output) {
+        return handle(arguments, output, output);
+    }
+
+    /**
      * Runs the command named by the first token and returns its exit status.
      *
      * <p>The first token is the command name. An empty list runs the documented default
@@ -155,49 +184,78 @@ public interface ConsoleKernel {
      * {@code terminate}; the entry code does.
      *
      * <p>Any {@code Exception}, from the command or from bootstrap, becomes status 1 and is not
-     * thrown. Each such failure leaves one line in the writer, free of the arguments after the
-     * command word. The status goes on to {@link #terminate(List, int)}.
+     * thrown. Each such failure leaves one line in {@code errors}, free of the arguments after
+     * the command word. The status goes on to {@link #terminate(List, int)}.
      *
-     * <p>The rules in the type documentation apply: lookup, arguments, writer, status,
+     * <p>The rules in the type documentation apply: lookup, arguments, writers, status,
      * failures and nesting.
      *
      * @param arguments the command-line tokens, command name first; never null, no null element
-     * @param output the caller's writer for the output of the run; never null
+     * @param output the caller's writer for the output of the command; never null
+     * @param errors the caller's writer for the failure line, warnings and errors; never null,
+     *     may be {@code output}
      * @return the exit status of the command, from 0 to 255; 1 for any failure the kernel
      *     reports
-     * @throws NullPointerException if {@code arguments}, an element of it or {@code output} is
-     *     null
+     * @throws NullPointerException if {@code arguments}, an element of it, {@code output} or
+     *     {@code errors} is null
      */
-    int handle(List<String> arguments, PrintWriter output);
+    int handle(List<String> arguments, PrintWriter output, PrintWriter errors);
+
+    /**
+     * Runs the named command from code with one writer for output and errors.
+     *
+     * <p>Every warning of the command goes to the same writer as its output. Use
+     * {@link #call(String, List, PrintWriter, PrintWriter)} to keep them apart.
+     *
+     * @implSpec The default passes {@code output} as both writers of
+     *     {@link #call(String, List, PrintWriter, PrintWriter)}. An implementation that
+     *     overrides it keeps that result.
+     * @param command the exact command name; never null
+     * @param arguments the tokens after the name, {@code List.of()} for none; never null, no
+     *     null element
+     * @param output the caller's writer for the output and the errors of the run; never null
+     * @return the exit status of the command, from 0 to 255
+     * @throws NullPointerException if {@code command}, {@code arguments}, an element of it or
+     *     {@code output} is null
+     * @throws org.aristonis.diwan.contracts.error.DiwanException as for
+     *     {@link #call(String, List, PrintWriter, PrintWriter)}
+     */
+    default int call(String command, List<String> arguments, PrintWriter output) {
+        return call(command, arguments, output, output);
+    }
 
     /**
      * Runs the named command from code and returns its exit status.
      *
      * <p>The tokens do not include the name, and {@code List.of()} means no arguments. A
      * {@code DiwanException} from the command or from bootstrap passes unchanged, and any other
-     * {@code Exception} is wrapped as a {@code DiwanException} of code {@code UNKNOWN}.
+     * {@code Exception} is wrapped as a {@code DiwanException} of code {@code UNKNOWN}. The
+     * failure reaches the caller as that exception, so the kernel writes no line for it.
      *
-     * <p>A call made from inside a running command stays in the outer unit. {@code call} is not
-     * followed by {@code terminate}.
+     * <p>A call made from inside a running command stays in the outer unit and writes to the
+     * writers it is given. {@code call} is not followed by {@code terminate}.
      *
-     * <p>The rules in the type documentation apply: lookup, arguments, writer, status,
+     * <p>The rules in the type documentation apply: lookup, arguments, writers, status,
      * failures and nesting.
      *
      * @param command the exact command name; never null
      * @param arguments the tokens after the name, {@code List.of()} for none; never null, no
      *     null element
-     * @param output the caller's writer for the output of the run; never null
+     * @param output the caller's writer for the output of the command; never null
+     * @param errors the caller's writer for the warnings and errors of the command; never null,
+     *     may be {@code output}
      * @return the exit status of the command, from 0 to 255
-     * @throws NullPointerException if {@code command}, {@code arguments}, an element of it or
-     *     {@code output} is null
+     * @throws NullPointerException if {@code command}, {@code arguments}, an element of it,
+     *     {@code output} or {@code errors} is null
      * @throws org.aristonis.diwan.contracts.error.DiwanException of kind {@code USAGE} if the
      *     command is unknown or the nesting is deeper than {@link #maxCallDepth()}; of another
      *     kind, or {@code UNKNOWN} for a foreign exception, if bootstrap or the command fails
      */
-    int call(String command, List<String> arguments, PrintWriter output);
+    int call(String command, List<String> arguments, PrintWriter output, PrintWriter errors);
 
     /**
-     * Lists every name {@link #call(String, List, PrintWriter)} accepts, aliases included.
+     * Lists every name {@link #call(String, List, PrintWriter, PrintWriter)} accepts, aliases
+     * included.
      *
      * <p>Every name in the list is accepted by {@code call}. The order is
      * {@code String.compareTo}, with no {@code Collator} and no locale, so it is the same under
@@ -212,15 +270,15 @@ public interface ConsoleKernel {
     List<String> commandNames();
 
     /**
-     * Ends the unit of work that a {@link #handle(List, PrintWriter)} run started.
+     * Ends the unit of work that a {@link #handle(List, PrintWriter, PrintWriter)} run started.
      *
      * <p>This ends one unit; it is not an application shutdown, and a hard kill gives no run
      * at all. The entry code calls it in a {@code finally} block after {@code handle}, with
      * the status {@code handle} returned, or 1 when an {@code Error} left {@code handle}. The
      * entry code then exits with that status or, when an {@code Error} left {@code handle},
      * lets the {@code Error} go on after {@code terminate}. {@code handle} does not call it, and
-     * {@link #call(String, List, PrintWriter)} is not followed by it. It runs on the thread
-     * that called {@code handle}. Durable state is committed per unit, not here.
+     * {@link #call(String, List, PrintWriter, PrintWriter)} is not followed by it. It runs on
+     * the thread that called {@code handle}. Durable state is committed per unit, not here.
      *
      * <p>It does nothing when no unit ran, so {@code terminate(null, status)} after a
      * {@code handle} that refused its input never hides the {@code NullPointerException}. It

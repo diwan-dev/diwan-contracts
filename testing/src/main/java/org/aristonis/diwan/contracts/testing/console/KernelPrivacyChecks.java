@@ -62,8 +62,8 @@ final class KernelPrivacyChecks {
         ConsoleKernel kernel = sceneWith(KernelCommands.throwing(fault)).start(factory);
         List<String> tokens = tokens(KernelNames.exactName(), marker);
         KernelExpect.Run ran = KernelExpect.handle(kernel, tokens);
-        KernelExpect.exactLine(ran.text(), fault.getMessage());
-        expectTextFree(ran.text(), marker);
+        KernelExpect.exactLine(ran.errorText(), fault.getMessage());
+        expectTextFree(ran, marker);
         KernelExpect.markerFree("the exception call throws for a failing command",
                 thrownBy(kernel, KernelNames.exactName(), marker), marker);
     }
@@ -76,7 +76,7 @@ final class KernelPrivacyChecks {
         KernelExpect.Run known = KernelExpect.handle(kernel, new ArrayList<String>());
         KernelExpect.exactLine(known.text(), OUTPUT_LINE);
         List<String> tokens = tokens(KernelNames.missingName(), marker);
-        expectTextFree(KernelExpect.handle(kernel, tokens).text(), marker);
+        expectTextFree(KernelExpect.handle(kernel, tokens), marker);
         KernelExpect.markerFree("the exception call throws for an unknown command",
                 thrownBy(kernel, KernelNames.missingName(), marker), marker);
     }
@@ -88,8 +88,8 @@ final class KernelPrivacyChecks {
         ConsoleKernel kernel = sceneWith(KernelCommands.throwing(fault)).start(factory);
         List<String> tokens = tokens(KernelNames.exactName(), marker);
         KernelExpect.Run ran = KernelExpect.handle(kernel, tokens);
-        KernelExpect.exactLine(ran.text(), fault.getClass().getName());
-        expectTextFree(ran.text(), marker);
+        KernelExpect.exactLine(ran.errorText(), fault.getClass().getName());
+        expectTextFree(ran, marker);
         expectWrapperFree(thrownBy(kernel, KernelNames.exactName(), marker), marker);
     }
 
@@ -116,8 +116,11 @@ final class KernelPrivacyChecks {
         throw Verify.failure("call did not throw for a failing or unknown command");
     }
 
-    private static void expectTextFree(String text, String marker) {
-        Verify.isTrue(!text.contains(marker), "the output holds a value it must not");
+    /** Neither writer of the run may hold the marker. */
+    private static void expectTextFree(KernelExpect.Run ran, String marker) {
+        Verify.isTrue(!ran.text().contains(marker), "the output holds a value it must not");
+        Verify.isTrue(!ran.errorText().contains(marker),
+                "the error text holds a value it must not");
     }
 
     /**

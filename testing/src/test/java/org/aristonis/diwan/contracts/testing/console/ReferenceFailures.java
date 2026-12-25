@@ -19,8 +19,9 @@ import org.aristonis.diwan.contracts.error.DiwanException;
  * package-private method that is not final, so a test can build a kernel with one defect: a
  * subclass overrides the step it breaks. The default of every step is the correct behaviour.
  *
- * <p>Errors are not handled by the failure steps. {@link #errorPolicy(Error, PrintWriter)} only
- * flushes the writer and rethrows the Error.
+ * <p>Errors are not handled by the failure steps.
+ * {@link #errorPolicy(Error, PrintWriter, PrintWriter)} only flushes both writers and rethrows
+ * the Error.
  *
  * <p>Thread safety: stateless; a test may share one instance.
  */
@@ -56,16 +57,27 @@ class ReferenceFailures {
     }
 
     /**
-     * Builds the one failure line that {@code handle} writes for a failure.
+     * Builds the one failure line that {@code handle} writes for a failure. Each line break of a
+     * DiwanException message becomes one space.
      *
      * @param failure the Exception that ended the command; never null
      * @return the DiwanException message, or the foreign class name for any other Exception
      */
     String failureLine(Exception failure) {
         if (failure instanceof DiwanException) {
-            return failure.getMessage();
+            return onOneLine(failure.getMessage());
         }
         return foreignMessageInLine(failure);
+    }
+
+    /**
+     * Writes each line break of a message as one space.
+     *
+     * @param message the message of a DiwanException; never null
+     * @return the message without a line break
+     */
+    String onOneLine(String message) {
+        return message.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ');
     }
 
     /**
@@ -90,14 +102,16 @@ class ReferenceFailures {
     }
 
     /**
-     * Flushes the writer and rethrows the Error unchanged.
+     * Flushes both writers and rethrows the Error unchanged.
      *
      * @param error the Error that left the command; never null
-     * @param output the writer of the run; never null
+     * @param output the output writer of the run; never null
+     * @param errors the error writer of the run; never null
      * @throws Error always, the same {@code error}
      */
-    void errorPolicy(Error error, PrintWriter output) {
+    void errorPolicy(Error error, PrintWriter output, PrintWriter errors) {
         output.flush();
+        errors.flush();
         throw error;
     }
 

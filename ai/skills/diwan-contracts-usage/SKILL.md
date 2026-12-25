@@ -1139,6 +1139,11 @@ new JsonableContract(() -> new Invoice(1, 12), expected).verifyAll();
 application. The contracts jar has only the interface: you write the kernel, and every caller gets the
 same rules.
 
+A kernel implements `handle(arguments, output, errors)` and
+`call(name, arguments, output, errors)`. `handle(arguments, output)` and
+`call(name, arguments, output)` are default methods that pass their writer as both. There is no need to
+override them; an override keeps the result of the default.
+
 Rules an implementation follows, in short:
 
 - Lookup is exact: case-sensitive, not trimmed, not abbreviated, never a pattern.
@@ -1146,13 +1151,16 @@ Rules an implementation follows, in short:
   the implementation's documented default command. In `call` the name is a separate parameter and the
   list holds only the tokens after it (`List.of()` for none).
 - A null command, list, element or writer throws `NullPointerException` before anything starts.
-- Output goes only to the caller's writer. The kernel flushes it before it returns, never closes it
-  and never stores it. The flush also happens when an `Error` propagates, and
-  `PrintWriter.checkError` does not change the status.
+- The command gets both writers of the caller: its result goes to `output`, warnings and errors go
+  to `errors`. The kernel writes the text of a run nowhere else.
+- The kernel flushes both writers before it returns, also on failure and when an `Error` propagates.
+  It closes and stores neither, and `PrintWriter.checkError` does not change the status.
+- Both may be the same writer. Between two different writers no order is promised.
 - Status is 0 to 255 and 0 means success only. A failure the kernel reports is 1. A command status
   outside 0 to 255 is reported as 1, never clamped.
-- `handle` turns any `Exception` into status 1 and writes one line free of the arguments after the command word to the writer;
-  an `Error` propagates. `call` passes a `DiwanException` unchanged and wraps any other `Exception` as
+- `handle` turns any `Exception` into status 1 and writes one line free of the arguments after the
+  command word to `errors`, with line breaks in the message written as spaces; an `Error` propagates. `call` writes no line, because it throws: it
+  passes a `DiwanException` unchanged and wraps any other `Exception` as
   `DiwanCoreErrorCode.UNKNOWN` with `causeType` and the cause kept. The kept cause is yours to log;
   the kernel never writes it. An `InterruptedException` sets the thread's interrupt flag again first.
 - No error text and no text the kernel writes holds an argument after the command word.
@@ -1161,20 +1169,21 @@ Rules an implementation follows, in short:
 Run a command from code. `call` is not followed by `terminate`:
 
 ```java
-int status = kernel.call("report", List.of("--year", "2026"), writer);
+int status = kernel.call("report", List.of("--year", "2026"), output, errors);
 ```
 
 The command-line entry calls `handle`, then `terminate` in a `finally` block, then exits with the
 status. Start the status at 1, so an `Error` that leaves `handle` still gives `terminate` a status;
-after such an `Error` the entry lets it go on after `terminate`:
+after such an `Error` the entry lets it go on after `terminate`. `terminate` takes no writer:
 
 ```java
 public static void main(String[] args) {
     List<String> arguments = List.of(args);
-    PrintWriter writer = new PrintWriter(System.out);
+    PrintWriter output = new PrintWriter(System.out);
+    PrintWriter errors = new PrintWriter(System.err);
     int status = 1;
     try {
-        status = kernel.handle(arguments, writer);
+        status = kernel.handle(arguments, output, errors);
     } finally {
         kernel.terminate(arguments, status);
     }
@@ -1210,9 +1219,9 @@ The testing artifact `org.aristonis:diwan-contracts-testing` (test scope, same v
 new KernelContract(fixture -> {
     MyKernel kernel = new MyKernel();
     fixture.commands().forEach((name, command) ->
-            kernel.register(name, (arguments, output) -> {
+            kernel.register(name, (arguments, output, errors) -> {
                 try {
-                    return command.run(arguments, output);
+                    return command.run(arguments, output, errors);
                 } catch (RuntimeException | Error e) {
                     throw e;
                 } catch (Exception e) {
@@ -1233,7 +1242,7 @@ new KernelContract(fixture -> {
 - Register only the commands and aliases of the fixture, and turn off the commands your kernel
   brings itself, such as `list` and `help`: the kit expects `commandNames()` to hold exactly the
   registered names.
-- The kit runs 56 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 55 of them and leaves
+- The kit runs 60 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 59 of them and leaves
   out `kernel.locale.turkishLookup`, which sets the JVM default locale for the whole process. Run
   that check alone from `checks()`, never in parallel with locale-dependent tests.
 - Each check builds its own kernels from the factory, a new kernel on every call, and a check may
@@ -1247,7 +1256,7 @@ new KernelContract(fixture -> {
   methods.
 - The kit does not pin these rules, so your own tests must cover them:
   - A bad depth-limit value, which needs the package's own configuration key.
-  - The kernel keeping no reference to the argument list or the writer after a call returns.
+  - The kernel keeping no reference to the argument list or either writer after a call returns.
   - A change of the argument list by another thread during the copy.
   - Leaks inside the implementation, such as thread-locals and caches.
   - An `Exception` thrown by an end step is reported, and the other end steps still run after it.
@@ -1378,7 +1387,8 @@ Never return it in an API response or write it to a shared log.
 - The package has no runtime dependency. Add it yourself only when your own code implements or
   reads a contract.
 - Calling `System.exit` inside a kernel. The kernel returns a status; only the entry code exits, after `terminate`.
-- Printing to standard output from a command. Write to the writer the caller passed in.
+- Printing to standard output from a command. Write to the `output` and `errors` writers the
+  command receives.
 - Copying a JSON library's exception message into a `DiwanContractsJsonEncodingException`.
 - Putting row values or user data in an error's context.
 - Reusing a shipped error code for another meaning. Add a new code instead.

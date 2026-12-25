@@ -45,8 +45,8 @@ class KernelKitReferenceTest {
     private static final Set<String> GROUPS = new HashSet<>(Arrays.asList("lookup", "args",
             "nulls", "writer", "status", "throwable", "unknown", "privacy", "terminate",
             "bootstrap", "depth", "units", "global", "names", "locale"));
-    private static final int EXPECTED_CHECK_COUNT = 56;
-    private static final int EXPECTED_VERIFY_ALL_COUNT = 55;
+    private static final int EXPECTED_CHECK_COUNT = 60;
+    private static final int EXPECTED_VERIFY_ALL_COUNT = 59;
     private static final String KERNEL_CONTRACT_SOURCE =
             "testing/src/main/java/org/aristonis/diwan/contracts/testing/console/KernelContract.java";
     private static final String CHANGELOG_FILE = "CHANGELOG_UNRELEASED.md";
@@ -225,7 +225,7 @@ class KernelKitReferenceTest {
     }
 
     @Test
-    void checksListFiftySixChecksAndVerifyAllBuildsKernelForFiftyFive() {
+    void checksListFiftyNineChecksAndVerifyAllBuildsKernelForFiftyEight() {
         // Arrange
         AtomicInteger calls = new AtomicInteger();
         KernelContract kit = new KernelContract(fixture -> {

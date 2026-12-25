@@ -19,7 +19,7 @@ import org.aristonis.diwan.contracts.error.ErrorKind;
 
 /**
  * A reference {@link ConsoleKernel} built from a kit fixture, correct under every rule of the
- * contract; it lives only in the root tests and is never shipped.
+ * contract; it lives only in the tests of the kit and is never shipped.
  *
  * <p>Every defect a broken variant needs is one protected method with the correct behaviour as
  * its default, so a test subclass overrides exactly one. The lookup steps go through
@@ -79,8 +79,8 @@ class ReferenceKernel implements ConsoleKernel {
     }
 
     @Override
-    public int handle(List<String> arguments, PrintWriter output) {
-        admit(NO_COMMAND, arguments, output);
+    public int handle(List<String> arguments, PrintWriter output, PrintWriter errors) {
+        admit(NO_COMMAND, arguments, output, errors);
         List<String> copy = copyArguments(arguments);
         int before = currentDepth();
         boolean top = before == 0;
@@ -93,25 +93,26 @@ class ReferenceKernel implements ConsoleKernel {
             }
             checkDepth(currentDepth());
             guard.bootstrap();
-            status = reportedStatus(runHandled(copy, output));
+            status = reportedStatus(runHandled(copy, output, errors));
             if (!top && terminatesNestedHandle()) {
                 fixture.endStep(copy, status);
             }
         } catch (Exception failure) {
-            status = report(failure, copy, output);
+            status = report(failure, copy, failureWriter(output, errors));
         } catch (Error error) {
-            failures.errorPolicy(error, output);
+            failures.errorPolicy(error, output, errors);
             throw error;
         } finally {
             restoreDepth(before);
         }
-        finishWriter(output);
+        finishRun(output, errors);
         return status;
     }
 
     @Override
-    public int call(String command, List<String> arguments, PrintWriter output) {
-        admit(command, arguments, output);
+    public int call(
+            String command, List<String> arguments, PrintWriter output, PrintWriter errors) {
+        admit(command, arguments, output, errors);
         List<String> copy = copyArguments(arguments);
         int before = currentDepth();
         int status;
@@ -123,18 +124,18 @@ class ReferenceKernel implements ConsoleKernel {
             }
             checkDepth(currentDepth());
             guard.bootstrap();
-            status = reportedStatus(run(command, copy, output));
+            status = reportedStatus(run(command, copy, output, errors));
         } catch (Exception failure) {
             failures.interruptPolicy(failure);
-            finishWriter(output);
+            finishFailedCall(output, errors);
             throw failures.exceptionPolicy(failure);
         } catch (Error error) {
-            failures.errorPolicy(error, output);
+            failures.errorPolicy(error, output, errors);
             throw error;
         } finally {
             restoreDepth(before);
         }
-        finishWriter(output);
+        finishRun(output, errors);
         return status;
     }
 
@@ -282,12 +283,57 @@ class ReferenceKernel implements ConsoleKernel {
     }
 
     /**
-     * Ends the use of the caller's writer on every return path except an Error.
+     * Ends one run on every return path except an Error. It is called once per run, not once per
+     * writer, so a row that counts units overrides this and not {@link #finishWriter}.
      *
-     * @param output the caller's writer; never null
+     * @param output the caller's output writer; never null
+     * @param errors the caller's error writer; never null, may be {@code output}
      */
-    protected void finishWriter(PrintWriter output) {
-        output.flush();
+    protected void finishRun(PrintWriter output, PrintWriter errors) {
+        finishWriter(output);
+        finishWriter(errors);
+    }
+
+    /**
+     * Ends a call that is about to throw. The reference writes no line, because the exception
+     * tells the caller.
+     *
+     * @param output the caller's output writer; never null
+     * @param errors the caller's error writer; never null, may be {@code output}
+     */
+    protected void finishFailedCall(PrintWriter output, PrintWriter errors) {
+        finishRun(output, errors);
+    }
+
+    /**
+     * Ends the use of one of the caller's writers.
+     *
+     * @param writer one writer of the run; never null
+     */
+    protected void finishWriter(PrintWriter writer) {
+        writer.flush();
+    }
+
+    /**
+     * Chooses the writer that takes the failure line of handle.
+     *
+     * @param output the caller's output writer
+     * @param errors the caller's error writer
+     * @return {@code errors} here
+     */
+    protected PrintWriter failureWriter(PrintWriter output, PrintWriter errors) {
+        return errors;
+    }
+
+    /**
+     * Chooses the writer a command gets as its error writer.
+     *
+     * @param output the caller's output writer
+     * @param errors the caller's error writer
+     * @return {@code errors} here
+     */
+    protected PrintWriter commandErrors(PrintWriter output, PrintWriter errors) {
+        return errors;
     }
 
     /**
@@ -414,42 +460,48 @@ class ReferenceKernel implements ConsoleKernel {
         }
     }
 
-    private void admit(String command, List<String> arguments, PrintWriter output) {
+    private void admit(
+            String command, List<String> arguments, PrintWriter output, PrintWriter errors) {
         if (nullChecksFirst()) {
-            checkInput(command, arguments, output);
+            checkInput(command, arguments, output, errors);
             return;
         }
         guard.bootstrap();
-        checkInput(command, arguments, output);
+        checkInput(command, arguments, output, errors);
     }
 
-    private static void checkInput(String command, List<String> arguments, PrintWriter output) {
+    private static void checkInput(
+            String command, List<String> arguments, PrintWriter output, PrintWriter errors) {
         Objects.requireNonNull(command, "command");
         Objects.requireNonNull(arguments, "arguments");
         Objects.requireNonNull(output, "output");
+        Objects.requireNonNull(errors, "errors");
         for (String token : arguments) {
             Objects.requireNonNull(token, "argument");
         }
     }
 
-    private int runHandled(List<String> copy, PrintWriter output) throws Exception {
+    private int runHandled(List<String> copy, PrintWriter output, PrintWriter errors)
+            throws Exception {
         if (copy.isEmpty()) {
-            return run(fixture.defaultCommand(), copy, output);
+            return run(fixture.defaultCommand(), copy, output, errors);
         }
-        return run(copy.get(0), new ArrayList<String>(copy.subList(1, copy.size())), output);
+        List<String> rest = new ArrayList<String>(copy.subList(1, copy.size()));
+        return run(copy.get(0), rest, output, errors);
     }
 
-    private int run(String name, List<String> rest, PrintWriter output) throws Exception {
+    private int run(String name, List<String> rest, PrintWriter output, PrintWriter errors)
+            throws Exception {
         KitCommand command = registry.commandFor(name);
         if (command == null) {
             throw new KernelError(KernelCode.UNKNOWN_COMMAND, unknownMessage(name, rest));
         }
-        return command.run(rest, output);
+        return command.run(rest, output, commandErrors(output, errors));
     }
 
-    private int report(Exception failure, List<String> arguments, PrintWriter output) {
+    private int report(Exception failure, List<String> arguments, PrintWriter writer) {
         failures.interruptPolicy(failure);
-        output.println(failureText(failure, arguments));
+        writer.println(failureText(failure, arguments));
         return failureStatus();
     }
 

@@ -1,7 +1,7 @@
 // --- about start ---
-// desc: The checks of the null inputs of a console kernel: a null command, list, list element
-// or writer is refused with a NullPointerException by call and by handle, and the refusal comes
-// before the bootstrap step, the end step, any command and any output.
+// desc: The checks of the null inputs of a console kernel: a null command, list, list element,
+// output writer or errors writer is refused with a NullPointerException by call and by handle,
+// and the refusal comes before the bootstrap step, the end step, any command and any output.
 // outline: KernelNullChecks, of, callRejectsNull, handleRejectsNull, nullRefusedBeforeAnyWork,
 // Rig, Attempt, callAttempts, handleAttempts, withNull
 // --- about end ---
@@ -18,7 +18,8 @@ import org.aristonis.diwan.contracts.testing.internal.Verify;
 
 /**
  * The checks of the null inputs of a kernel: the command name, the argument list, an element of
- * the list and the writer, each given to {@code call} and to {@code handle}.
+ * the list, the output writer and the errors writer, each given to {@code call} and to
+ * {@code handle}; a null output is also given to the one-writer forms.
  *
  * <p>Check names have the shape {@code kernel.nulls.<rule>} and never change once shipped. Every
  * check builds its own scenes and its own kernels from the factory. The first rule needs only the
@@ -52,19 +53,21 @@ final class KernelNullChecks {
         return checks;
     }
 
-    /** One scene, its kernel, the writer the kernel is given and the commands that ran. */
+    /** One scene, its kernel, the writers the kernel is given and the commands that ran. */
     private static final class Rig {
 
         private final String name = KernelNames.exactName();
         private final List<String> ran = new ArrayList<>();
         private final StringWriter sink = new StringWriter();
         private final PrintWriter output = new PrintWriter(sink);
+        private final StringWriter errorSink = new StringWriter();
+        private final PrintWriter errors = new PrintWriter(errorSink);
         private final KernelScene scene;
         private final ConsoleKernel kernel;
 
         Rig(Function<KernelFixture, ? extends ConsoleKernel> factory) {
             this.scene = new KernelScene()
-                    .command(name, (arguments, writer) -> {
+                    .command(name, (arguments, writer, errorWriter) -> {
                         ran.add(name);
                         writer.println(BODY_LINE);
                         return BODY_STATUS;
@@ -76,7 +79,7 @@ final class KernelNullChecks {
 
     /** One call of a kernel with a null in it. */
     private interface Attempt {
-        void run(ConsoleKernel kernel, PrintWriter output);
+        void run(ConsoleKernel kernel, PrintWriter output, PrintWriter errors);
     }
 
     private static void callRejectsNull(Function<KernelFixture, ? extends ConsoleKernel> factory) {
@@ -89,7 +92,7 @@ final class KernelNullChecks {
         String name = KernelNames.exactName();
         for (Attempt attempt : callAttempts(name)) {
             Rig rig = new Rig(factory);
-            Verify.expectNpe(() -> attempt.run(rig.kernel, rig.output));
+            Verify.expectNpe(() -> attempt.run(rig.kernel, rig.output, rig.errors));
         }
     }
 
@@ -105,7 +108,7 @@ final class KernelNullChecks {
         String name = KernelNames.exactName();
         for (Attempt attempt : handleAttempts(name)) {
             Rig rig = new Rig(factory);
-            Verify.expectNpe(() -> attempt.run(rig.kernel, rig.output));
+            Verify.expectNpe(() -> attempt.run(rig.kernel, rig.output, rig.errors));
         }
     }
 
@@ -122,32 +125,41 @@ final class KernelNullChecks {
         attempts.addAll(handleAttempts(name));
         for (Attempt attempt : attempts) {
             Rig rig = new Rig(factory);
-            KernelExpect.expectNpe(rig.scene, rig.output, rig.sink,
-                    () -> attempt.run(rig.kernel, rig.output));
+            KernelExpect.expectNpe(rig.scene, rig.output, rig.sink, rig.errors, rig.errorSink,
+                    () -> attempt.run(rig.kernel, rig.output, rig.errors));
             Verify.isTrue(rig.ran.isEmpty(), "a command ran before the null was refused");
         }
     }
 
     private static List<Attempt> callAttempts(String name) {
         List<Attempt> attempts = new ArrayList<>();
-        attempts.add((kernel, output) ->
-                kernel.call(null, KernelExpect.freshTokens("one"), output));
-        attempts.add((kernel, output) -> kernel.call(name, null, output));
-        attempts.add((kernel, output) ->
-                kernel.call(name, withNull(KernelExpect.freshTokens("one")), output));
-        attempts.add((kernel, output) ->
+        attempts.add((kernel, output, errors) ->
+                kernel.call(null, KernelExpect.freshTokens("one"), output, errors));
+        attempts.add((kernel, output, errors) -> kernel.call(name, null, output, errors));
+        attempts.add((kernel, output, errors) -> kernel.call(
+                name, withNull(KernelExpect.freshTokens("one")), output, errors));
+        attempts.add((kernel, output, errors) ->
+                kernel.call(name, KernelExpect.freshTokens("one"), null, errors));
+        attempts.add((kernel, output, errors) ->
+                kernel.call(name, KernelExpect.freshTokens("one"), output, null));
+        attempts.add((kernel, output, errors) ->
                 kernel.call(name, KernelExpect.freshTokens("one"), null));
         return attempts;
     }
 
     private static List<Attempt> handleAttempts(String name) {
         List<Attempt> attempts = new ArrayList<>();
-        attempts.add((kernel, output) -> kernel.handle(null, output));
-        attempts.add((kernel, output) -> kernel.handle(withNull(new ArrayList<String>()), output));
-        attempts.add((kernel, output) -> kernel.handle(
+        attempts.add((kernel, output, errors) -> kernel.handle(null, output, errors));
+        attempts.add((kernel, output, errors) ->
+                kernel.handle(withNull(new ArrayList<String>()), output, errors));
+        attempts.add((kernel, output, errors) -> kernel.handle(
                 withNull(KernelExpect.withName(name, KernelExpect.freshTokens("one"))),
-                output));
-        attempts.add((kernel, output) -> kernel.handle(
+                output, errors));
+        attempts.add((kernel, output, errors) -> kernel.handle(
+                KernelExpect.withName(name, KernelExpect.freshTokens("one")), null, errors));
+        attempts.add((kernel, output, errors) -> kernel.handle(
+                KernelExpect.withName(name, KernelExpect.freshTokens("one")), output, null));
+        attempts.add((kernel, output, errors) -> kernel.handle(
                 KernelExpect.withName(name, KernelExpect.freshTokens("one")), null));
         return attempts;
     }

@@ -1,6 +1,6 @@
 # Every stable check name of the kernel kit, in kit order. A shipped name
 # never changes or goes away.
-# Add new names at the end.
+# Add a new name where its check stands in the kit.
 kernel.lookup.exactNameRuns
 kernel.lookup.aliasRunsSameBody
 kernel.lookup.prefixIsUnknown
@@ -18,11 +18,15 @@ kernel.writer.outputGoesToCallersWriter
 kernel.writer.flushedBeforeReturn
 kernel.writer.neverClosed
 kernel.writer.errorStateKeepsStatus
+kernel.writer.failureLineGoesToErrors
+kernel.writer.commandGetsBothWriters
+kernel.writer.oneWriterFormKeepsErrors
 kernel.status.passesThroughInRange
 kernel.status.outOfRangeIsOne
 kernel.status.terminateGetsHandleStatus
 kernel.throwable.handleTurnsExceptionIntoOne
 kernel.throwable.handleWritesOneFailureLine
+kernel.throwable.messageLineBreaksAreSpaces
 kernel.throwable.callKeepsDiwanExceptionSame
 kernel.throwable.callWrapsOtherAsUnknown
 kernel.throwable.errorPropagates

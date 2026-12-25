@@ -58,11 +58,13 @@ final class KernelDepthChecks {
         private final int limit;
         private final KernelDepthChain.Result result;
         private final String text;
+        private final String errorText;
 
-        Ran(int limit, KernelDepthChain.Result result, String text) {
+        Ran(int limit, KernelDepthChain.Result result, String text, String errorText) {
             this.limit = limit;
             this.result = result;
             this.text = text;
+            this.errorText = errorText;
         }
     }
 
@@ -101,15 +103,16 @@ final class KernelDepthChecks {
         }
 
         @Override
-        public int run(List<String> arguments, PrintWriter output) throws Exception {
+        public int run(List<String> arguments, PrintWriter output, PrintWriter errors)
+                throws Exception {
             int level = entered.incrementAndGet();
             if (level == failAt.get()) {
                 throw new KernelFaults.PlainFault(FAULT_TEXT);
             }
             if (level >= target.get()) {
-                return tail == null ? 0 : tail.run(arguments, output);
+                return tail == null ? 0 : tail.run(arguments, output, errors);
             }
-            return scene.kernel().call(name, arguments, output);
+            return scene.kernel().call(name, arguments, output, errors);
         }
     }
 
@@ -159,7 +162,8 @@ final class KernelDepthChecks {
         Verify.isTrue(ran.result.failure() == null,
                 "a nested handle past the limit threw instead of reporting a failure");
         KernelExpect.expectOneFailureLine(
-                new KernelExpect.Run(ran.text, ran.result.status()), "past the limit");
+                new KernelExpect.Run(ran.text, ran.errorText, ran.result.status()),
+                "past the limit");
     }
 
     private static void restoredAfterFailure(
@@ -238,7 +242,7 @@ final class KernelDepthChecks {
         try {
             KernelScene scene = new KernelScene();
             Dive other = new Dive(scene, otherName);
-            KitCommand handoff = (arguments, output) -> {
+            KitCommand handoff = (arguments, output, errors) -> {
                 Future<Boolean> elsewhere = pool.submit(() -> {
                     expectRuns(scene.kernel(), other, limitRef.get());
                     return Boolean.TRUE;
@@ -269,10 +273,11 @@ final class KernelDepthChecks {
         String outer = KernelNames.aliasName();
         KernelScene scene = new KernelScene();
         scene.command(leaf, KernelCommands.writeLine(OUTPUT_LINE, 0))
-                .command(outer, (arguments, output) -> {
+                .command(outer, (arguments, output, errors) -> {
                     int called = scene.kernel().call(
-                            leaf, Collections.<String>emptyList(), output);
-                    return called + scene.kernel().handle(KernelExpect.tokens(leaf), output);
+                            leaf, Collections.<String>emptyList(), output, errors);
+                    return called
+                            + scene.kernel().handle(KernelExpect.tokens(leaf), output, errors);
                 })
                 .defaultTo(leaf);
         ConsoleKernel kernel = scene.start(factory);
@@ -302,14 +307,18 @@ final class KernelDepthChecks {
         int limit = KernelDepthChain.readLimit(kernel);
         StringWriter sink = new StringWriter();
         PrintWriter output = new PrintWriter(sink);
-        KernelDepthChain.Result result = chain.run(kernel, limit, output);
+        StringWriter errorSink = new StringWriter();
+        PrintWriter errors = new PrintWriter(errorSink);
+        KernelDepthChain.Result result = chain.run(kernel, limit, output, errors);
         output.flush();
-        return new Ran(limit, result, sink.toString());
+        errors.flush();
+        return new Ran(limit, result, sink.toString(), errorSink.toString());
     }
 
     private static void expectRuns(ConsoleKernel kernel, Dive dive, int limit) {
         dive.arm(limit, NO_FAILURE);
-        int status = kernel.call(dive.name, Collections.<String>emptyList(), quietWriter());
+        int status = kernel.call(
+                dive.name, Collections.<String>emptyList(), quietWriter(), quietWriter());
         Verify.isTrue(status == 0 && dive.entered() == limit,
                 "a chain after an earlier chain did not run exactly the levels of maxCallDepth");
     }
@@ -317,7 +326,9 @@ final class KernelDepthChecks {
     private static void expectRefusedAt(ConsoleKernel kernel, Dive dive, int limit) {
         dive.arm(limit + 1, NO_FAILURE);
         KernelExpect.expectUsage(
-                () -> kernel.call(dive.name, Collections.<String>emptyList(), quietWriter()));
+                () -> kernel.call(
+                        dive.name, Collections.<String>emptyList(), quietWriter(),
+                        quietWriter()));
         Verify.isTrue(dive.entered() == limit,
                 "the call past the limit ran a level beyond maxCallDepth");
     }
@@ -326,7 +337,8 @@ final class KernelDepthChecks {
             ConsoleKernel kernel, Dive dive, int limit, int failLevel) {
         dive.arm(limit, failLevel);
         try {
-            kernel.call(dive.name, Collections.<String>emptyList(), quietWriter());
+            kernel.call(
+                    dive.name, Collections.<String>emptyList(), quietWriter(), quietWriter());
         } catch (RuntimeException expected) {
             return;
         }

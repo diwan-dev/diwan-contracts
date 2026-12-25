@@ -72,7 +72,7 @@ final class KernelHold {
      * @return the command body; never null
      */
     KitCommand command(int status) {
-        return (List<String> arguments, PrintWriter output) -> {
+        return (List<String> arguments, PrintWriter output, PrintWriter errors) -> {
             hold();
             return status;
         };

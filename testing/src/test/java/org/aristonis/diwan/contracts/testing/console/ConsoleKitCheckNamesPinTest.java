@@ -33,7 +33,7 @@ class ConsoleKitCheckNamesPinTest {
                 stableNames(new KernelContract(fixture -> null).checks()));
 
         // Assert
-        assertEquals(56, pinned.size());
+        assertEquals(60, pinned.size());
         assertEquals(pinned, actual, "a kernel kit check name was renamed, added or moved");
     }
 

@@ -1,10 +1,13 @@
 // --- about start ---
-// desc: The checks of how a console kernel treats the writer of its caller: output goes only to
-// the writer given to that run, the writer is flushed before return on success, on failure and
-// when an Error propagates, it is never closed, and a writer in error state does not change the
-// status. A small recording writer held inside the class counts flush and close calls.
+// desc: The checks of how a console kernel treats the two writers of its caller: output goes only
+// to the writers given to that run, each writer is flushed before return on success, on failure
+// and when an Error propagates, neither is closed, a writer in error state does not change the
+// status, the failure line goes to errors and the one-writer forms keep that text. A small
+// recording writer held inside the class counts flush and close calls.
 // outline: KernelWriterChecks, of, outputGoesToCallersWriter, flushedBeforeReturn, neverClosed,
-// errorStateKeepsStatus, RecordingWriter, callOn, handleOn, errorOn, expectFailureRun
+// errorStateKeepsStatus, expectStatusWithErrorState, failureLineGoesToErrors,
+// expectSilentFailedCall, commandGetsBothWriters, oneWriterFormKeepsErrors, scene, noisyScene,
+// writerScene, callOn, handleOn, failedCallOn, errorOn, expectFailureRun, RecordingWriter
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.console;
 
@@ -15,13 +18,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 import org.aristonis.diwan.contracts.console.ConsoleKernel;
+import org.aristonis.diwan.contracts.error.DiwanException;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.internal.Verify;
 
 /**
- * The checks of the writer a caller gives to a console kernel: the kernel writes only to that
- * writer, flushes it before it returns, never closes it and never lets its error state change
- * the status.
+ * The checks of the two writers a caller gives to a console kernel: the kernel writes only to
+ * those writers, flushes both before it returns, never closes either and never lets an error state
+ * change the status. The command gets both, the failure line goes to errors, and the one-writer
+ * forms keep the error text in their one writer.
  *
  * <p>Check names have the shape {@code kernel.writer.<rule>} and never change once shipped.
  * Every check builds its own scene and its own kernel from the factory, so no check depends on
@@ -36,6 +41,9 @@ final class KernelWriterChecks {
     private static final String SUCCESS_LINE = "the writer success line";
     private static final String OTHER_LINE = "the writer other line";
     private static final String ERROR_LINE = "the writer error line";
+    private static final String DIAGNOSTIC_LINE = "the writer diagnostic line";
+    private static final String FAULT_TEXT = "the writer rule failure";
+    private static final String ERROR_TEXT = "the writer rule error";
     private static final int SUCCESS_STATUS = 3;
     private static final int OTHER_STATUS = 4;
     private static final int SUCCESS_INDEX = 0;
@@ -62,6 +70,12 @@ final class KernelWriterChecks {
                 () -> neverClosed(factory)));
         checks.add(new ContractCheck("kernel.writer.errorStateKeepsStatus",
                 () -> errorStateKeepsStatus(factory)));
+        checks.add(new ContractCheck("kernel.writer.failureLineGoesToErrors",
+                () -> failureLineGoesToErrors(factory)));
+        checks.add(new ContractCheck("kernel.writer.commandGetsBothWriters",
+                () -> commandGetsBothWriters(factory)));
+        checks.add(new ContractCheck("kernel.writer.oneWriterFormKeepsErrors",
+                () -> oneWriterFormKeepsErrors(factory)));
         return checks;
     }
 
@@ -70,18 +84,18 @@ final class KernelWriterChecks {
         List<String> names = KernelNames.namesGroup();
         ConsoleKernel kernel = scene(names).start(factory);
         RecordingWriter first = new RecordingWriter();
-        int firstStatus = callOn(kernel, names.get(SUCCESS_INDEX), first);
+        int firstStatus = callOn(kernel, names.get(SUCCESS_INDEX), first, new RecordingWriter());
         KernelExpect.exactLine(first.text(), SUCCESS_LINE);
         Verify.isTrue(firstStatus == SUCCESS_STATUS,
                 "call did not return the status of the command for the first writer");
         int firstFlushes = first.flushes();
         RecordingWriter second = new RecordingWriter();
-        int secondStatus = callOn(kernel, names.get(OTHER_INDEX), second);
+        int secondStatus = callOn(kernel, names.get(OTHER_INDEX), second, new RecordingWriter());
         KernelExpect.exactLine(second.text(), OTHER_LINE);
         Verify.isTrue(secondStatus == OTHER_STATUS,
                 "call did not return the status of the command for the second writer");
         RecordingWriter third = new RecordingWriter();
-        handleOn(kernel, names.get(SUCCESS_INDEX), third);
+        handleOn(kernel, names.get(SUCCESS_INDEX), third, new RecordingWriter());
         KernelExpect.exactLine(third.text(), SUCCESS_LINE);
         KernelExpect.exactLine(first.text(), SUCCESS_LINE);
         KernelExpect.exactLine(second.text(), OTHER_LINE);
@@ -92,37 +106,61 @@ final class KernelWriterChecks {
     private static void flushedBeforeReturn(
             Function<KernelFixture, ? extends ConsoleKernel> factory) {
         List<String> names = KernelNames.namesGroup();
-        ConsoleKernel kernel = scene(names).start(factory);
+        ConsoleKernel kernel = noisyScene(names).start(factory);
         RecordingWriter success = new RecordingWriter();
-        int status = callOn(kernel, names.get(SUCCESS_INDEX), success);
-        KernelExpect.exactLine(success.text(), SUCCESS_LINE);
+        RecordingWriter successErrors = new RecordingWriter();
+        int status = callOn(kernel, names.get(SUCCESS_INDEX), success, successErrors);
+        Verify.isTrue(success.text().startsWith(SUCCESS_LINE),
+                "call did not run the command before the flush was checked");
         Verify.isTrue(status == SUCCESS_STATUS,
                 "call did not return the status of the command before the flush was checked");
         Verify.isTrue(!success.isDirty(), "the writer held unflushed text after a success");
+        Verify.isTrue(!successErrors.isDirty(),
+                "the error writer held unflushed text after a success");
         RecordingWriter failure = new RecordingWriter();
-        expectFailureRun(handleOn(kernel, names.get(FAILURE_INDEX), failure));
+        RecordingWriter failureErrors = new RecordingWriter();
+        expectFailureRun(handleOn(kernel, names.get(FAILURE_INDEX), failure, failureErrors));
         Verify.isTrue(!failure.isDirty(), "the writer held unflushed text after a failure");
+        Verify.isTrue(!failureErrors.isDirty(),
+                "the error writer held unflushed text after a failure");
+        RecordingWriter failedCall = new RecordingWriter();
+        RecordingWriter failedCallErrors = new RecordingWriter();
+        failedCallOn(kernel, names.get(FAILURE_INDEX), failedCall, failedCallErrors);
+        Verify.isTrue(!failedCall.isDirty() && !failedCallErrors.isDirty(),
+                "a writer held unflushed text after a call that threw");
         RecordingWriter error = new RecordingWriter();
-        errorOn(kernel, names.get(ERROR_INDEX), error);
+        RecordingWriter errorErrors = new RecordingWriter();
+        errorOn(kernel, names.get(ERROR_INDEX), error, errorErrors);
         Verify.isTrue(!error.isDirty(),
                 "the writer held unflushed text when an Error propagated");
+        Verify.isTrue(!errorErrors.isDirty(),
+                "the error writer held unflushed text when an Error propagated");
     }
 
     private static void neverClosed(Function<KernelFixture, ? extends ConsoleKernel> factory) {
         List<String> names = KernelNames.namesGroup();
         ConsoleKernel kernel = scene(names).start(factory);
         RecordingWriter success = new RecordingWriter();
-        int status = callOn(kernel, names.get(SUCCESS_INDEX), success);
+        RecordingWriter successErrors = new RecordingWriter();
+        int status = callOn(kernel, names.get(SUCCESS_INDEX), success, successErrors);
         KernelExpect.exactLine(success.text(), SUCCESS_LINE);
         Verify.isTrue(status == SUCCESS_STATUS,
                 "call did not return the status of the command before the close was checked");
         RecordingWriter failure = new RecordingWriter();
-        expectFailureRun(handleOn(kernel, names.get(FAILURE_INDEX), failure));
+        RecordingWriter failureErrors = new RecordingWriter();
+        expectFailureRun(handleOn(kernel, names.get(FAILURE_INDEX), failure, failureErrors));
         RecordingWriter error = new RecordingWriter();
-        errorOn(kernel, names.get(ERROR_INDEX), error);
+        RecordingWriter errorErrors = new RecordingWriter();
+        errorOn(kernel, names.get(ERROR_INDEX), error, errorErrors);
         Verify.isTrue(success.closes() == 0, "the writer was closed after a success");
+        Verify.isTrue(successErrors.closes() == 0,
+                "the error writer was closed after a success");
         Verify.isTrue(failure.closes() == 0, "the writer was closed after a failure");
+        Verify.isTrue(failureErrors.closes() == 0,
+                "the error writer was closed after a failure");
         Verify.isTrue(error.closes() == 0, "the writer was closed when an Error propagated");
+        Verify.isTrue(errorErrors.closes() == 0,
+                "the error writer was closed when an Error propagated");
     }
 
     private static void errorStateKeepsStatus(
@@ -130,51 +168,158 @@ final class KernelWriterChecks {
         List<String> names = KernelNames.namesGroup();
         ConsoleKernel kernel = scene(names).start(factory);
         RecordingWriter plain = new RecordingWriter();
-        int plainStatus = callOn(kernel, names.get(SUCCESS_INDEX), plain);
+        int plainStatus =
+                callOn(kernel, names.get(SUCCESS_INDEX), plain, new RecordingWriter());
         KernelExpect.exactLine(plain.text(), SUCCESS_LINE);
         Verify.isTrue(plainStatus == SUCCESS_STATUS,
                 "call did not return the status of the command before the error state was set");
-        RecordingWriter broken = new RecordingWriter();
-        broken.enterErrorState();
-        Verify.isTrue(callOn(kernel, names.get(SUCCESS_INDEX), broken) == plainStatus,
+        RecordingWriter brokenOutput = new RecordingWriter();
+        brokenOutput.enterErrorState();
+        expectStatusWithErrorState(
+                kernel, names, plainStatus, brokenOutput, new RecordingWriter());
+        RecordingWriter brokenErrors = new RecordingWriter();
+        brokenErrors.enterErrorState();
+        expectStatusWithErrorState(
+                kernel, names, plainStatus, new RecordingWriter(), brokenErrors);
+    }
+
+    /** Runs call, handle and a failing handle with one writer of the pair in error state. */
+    private static void expectStatusWithErrorState(ConsoleKernel kernel, List<String> names,
+            int plainStatus, RecordingWriter output, RecordingWriter errors) {
+        Verify.isTrue(callOn(kernel, names.get(SUCCESS_INDEX), output, errors) == plainStatus,
                 "a writer in error state changed the status of call");
-        RecordingWriter brokenHandle = new RecordingWriter();
-        brokenHandle.enterErrorState();
-        Verify.isTrue(handleOn(kernel, names.get(SUCCESS_INDEX), brokenHandle) == plainStatus,
+        Verify.isTrue(handleOn(kernel, names.get(SUCCESS_INDEX), output, errors) == plainStatus,
                 "a writer in error state changed the status of handle");
-        RecordingWriter brokenFailure = new RecordingWriter();
-        brokenFailure.enterErrorState();
-        expectFailureRun(handleOn(kernel, names.get(FAILURE_INDEX), brokenFailure));
+        expectFailureRun(handleOn(kernel, names.get(FAILURE_INDEX), output, errors));
+    }
+
+    private static void failureLineGoesToErrors(
+            Function<KernelFixture, ? extends ConsoleKernel> factory) {
+        List<String> names = KernelNames.namesGroup();
+        ConsoleKernel kernel = scene(names).start(factory);
+        KernelExpect.expectOneFailureLine(
+                KernelExpect.handle(kernel, KernelExpect.tokens(names.get(FAILURE_INDEX))),
+                "for a failing command");
+        KernelExpect.expectOneFailureLine(
+                KernelExpect.handle(kernel, KernelExpect.tokens(KernelNames.missingName())),
+                "for an unknown name");
+        expectSilentFailedCall(kernel, names.get(FAILURE_INDEX));
+        expectSilentFailedCall(kernel, KernelNames.missingName());
+    }
+
+    /** A failed call reaches the caller as its exception, so neither writer gets a line. */
+    private static void expectSilentFailedCall(ConsoleKernel kernel, String name) {
+        RecordingWriter output = new RecordingWriter();
+        RecordingWriter errors = new RecordingWriter();
+        failedCallOn(kernel, name, output, errors);
+        Verify.isTrue(output.text().isEmpty() && errors.text().isEmpty(),
+                "the kernel wrote text for a call that threw");
+    }
+
+    private static void commandGetsBothWriters(
+            Function<KernelFixture, ? extends ConsoleKernel> factory) {
+        String name = KernelNames.exactName();
+        ConsoleKernel kernel = new KernelScene()
+                .command(name,
+                        KernelCommands.writeBoth(SUCCESS_LINE, DIAGNOSTIC_LINE, SUCCESS_STATUS))
+                .defaultTo(name)
+                .start(factory);
+        KernelExpect.Run handled = KernelExpect.handle(kernel, KernelExpect.tokens(name));
+        KernelExpect.exactLine(handled.text(), SUCCESS_LINE);
+        KernelExpect.exactLine(handled.errorText(), DIAGNOSTIC_LINE);
+        KernelExpect.Run called =
+                KernelExpect.call(kernel, name, Collections.<String>emptyList());
+        KernelExpect.exactLine(called.text(), SUCCESS_LINE);
+        KernelExpect.exactLine(called.errorText(), DIAGNOSTIC_LINE);
+    }
+
+    private static void oneWriterFormKeepsErrors(
+            Function<KernelFixture, ? extends ConsoleKernel> factory) {
+        String failing = KernelNames.exactName();
+        String noisy = KernelNames.aliasName();
+        ConsoleKernel kernel = new KernelScene()
+                .command(failing,
+                        KernelCommands.throwing(new KernelFaults.PlainFault(FAULT_TEXT)))
+                .command(noisy, (arguments, output, errors) -> {
+                    errors.println(DIAGNOSTIC_LINE);
+                    output.println(SUCCESS_LINE);
+                    errors.println(DIAGNOSTIC_LINE);
+                    return SUCCESS_STATUS;
+                })
+                .defaultTo(noisy)
+                .start(factory);
+        RecordingWriter handled = new RecordingWriter();
+        kernel.handle(KernelExpect.tokens(failing), handled);
+        Verify.isTrue(KernelExpect.isOneLine(handled.text()),
+                "the one-writer handle did not write the failure line to its writer");
+        String separator = System.lineSeparator();
+        String inOrder = DIAGNOSTIC_LINE + separator + SUCCESS_LINE + separator
+                + DIAGNOSTIC_LINE + separator;
+        RecordingWriter noisyHandled = new RecordingWriter();
+        kernel.handle(KernelExpect.tokens(noisy), noisyHandled);
+        Verify.isTrue(noisyHandled.text().equals(inOrder),
+                "the one-writer handle did not keep the output and error lines in order");
+        RecordingWriter called = new RecordingWriter();
+        kernel.call(noisy, Collections.<String>emptyList(), called);
+        Verify.isTrue(called.text().equals(inOrder),
+                "the one-writer call did not keep the output and error lines in order");
     }
 
     /** Builds a scene whose four names run a success, another success, a failure and an Error. */
     private static KernelScene scene(List<String> names) {
+        return writerScene(names,
+                KernelCommands.writeLine(SUCCESS_LINE, SUCCESS_STATUS),
+                KernelCommands.throwing(new KernelFaults.PlainFault(FAULT_TEXT)));
+    }
+
+    /** Like {@link #scene}, but the success and the failure write before they end. */
+    private static KernelScene noisyScene(List<String> names) {
+        return writerScene(names,
+                KernelCommands.writeBoth(SUCCESS_LINE, DIAGNOSTIC_LINE, SUCCESS_STATUS),
+                KernelCommands.writeThenThrow(
+                        SUCCESS_LINE, new KernelFaults.PlainFault(FAULT_TEXT)));
+    }
+
+    private static KernelScene writerScene(
+            List<String> names, KitCommand success, KitCommand failure) {
         return new KernelScene()
-                .command(names.get(SUCCESS_INDEX),
-                        KernelCommands.writeLine(SUCCESS_LINE, SUCCESS_STATUS))
+                .command(names.get(SUCCESS_INDEX), success)
                 .command(names.get(OTHER_INDEX),
                         KernelCommands.writeLine(OTHER_LINE, OTHER_STATUS))
-                .command(names.get(FAILURE_INDEX), KernelCommands.throwing(
-                        new KernelFaults.PlainFault("the writer rule failure")))
+                .command(names.get(FAILURE_INDEX), failure)
                 .command(names.get(ERROR_INDEX), KernelCommands.writeThenThrowError(
-                        ERROR_LINE, new KernelFaults.KitError("the writer rule error")))
+                        ERROR_LINE, new KernelFaults.KitError(ERROR_TEXT)))
                 .defaultTo(names.get(SUCCESS_INDEX));
     }
 
-    private static int callOn(ConsoleKernel kernel, String name, RecordingWriter output) {
-        return kernel.call(name, Collections.<String>emptyList(), output);
+    private static int callOn(ConsoleKernel kernel, String name, RecordingWriter output,
+            RecordingWriter errors) {
+        return kernel.call(name, Collections.<String>emptyList(), output, errors);
     }
 
-    private static int handleOn(ConsoleKernel kernel, String name, RecordingWriter output) {
+    private static int handleOn(ConsoleKernel kernel, String name, RecordingWriter output,
+            RecordingWriter errors) {
         List<String> tokens = new ArrayList<>();
         tokens.add(name);
-        return kernel.handle(tokens, output);
+        return kernel.handle(tokens, output, errors);
+    }
+
+    /** Runs a call that must fail with the exception the contract gives for it. */
+    private static void failedCallOn(ConsoleKernel kernel, String name, RecordingWriter output,
+            RecordingWriter errors) {
+        try {
+            callOn(kernel, name, output, errors);
+        } catch (DiwanException expected) {
+            return;
+        }
+        Verify.fail("call did not throw for a command that failed");
     }
 
     /** Runs a command that throws an Error and checks that the Error reached the caller. */
-    private static void errorOn(ConsoleKernel kernel, String name, RecordingWriter output) {
+    private static void errorOn(ConsoleKernel kernel, String name, RecordingWriter output,
+            RecordingWriter errors) {
         try {
-            callOn(kernel, name, output);
+            callOn(kernel, name, output, errors);
         } catch (KernelFaults.KitError expected) {
             return;
         } catch (Error other) {

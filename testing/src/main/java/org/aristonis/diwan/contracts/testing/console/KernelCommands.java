@@ -1,9 +1,10 @@
 // --- about start ---
-// desc: The command bodies that a kernel check registers: each writes one line, returns a fixed
+// desc: The command bodies that a kernel check registers: each writes its lines, returns a fixed
 // status, throws a chosen throwable, records the tokens it received, or calls the kernel of its
 // scene.
-// outline: KernelCommands, Received, writeLine, returnStatus, throwing, throwingError,
-// writeThenThrowError, recordInto, callNested, handleNested, echoTokens
+// outline: KernelCommands, Received, writeLine, writeBoth, returnStatus, throwing,
+// throwingError, writeThenThrow, writeThenThrowError, recordInto, callNested, handleNested,
+// echoTokens
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.console;
 
@@ -17,9 +18,9 @@ import java.util.Objects;
  * The command bodies that the kit registers on a console kernel under test.
  *
  * <p>Each factory returns one {@link KitCommand} that does one thing a check needs: it writes one
- * line, returns a status, throws, records the tokens it received, or calls the kernel of its
- * scene. A body writes only to the writer it is given and keeps no state of its own; a body that
- * records writes only to the holder handed in.
+ * or two lines, returns a status, throws, records the tokens it received, or calls the kernel of
+ * its scene. A body writes only to the writers it is given and keeps no state of its own; a
+ * body that records writes only to the holder handed in.
  *
  * <p>Thread safety: the factories hold no state and are safe to call from any thread. A recording
  * body locks the holder it was given, so a holder shared between threads is safe when the caller
@@ -31,7 +32,7 @@ final class KernelCommands {
 
     private KernelCommands() {}
 
-    /** The arguments and the writer of one run of a recording body, as the body received them. */
+    /** The arguments and the output writer of one recorded run, as the body received them. */
     static final class Received {
 
         private final List<String> arguments;
@@ -59,7 +60,7 @@ final class KernelCommands {
         }
 
         /**
-         * Returns the writer of the run.
+         * Returns the output writer of the run.
          *
          * @return the writer the run received
          */
@@ -69,7 +70,7 @@ final class KernelCommands {
     }
 
     /**
-     * Creates a body that writes one line to its writer and returns a status.
+     * Creates a body that writes one line to its output writer and returns a status.
      *
      * @param line the exact text of the line, without the line separator; not null
      * @param status the status the body returns
@@ -78,8 +79,27 @@ final class KernelCommands {
      */
     static KitCommand writeLine(String line, int status) {
         Objects.requireNonNull(line, "line");
-        return (arguments, output) -> {
+        return (arguments, output, errors) -> {
             output.println(line);
+            return status;
+        };
+    }
+
+    /**
+     * Creates a body that writes one line to each of its writers and returns a status.
+     *
+     * @param line the exact text of the output line, without the line separator; not null
+     * @param errorLine the exact text of the error line, without the line separator; not null
+     * @param status the status the body returns
+     * @return the body; never null
+     * @throws NullPointerException if {@code line} or {@code errorLine} is {@code null}
+     */
+    static KitCommand writeBoth(String line, String errorLine, int status) {
+        Objects.requireNonNull(line, "line");
+        Objects.requireNonNull(errorLine, "errorLine");
+        return (arguments, output, errors) -> {
+            output.println(line);
+            errors.println(errorLine);
             return status;
         };
     }
@@ -91,7 +111,7 @@ final class KernelCommands {
      * @return the body; never null
      */
     static KitCommand returnStatus(int status) {
-        return (arguments, output) -> status;
+        return (arguments, output, errors) -> status;
     }
 
     /**
@@ -103,7 +123,7 @@ final class KernelCommands {
      */
     static KitCommand throwing(Exception failure) {
         Objects.requireNonNull(failure, "failure");
-        return (arguments, output) -> {
+        return (arguments, output, errors) -> {
             throw failure;
         };
     }
@@ -117,14 +137,33 @@ final class KernelCommands {
      */
     static KitCommand throwingError(Error failure) {
         Objects.requireNonNull(failure, "failure");
-        return (arguments, output) -> {
+        return (arguments, output, errors) -> {
             throw failure;
         };
     }
 
     /**
-     * Creates a body that writes one line to its writer and then throws the given error, so a
-     * kernel that does not flush before the error leaves the line unflushed.
+     * Creates a body that writes one line to each of its writers and then throws the given
+     * exception, so a kernel that does not flush after a failure leaves a line unflushed.
+     *
+     * @param line the exact text of the line, without the line separator; not null
+     * @param failure the exception to throw after the write; not null
+     * @return the body; never null
+     * @throws NullPointerException if {@code line} or {@code failure} is {@code null}
+     */
+    static KitCommand writeThenThrow(String line, Exception failure) {
+        Objects.requireNonNull(line, "line");
+        Objects.requireNonNull(failure, "failure");
+        return (arguments, output, errors) -> {
+            output.println(line);
+            errors.println(line);
+            throw failure;
+        };
+    }
+
+    /**
+     * Creates a body that writes one line to each of its writers and then throws the given error,
+     * so a kernel that does not flush before the error leaves a line unflushed.
      *
      * @param line the exact text of the line, without the line separator; not null
      * @param failure the error to throw after the write; not null
@@ -134,8 +173,9 @@ final class KernelCommands {
     static KitCommand writeThenThrowError(String line, Error failure) {
         Objects.requireNonNull(line, "line");
         Objects.requireNonNull(failure, "failure");
-        return (arguments, output) -> {
+        return (arguments, output, errors) -> {
             output.println(line);
+            errors.println(line);
             throw failure;
         };
     }
@@ -150,7 +190,7 @@ final class KernelCommands {
      */
     static KitCommand recordInto(List<Received> holder, int status) {
         Objects.requireNonNull(holder, "holder");
-        return (arguments, output) -> {
+        return (arguments, output, errors) -> {
             Received received = new Received(arguments, output);
             synchronized (holder) {
                 holder.add(received);
@@ -170,7 +210,8 @@ final class KernelCommands {
     static KitCommand callNested(KernelScene scene, String command) {
         Objects.requireNonNull(scene, "scene");
         Objects.requireNonNull(command, "command");
-        return (arguments, output) -> scene.kernel().call(command, arguments, output);
+        return (arguments, output, errors) ->
+                scene.kernel().call(command, arguments, output, errors);
     }
 
     /**
@@ -182,7 +223,7 @@ final class KernelCommands {
      */
     static KitCommand handleNested(KernelScene scene) {
         Objects.requireNonNull(scene, "scene");
-        return (arguments, output) -> scene.kernel().handle(arguments, output);
+        return (arguments, output, errors) -> scene.kernel().handle(arguments, output, errors);
     }
 
     /**
@@ -194,7 +235,7 @@ final class KernelCommands {
      */
     static KitCommand echoTokens(String separator) {
         Objects.requireNonNull(separator, "separator");
-        return (arguments, output) -> {
+        return (arguments, output, errors) -> {
             output.println(String.join(separator, arguments));
             return SUCCESS_STATUS;
         };

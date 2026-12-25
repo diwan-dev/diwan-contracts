@@ -49,7 +49,7 @@ class KernelKitBrokenTest {
     private static final int ABOVE_CAP = 1025;
     private static final int LOOKUP_ROWS = 5;
     private static final int THREADS_ROWS = 20;
-    private static final int VALUES_ROWS = 34;
+    private static final int VALUES_ROWS = 43;
     private static final List<String> GROUPS = Collections.unmodifiableList(
             Arrays.asList(
                     "lookup", "args", "nulls", "writer", "status", "throwable", "unknown",
@@ -62,12 +62,13 @@ class KernelKitBrokenTest {
         public void bootstrap() {}
 
         @Override
-        public int handle(List<String> arguments, PrintWriter output) {
+        public int handle(List<String> arguments, PrintWriter output, PrintWriter errors) {
             return 0;
         }
 
         @Override
-        public int call(String command, List<String> arguments, PrintWriter output) {
+        public int call(
+                String command, List<String> arguments, PrintWriter output, PrintWriter errors) {
             return 0;
         }
 

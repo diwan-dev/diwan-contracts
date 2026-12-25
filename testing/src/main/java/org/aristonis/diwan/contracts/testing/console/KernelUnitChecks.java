@@ -110,8 +110,9 @@ final class KernelUnitChecks {
     }
 
     /**
-     * A command that writes a line, waits until the other unit is inside its command too, and
-     * writes a second line; both lines carry the first argument the unit received.
+     * A command that writes a line to both writers, waits until the other unit is inside its
+     * command too, and writes a second line to both; the lines carry the first argument the unit
+     * received.
      */
     private static final class Meeting implements KitCommand {
 
@@ -139,10 +140,18 @@ final class KernelUnitChecks {
             return tag + argument + "." + number;
         }
 
+        /** Tells whether both writers of the run hold exactly the two lines of this unit. */
+        boolean ownsAllText(KernelExpect.Run run, String argument) {
+            String separator = System.lineSeparator();
+            String lines = line(argument, 1) + separator + line(argument, 2) + separator;
+            return run.text().equals(lines) && run.errorText().equals(lines);
+        }
+
         @Override
-        public int run(List<String> arguments, PrintWriter output) {
+        public int run(List<String> arguments, PrintWriter output, PrintWriter errors) {
             String first = arguments.isEmpty() ? "" : arguments.get(0);
             output.println(line(first, 1));
+            errors.println(line(first, 1));
             inside.countDown();
             try {
                 ConcurrentRun.awaitLatch(
@@ -152,6 +161,7 @@ final class KernelUnitChecks {
                 return status;
             }
             output.println(line(first, 2));
+            errors.println(line(first, 2));
             return status;
         }
     }
@@ -232,13 +242,10 @@ final class KernelUnitChecks {
             if (unitB.failure() != null) {
                 throw unitB.failure();
             }
-            String separator = System.lineSeparator();
-            Verify.isTrue(ranA.get().text().equals(unitA.line(argumentA, 1) + separator
-                            + unitA.line(argumentA, 2) + separator),
-                    "the writer of the handle unit did not hold exactly its own two lines");
-            Verify.isTrue(ranB.get().text().equals(unitB.line(argumentB, 1) + separator
-                            + unitB.line(argumentB, 2) + separator),
-                    "the writer of the call unit did not hold exactly its own two lines");
+            Verify.isTrue(unitA.ownsAllText(ranA.get(), argumentA),
+                    "a writer of the handle unit did not hold exactly its own two lines");
+            Verify.isTrue(unitB.ownsAllText(ranB.get(), argumentB),
+                    "a writer of the call unit did not hold exactly its own two lines");
             Verify.isTrue(ranA.get().status() == STATUS_A && ranB.get().status() == STATUS_B,
                     "a concurrent unit did not return the status of its own command");
             Verify.isTrue(scene.bootstrapRuns() == ONE_RUN,
@@ -341,7 +348,7 @@ final class KernelUnitChecks {
         dive.arm(limit + 1, NO_FAILURE);
         PrintWriter quiet = new PrintWriter(new StringWriter());
         KernelExpect.expectUsage(
-                () -> kernel.call(dive.name(), Collections.<String>emptyList(), quiet));
+                () -> kernel.call(dive.name(), Collections.<String>emptyList(), quiet, quiet));
         Verify.isTrue(dive.entered() == limit,
                 "the call past the limit ran a level beyond maxCallDepth");
     }

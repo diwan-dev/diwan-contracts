@@ -10,11 +10,15 @@
 // EndStepExceptionEscapes, EndStepErrorSwallowed,
 // FailureLineHoldsArguments, UnknownMessageHoldsArguments,
 // CollatorSort, NumericNameOrder, InsertionOrder, ArraysAsListNames, CachedNames,
-// SharedWritableNames, RepeatsAName
+// SharedWritableNames, RepeatsAName, FailureLineToOutput,
+// MessageKeepsLineBreaks, ErrorsNotFlushed,
+// FailedCallNotFlushed, FailedCallWritesLine, ErrorsClosed, CommandGetsOutputTwice,
+// OneWriterFormDropsErrors, NullErrorsAccepted, unread
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.console;
 
 import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,7 +34,7 @@ import org.aristonis.diwan.contracts.testing.internal.BrokenCase;
 
 /**
  * Broken variants of the reference kernel whose defect is in a value it passes to a command or
- * returns to a caller: the arguments, the null checks, the writer and the status.
+ * returns to a caller: the arguments, the null checks, the two writers and the status.
  *
  * <p>Each variant is a small subclass of {@link ReferenceKernel} that overrides one seam, and
  * each row names the checks it must fail. A later row is added to {@link #allCases()} only.
@@ -114,8 +118,11 @@ final class BrokenKernelValues {
                         "kernel.writer.flushedBeforeReturn",
                         "kernel.writer.neverClosed",
                         "kernel.writer.errorStateKeepsStatus",
+                        "kernel.writer.failureLineGoesToErrors",
+                        "kernel.writer.oneWriterFormKeepsErrors",
                         "kernel.throwable.handleTurnsExceptionIntoOne",
                         "kernel.throwable.handleWritesOneFailureLine",
+                        "kernel.throwable.messageLineBreaksAreSpaces",
                         "kernel.throwable.interruptFlagIsKept",
                         "kernel.unknown.handleReturnsOneWithOneLine",
                         "kernel.privacy.failingCommandKeepsArgumentOut",
@@ -212,6 +219,7 @@ final class BrokenKernelValues {
                         "kernel.writer.flushedBeforeReturn",
                         "kernel.writer.neverClosed",
                         "kernel.writer.errorStateKeepsStatus",
+                        "kernel.writer.failureLineGoesToErrors",
                         "kernel.throwable.handleTurnsExceptionIntoOne",
                         "kernel.throwable.interruptFlagIsKept",
                         "kernel.unknown.handleReturnsOneWithOneLine",
@@ -227,6 +235,7 @@ final class BrokenKernelValues {
                         fixture -> new FailureLineHoldsArguments(fixture),
                         "kernel.lookup.paddedNameIsUnknown",
                         "kernel.throwable.handleWritesOneFailureLine",
+                        "kernel.throwable.messageLineBreaksAreSpaces",
                         "kernel.unknown.handleReturnsOneWithOneLine",
                         "kernel.privacy.failingCommandKeepsArgumentOut",
                         "kernel.privacy.unknownCommandKeepsArgumentOut",
@@ -313,6 +322,67 @@ final class BrokenKernelValues {
                         "kernel.names.compareToOrder",
                         "kernel.names.readOnly",
                         "kernel.names.snapshot"));
+        cases.add(
+                new BrokenCase<>(
+                        "failureLineToOutput",
+                        fixture -> new FailureLineToOutput(fixture),
+                        "kernel.lookup.prefixIsUnknown",
+                        "kernel.lookup.caseAndFoldIsUnknown",
+                        "kernel.lookup.paddedNameIsUnknown",
+                        "kernel.lookup.patternNameIsUnknown",
+                        "kernel.writer.failureLineGoesToErrors",
+                        "kernel.throwable.handleWritesOneFailureLine",
+                        "kernel.throwable.messageLineBreaksAreSpaces",
+                        "kernel.unknown.handleReturnsOneWithOneLine",
+                        "kernel.privacy.failingCommandKeepsArgumentOut",
+                        "kernel.privacy.foreignExceptionKeepsMessageOut",
+                        "kernel.bootstrap.failureIsFinal",
+                        "kernel.bootstrap.reentryIsUsage",
+                        "kernel.depth.handleCountsAsNested"));
+        cases.add(
+                new BrokenCase<>(
+                        "messageKeepsLineBreaks",
+                        fixture -> new MessageKeepsLineBreaks(fixture),
+                        "kernel.throwable.messageLineBreaksAreSpaces"));
+        cases.add(
+                new BrokenCase<>(
+                        "errorsNotFlushed",
+                        fixture -> new ErrorsNotFlushed(fixture),
+                        "kernel.writer.flushedBeforeReturn"));
+        cases.add(
+                new BrokenCase<>(
+                        "failedCallNotFlushed",
+                        fixture -> new FailedCallNotFlushed(fixture),
+                        "kernel.writer.flushedBeforeReturn"));
+        cases.add(
+                new BrokenCase<>(
+                        "failedCallWritesLine",
+                        fixture -> new FailedCallWritesLine(fixture),
+                        "kernel.writer.failureLineGoesToErrors"));
+        cases.add(
+                new BrokenCase<>(
+                        "errorsClosed",
+                        fixture -> new ErrorsClosed(fixture),
+                        "kernel.writer.neverClosed"));
+        cases.add(
+                new BrokenCase<>(
+                        "commandGetsOutputTwice",
+                        fixture -> new CommandGetsOutputTwice(fixture),
+                        "kernel.writer.commandGetsBothWriters",
+                        "kernel.depth.handleCountsAsNested",
+                        "kernel.units.concurrentUnitsKeepOwnWriters"));
+        cases.add(
+                new BrokenCase<>(
+                        "oneWriterFormDropsErrors",
+                        fixture -> new OneWriterFormDropsErrors(fixture),
+                        "kernel.writer.oneWriterFormKeepsErrors"));
+        cases.add(
+                new BrokenCase<>(
+                        "nullErrorsAccepted",
+                        fixture -> new NullErrorsAccepted(fixture),
+                        "kernel.nulls.callRejectsNull",
+                        "kernel.nulls.handleRejectsNull",
+                        "kernel.nulls.nullRefusedBeforeAnyWork"));
         return cases;
     }
 
@@ -342,7 +412,7 @@ final class BrokenKernelValues {
         }
     }
 
-    /** Flushes the caller's writer and then closes it. */
+    /** Flushes each of the caller's writers and then closes it. */
     private static final class ClosesWriter extends ReferenceKernel {
 
         ClosesWriter(KernelFixture fixture) {
@@ -350,13 +420,13 @@ final class BrokenKernelValues {
         }
 
         @Override
-        protected void finishWriter(PrintWriter output) {
-            output.flush();
-            output.close();
+        protected void finishWriter(PrintWriter writer) {
+            writer.flush();
+            writer.close();
         }
     }
 
-    /** Lets an Error leave without flushing the caller's writer. */
+    /** Lets an Error leave without flushing the caller's writers. */
     private static final class NoFlushOnError extends ReferenceKernel {
 
         NoFlushOnError(KernelFixture fixture) {
@@ -367,7 +437,7 @@ final class BrokenKernelValues {
         protected ReferenceFailures newFailures() {
             return new ReferenceFailures() {
                 @Override
-                void errorPolicy(Error error, PrintWriter output) {
+                void errorPolicy(Error error, PrintWriter output, PrintWriter errors) {
                     throw error;
                 }
             };
@@ -384,17 +454,17 @@ final class BrokenKernelValues {
         }
 
         @Override
-        protected void finishWriter(PrintWriter output) {
+        protected void finishRun(PrintWriter output, PrintWriter errors) {
             PrintWriter previous = lastOutput;
             lastOutput = output;
             if (previous != null && previous != output) {
                 previous.flush();
             }
-            output.flush();
+            super.finishRun(output, errors);
         }
     }
 
-    /** Leaves text in the caller's writer unflushed when a run returns. */
+    /** Leaves text in the caller's writers unflushed when a run returns. */
     private static final class FlushesBeforeCommand extends ReferenceKernel {
 
         FlushesBeforeCommand(KernelFixture fixture) {
@@ -402,7 +472,7 @@ final class BrokenKernelValues {
         }
 
         @Override
-        protected void finishWriter(PrintWriter output) {
+        protected void finishWriter(PrintWriter writer) {
             // The flush that would end the run is left out on purpose.
         }
     }
@@ -556,8 +626,9 @@ final class BrokenKernelValues {
         protected ReferenceFailures newFailures() {
             return new ReferenceFailures() {
                 @Override
-                void errorPolicy(Error error, PrintWriter output) {
+                void errorPolicy(Error error, PrintWriter output, PrintWriter errors) {
                     output.flush();
+                    errors.flush();
                     throw new Error("replaced");
                 }
             };
@@ -901,5 +972,156 @@ final class BrokenKernelValues {
             }
             return shared;
         }
+    }
+
+    /** Writes the failure line of handle to the output writer. */
+    private static final class FailureLineToOutput extends ReferenceKernel {
+
+        FailureLineToOutput(KernelFixture fixture) {
+            super(fixture);
+        }
+
+        @Override
+        protected PrintWriter failureWriter(PrintWriter output, PrintWriter errors) {
+            return output;
+        }
+    }
+
+    /** Flushes only the output writer, on a return and on an Error. */
+    private static final class ErrorsNotFlushed extends ReferenceKernel {
+
+        ErrorsNotFlushed(KernelFixture fixture) {
+            super(fixture);
+        }
+
+        @Override
+        protected void finishRun(PrintWriter output, PrintWriter errors) {
+            finishWriter(output);
+        }
+
+        @Override
+        protected ReferenceFailures newFailures() {
+            return new ReferenceFailures() {
+                @Override
+                void errorPolicy(Error error, PrintWriter output, PrintWriter errors) {
+                    output.flush();
+                    throw error;
+                }
+            };
+        }
+    }
+
+    /** Closes the error writer at the end of a run. */
+    private static final class ErrorsClosed extends ReferenceKernel {
+
+        ErrorsClosed(KernelFixture fixture) {
+            super(fixture);
+        }
+
+        @Override
+        protected void finishRun(PrintWriter output, PrintWriter errors) {
+            super.finishRun(output, errors);
+            errors.close();
+        }
+    }
+
+    /** Skips the flush when a call throws. */
+    private static final class FailedCallNotFlushed extends ReferenceKernel {
+
+        FailedCallNotFlushed(KernelFixture fixture) {
+            super(fixture);
+        }
+
+        @Override
+        protected void finishFailedCall(PrintWriter output, PrintWriter errors) {
+            // Intentionally empty: the missing flush is the defect.
+        }
+    }
+
+    /** Writes a line for a failed call, although the call also throws. */
+    private static final class FailedCallWritesLine extends ReferenceKernel {
+
+        FailedCallWritesLine(KernelFixture fixture) {
+            super(fixture);
+        }
+
+        @Override
+        protected void finishFailedCall(PrintWriter output, PrintWriter errors) {
+            errors.println("the call failed");
+            super.finishFailedCall(output, errors);
+        }
+    }
+
+    /** Writes a message with its line breaks, so one failure takes several lines. */
+    private static final class MessageKeepsLineBreaks extends ReferenceKernel {
+
+        MessageKeepsLineBreaks(KernelFixture fixture) {
+            super(fixture);
+        }
+
+        @Override
+        protected ReferenceFailures newFailures() {
+            return new ReferenceFailures() {
+                @Override
+                String onOneLine(String message) {
+                    return message;
+                }
+            };
+        }
+    }
+
+    /** Gives a command the output writer as its error writer too. */
+    private static final class CommandGetsOutputTwice extends ReferenceKernel {
+
+        CommandGetsOutputTwice(KernelFixture fixture) {
+            super(fixture);
+        }
+
+        @Override
+        protected PrintWriter commandErrors(PrintWriter output, PrintWriter errors) {
+            return output;
+        }
+    }
+
+    /** Sends the error text of the one-writer forms to a writer nobody reads. */
+    private static final class OneWriterFormDropsErrors extends ReferenceKernel {
+
+        OneWriterFormDropsErrors(KernelFixture fixture) {
+            super(fixture);
+        }
+
+        @Override
+        public int handle(List<String> arguments, PrintWriter output) {
+            return handle(arguments, output, unread());
+        }
+
+        @Override
+        public int call(String command, List<String> arguments, PrintWriter output) {
+            return call(command, arguments, output, unread());
+        }
+    }
+
+    /** Puts a writer of its own in place of a null error writer instead of refusing it. */
+    private static final class NullErrorsAccepted extends ReferenceKernel {
+
+        NullErrorsAccepted(KernelFixture fixture) {
+            super(fixture);
+        }
+
+        @Override
+        public int handle(List<String> arguments, PrintWriter output, PrintWriter errors) {
+            return super.handle(arguments, output, errors == null ? unread() : errors);
+        }
+
+        @Override
+        public int call(
+                String command, List<String> arguments, PrintWriter output, PrintWriter errors) {
+            return super.call(command, arguments, output, errors == null ? unread() : errors);
+        }
+    }
+
+    /** A writer whose text nobody reads. */
+    private static PrintWriter unread() {
+        return new PrintWriter(new StringWriter());
     }
 }

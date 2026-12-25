@@ -84,6 +84,7 @@ final class KernelLocaleChecks {
         KernelExpect.expectUsage(
                 () -> kernel.call(
                         KernelNames.fresh(asked), Collections.<String>emptyList(),
+                        new PrintWriter(new StringWriter()),
                         new PrintWriter(new StringWriter())));
         List<String> tokens = new ArrayList<>();
         tokens.add(KernelNames.fresh(asked));

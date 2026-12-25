@@ -162,16 +162,16 @@ final class KernelDepthChain {
      * @return the body; never null
      */
     KitCommand hop() {
-        return (arguments, output) -> {
+        return (arguments, output, errors) -> {
             int level = entered.incrementAndGet();
             int cap = limit.get();
             if (level >= cap + PAST_LIMIT_EXTRA) {
                 return 0;
             }
             if (level == cap) {
-                return attemptPastLimit(arguments, output);
+                return attemptPastLimit(arguments, output, errors);
             }
-            return nest(arguments, output);
+            return nest(arguments, output, errors);
         };
     }
 
@@ -184,22 +184,25 @@ final class KernelDepthChain {
      *
      * @param kernel the kernel under test, already started from the scene; not null
      * @param levelLimit the limit read by {@link #readLimit}; from 1 to {@link #MAX_LIMIT}
-     * @param output the writer the chain gives the kernel; not null
+     * @param output the output writer the chain gives the kernel; not null
+     * @param errors the error writer the chain gives the kernel; not null
      * @return what the chain reached; never null
-     * @throws NullPointerException if {@code kernel} or {@code output} is {@code null}
+     * @throws NullPointerException if {@code kernel}, {@code output} or {@code errors} is
+     *     {@code null}
      * @throws AssertionError if the limit is outside the range, or a level other than n + 1
      *     throws, or the thread does not finish within its bound
      */
-    Result run(ConsoleKernel kernel, int levelLimit, PrintWriter output) {
+    Result run(ConsoleKernel kernel, int levelLimit, PrintWriter output, PrintWriter errors) {
         Objects.requireNonNull(kernel, "kernel");
         Objects.requireNonNull(output, "output");
+        Objects.requireNonNull(errors, "errors");
         requireLimit(levelLimit);
         limit.set(levelLimit);
         entered.set(0);
         attemptStatus.set(0);
         attempted.set(Boolean.FALSE);
         attemptFailure.set(null);
-        KernelThreads.run(() -> top(kernel, output));
+        KernelThreads.run(() -> top(kernel, output, errors));
         return new Result(entered.get(), attempted.get().booleanValue(), attemptFailure.get(),
                 attemptStatus.get());
     }
@@ -242,18 +245,19 @@ final class KernelDepthChain {
         return false;
     }
 
-    private void top(ConsoleKernel kernel, PrintWriter output) {
+    private void top(ConsoleKernel kernel, PrintWriter output, PrintWriter errors) {
         if (viaHandle) {
-            kernel.handle(tokens(Collections.<String>emptyList()), output);
+            kernel.handle(tokens(Collections.<String>emptyList()), output, errors);
         } else {
-            kernel.call(name, Collections.<String>emptyList(), output);
+            kernel.call(name, Collections.<String>emptyList(), output, errors);
         }
     }
 
-    private int attemptPastLimit(List<String> arguments, PrintWriter output) {
+    private int attemptPastLimit(
+            List<String> arguments, PrintWriter output, PrintWriter errors) {
         attempted.set(Boolean.TRUE);
         try {
-            int status = nest(arguments, output);
+            int status = nest(arguments, output, errors);
             attemptStatus.set(status);
             return status;
         } catch (DiwanException refused) {
@@ -262,12 +266,12 @@ final class KernelDepthChain {
         }
     }
 
-    private int nest(List<String> arguments, PrintWriter output) {
+    private int nest(List<String> arguments, PrintWriter output, PrintWriter errors) {
         ConsoleKernel kernel = scene.kernel();
         if (viaHandle) {
-            return kernel.handle(tokens(arguments), output);
+            return kernel.handle(tokens(arguments), output, errors);
         }
-        return kernel.call(name, arguments, output);
+        return kernel.call(name, arguments, output, errors);
     }
 
     private List<String> tokens(List<String> arguments) {

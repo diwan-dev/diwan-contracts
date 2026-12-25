@@ -176,9 +176,12 @@ final class BrokenKernelThreads {
                         "kernel.writer.flushedBeforeReturn",
                         "kernel.writer.neverClosed",
                         "kernel.writer.errorStateKeepsStatus",
+                        "kernel.writer.commandGetsBothWriters",
+                        "kernel.writer.oneWriterFormKeepsErrors",
                         "kernel.status.passesThroughInRange",
                         "kernel.status.outOfRangeIsOne",
                         "kernel.throwable.handleWritesOneFailureLine",
+                        "kernel.throwable.messageLineBreaksAreSpaces",
                         "kernel.throwable.callKeepsDiwanExceptionSame",
                         "kernel.throwable.callWrapsOtherAsUnknown",
                         "kernel.throwable.errorPropagates",
@@ -640,8 +643,8 @@ final class BrokenKernelThreads {
         }
 
         @Override
-        protected void finishWriter(PrintWriter output) {
-            super.finishWriter(output);
+        protected void finishRun(PrintWriter output, PrintWriter errors) {
+            super.finishRun(output, errors);
             if (currentDepth() == 0 && turn.isHeldByCurrentThread()) {
                 turn.unlock();
             }
@@ -673,8 +676,8 @@ final class BrokenKernelThreads {
         }
 
         @Override
-        protected void finishWriter(PrintWriter output) {
-            super.finishWriter(output);
+        protected void finishRun(PrintWriter output, PrintWriter errors) {
+            super.finishRun(output, errors);
             if (currentDepth() == 0) {
                 running.decrementAndGet();
             }
@@ -703,11 +706,11 @@ final class BrokenKernelThreads {
         }
 
         @Override
-        protected void finishWriter(PrintWriter output) {
+        protected void finishRun(PrintWriter output, PrintWriter errors) {
             if (currentDepth() == 0 && own.get() != null && own.get() != latest) {
                 output.println("late " + latest);
             }
-            super.finishWriter(output);
+            super.finishRun(output, errors);
         }
     }
 }

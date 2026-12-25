@@ -118,7 +118,7 @@ final class KernelGlobalChecks {
         before.expectSame(Globals.read(), "an unknown handle");
         KernelExpect.expectUsage(() -> kernel.call(
                 KernelNames.fresh(missing), Collections.<String>emptyList(),
-                new PrintWriter(new StringWriter())));
+                new PrintWriter(new StringWriter()), new PrintWriter(new StringWriter())));
         before.expectSame(Globals.read(), "an unknown call");
     }
 

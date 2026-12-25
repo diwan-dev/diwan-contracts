@@ -193,7 +193,7 @@ verifier must turn each into `new DiwanContractsValidationVerifierUnavailableExc
 names are `verifier.<group>.<rule>`.
 
 To test your own `ConsoleKernel`, run `new KernelContract(fixture -> buildKernelFrom(fixture)).verifyAll()`.
-The kit runs 56 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 55 of them and leaves out `kernel.locale.turkishLookup`, which sets the JVM default locale for the whole
+The kit runs 60 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 59 of them and leaves out `kernel.locale.turkishLookup`, which sets the JVM default locale for the whole
 process; run that check on its own, from `checks()`. The factory gets a `KernelFixture` with the
 kit commands, their aliases, the default command and two lifecycle steps. Each check builds its
 own kernels from the factory, a new kernel on every call, and a check may call the factory more
@@ -229,8 +229,12 @@ The kits `JsonEncoderContract` and `JsonableContract` test your own implementati
 ## Console entry point
 
 `org.aristonis.diwan.contracts.console.ConsoleKernel` runs commands by name for one application:
-`handle(List<String>, PrintWriter)` for the command line (the first token is the name) and
-`call(String, List<String>, PrintWriter)` from code. Lookup is exact and case-sensitive. An unknown
+`handle(arguments, output, errors)` for the command line (the first token is the name) and
+`call(name, arguments, output, errors)` from code. A kernel implements these two. The forms with
+one writer are default methods that pass it as both; an override keeps that result. The command gets
+both writers: its result goes to `output`, warnings and errors go to `errors`, and so does the
+failure line of `handle`. Flush both, close and store neither. Lookup is exact and
+case-sensitive. An unknown
 command makes `call` throw a `DiwanException` of kind `USAGE` and makes `handle` return status 1;
 its code and message belong to the implementing package, and no error text holds an argument
 after the command word. On `InterruptedException` the kernel sets the thread's interrupt flag again before it

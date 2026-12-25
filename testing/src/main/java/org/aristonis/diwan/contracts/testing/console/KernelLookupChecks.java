@@ -132,6 +132,7 @@ final class KernelLookupChecks {
             KernelExpect.expectUsage(
                     () -> kernel.call(
                             KernelNames.fresh(asked), Collections.<String>emptyList(),
+                            new PrintWriter(new StringWriter()),
                             new PrintWriter(new StringWriter())));
             KernelExpect.Run ran = KernelExpect.handle(
                     kernel, KernelExpect.tokens(KernelNames.fresh(asked)));

@@ -59,6 +59,7 @@ final class KernelUnknownChecks {
         String marker = KernelNames.secretMarker();
         DiwanException usage = KernelExpect.expectUsage(
                 () -> kernel.call(KernelNames.missingName(), markerArguments(marker),
+                        new PrintWriter(new StringWriter()),
                         new PrintWriter(new StringWriter())));
         KernelExpect.markerFree("the exception for an unknown command", usage, marker);
     }
@@ -70,16 +71,8 @@ final class KernelUnknownChecks {
         String marker = KernelNames.secretMarker();
         KernelExpect.Run ran = KernelExpect.handle(
                 kernel, KernelExpect.tokens(KernelNames.missingName(), marker));
-        Verify.isTrue(ran.status() == KernelExpect.FAILURE_STATUS,
-                "handle did not return status 1 for an unknown name");
-        String text = ran.text();
-        String separator = System.lineSeparator();
-        Verify.isTrue(text.endsWith(separator)
-                        && text.indexOf(separator) == text.length() - separator.length(),
-                "handle did not write exactly one failure line for an unknown name");
-        Verify.isTrue(!text.contains(OUTPUT_LINE),
-                "handle ran a command body for an unknown name");
-        Verify.isTrue(!text.contains(marker),
+        KernelExpect.expectOneFailureLine(ran, "for an unknown name");
+        Verify.isTrue(!ran.errorText().contains(marker) && !ran.text().contains(marker),
                 "the failure line for an unknown name repeats an argument");
     }
 

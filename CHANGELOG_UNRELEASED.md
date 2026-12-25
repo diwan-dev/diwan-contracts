@@ -85,9 +85,13 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   expected value, and runs five named checks for a `Jsonable` type.
 - New package `org.aristonis.diwan.contracts.console`, the fifth exported package. It holds
   `ConsoleKernel`, which runs commands by name for one application, from code or from the command
-  line. It has five methods: `bootstrap()`, `handle(args, writer)`, `call(name, args, writer)`,
-  `commandNames()` and `terminate(args, status)`. `DEFAULT_MAX_CALL_DEPTH` is the constant 16, and
-  `maxCallDepth()` returns the limit in force, so read the method, not the constant. Lookup is
+  line. It has `bootstrap()`, `handle(args, output, errors)`, `call(name, args, output, errors)`,
+  `commandNames()` and `terminate(args, status)`. `handle(args, output)` and
+  `call(name, args, output)` are default methods that pass the same writer twice. The command gets
+  both writers: its result goes to `output`, warnings and errors go to `errors`. The failure line
+  of `handle` goes to `errors`, with line breaks in its message written as spaces. Both writers are flushed, never closed or stored.
+  `DEFAULT_MAX_CALL_DEPTH` is the constant 16, and `maxCallDepth()` returns the limit in force, so
+  read the method, not the constant. Lookup is
   exact and case-sensitive. The kernel never exits the process: the exit status belongs to the
   entry code.
 - An unknown command makes `call` throw a `DiwanException` of kind `USAGE`, and makes `handle`
@@ -109,8 +113,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `call` is not followed by `terminate`. The kernel adds no error code.
 - README: a `JSON` section for `Jsonable` and `JsonEncoder`, and a `Console` section for
   `ConsoleKernel` with the entry code pattern.
-- New `KernelContract` in the `diwan-contracts-testing` kit. It runs 56 named checks in 15 groups
-  for a `ConsoleKernel`, under the `kernel.<group>.<rule>` names. `verifyAll()` runs 55 of them;
+- New `KernelContract` in the `diwan-contracts-testing` kit. It runs 60 named checks in 15 groups
+  for a `ConsoleKernel`, under the `kernel.<group>.<rule>` names. `verifyAll()` runs 59 of them;
   `kernel.locale.turkishLookup` sets the JVM default locale, so it runs only from `checks()`. Run
   them with a factory that builds the kernel from a `KernelFixture` and call `verifyAll()`. A
   kernel that does nothing fails every group. Check names do not change once shipped. Register only
@@ -119,7 +123,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New `KernelFixture` in the kit. It describes the application under test: its commands, aliases,
   default command, bootstrap step and end step.
 - New `KitCommand` in the kit. A fixture registers it as a command, and its `run(List<String>,
-  PrintWriter)` method returns the status and may throw `Exception`.
+  PrintWriter, PrintWriter)` method returns the status and may throw `Exception`.
 - New `ConfigFile` in the `config` package, the definition of one package's configuration. It has
   `key()`, the top key prefix, and `values(ConfigSource)`, a nested map of the package's keys with
   their defaults. A package ships one `ConfigFile` class and reads its configuration only from

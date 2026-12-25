@@ -6,8 +6,9 @@
 // message. An Error propagates from both as the same object, and an InterruptedException leaves
 // the interrupt flag of the thread set.
 // outline: KernelThrowableChecks, of, handleTurnsExceptionIntoOne, handleWritesOneFailureLine,
-// callKeepsDiwanExceptionSame, callWrapsOtherAsUnknown, errorPropagates, interruptFlagIsKept,
-// CheckedFault, sceneWith, runHandle, runCall, expectContextFree, expectFlagSet
+// messageLineBreaksAreSpaces, callKeepsDiwanExceptionSame, callWrapsOtherAsUnknown,
+// errorPropagates, interruptFlagIsKept, CheckedFault, sceneWith, runHandle, runCall,
+// expectContextFree, expectFlagSet
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.console;
 
@@ -67,6 +68,8 @@ final class KernelThrowableChecks {
                 () -> handleTurnsExceptionIntoOne(factory)));
         checks.add(new ContractCheck("kernel.throwable.handleWritesOneFailureLine",
                 () -> handleWritesOneFailureLine(factory)));
+        checks.add(new ContractCheck("kernel.throwable.messageLineBreaksAreSpaces",
+                () -> messageLineBreaksAreSpaces(factory)));
         checks.add(new ContractCheck("kernel.throwable.callKeepsDiwanExceptionSame",
                 () -> callKeepsDiwanExceptionSame(factory)));
         checks.add(new ContractCheck("kernel.throwable.callWrapsOtherAsUnknown",
@@ -102,11 +105,22 @@ final class KernelThrowableChecks {
             diwan, new KernelFaults.PlainFault(marker), new CheckedFault(marker)
         };
         ConsoleKernel kernel = sceneWith(faults).start(factory);
-        KernelExpect.exactLine(runHandle(kernel, 0).text(), diwan.getMessage());
+        KernelExpect.exactLine(runHandle(kernel, 0).errorText(), diwan.getMessage());
         for (int index = 1; index < faults.length; index++) {
             KernelExpect.exactLine(
-                    runHandle(kernel, index).text(), faults[index].getClass().getName());
+                    runHandle(kernel, index).errorText(), faults[index].getClass().getName());
         }
+    }
+
+    private static void messageLineBreaksAreSpaces(
+            Function<KernelFixture, ? extends ConsoleKernel> factory) {
+        String marker = KernelNames.secretMarker();
+        Exception[] faults = {
+            new KernelFaults.DiwanFault(marker + "\r\ntwo\nthree\rfour")
+        };
+        String expected = new KernelFaults.DiwanFault(marker + " two three four").getMessage();
+        ConsoleKernel kernel = sceneWith(faults).start(factory);
+        KernelExpect.exactLine(runHandle(kernel, 0).errorText(), expected);
     }
 
     private static void callKeepsDiwanExceptionSame(
@@ -212,6 +226,6 @@ final class KernelThrowableChecks {
     private static void runCall(ConsoleKernel kernel, int index) {
         PrintWriter output = new PrintWriter(new StringWriter());
         kernel.call(KernelNames.fresh(KernelExpect.commandName(index)),
-                Collections.<String>emptyList(), output);
+                Collections.<String>emptyList(), output, output);
     }
 }

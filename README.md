@@ -293,12 +293,12 @@ Run `new ValidatorContract(MyFactory::new).verifyAll()` against a factory to che
 validators follow these rules.
 
 Run `new KernelContract(fixture -> kernelBuiltFrom(fixture)).verifyAll()` to check a console kernel.
-The factory wires `fixture::bootstrapStep` and `fixture::endStep` into the kernel. The kit runs 56
-checks, and `verifyAll()` runs 55 of them. The check `kernel.locale.turkishLookup` is left out of
+The factory wires `fixture::bootstrapStep` and `fixture::endStep` into the kernel. The kit runs 60
+checks, and `verifyAll()` runs 59 of them. The check `kernel.locale.turkishLookup` is left out of
 `verifyAll()` because it changes the JVM default locale; it runs alone from `checks()`. Each check
 builds its own kernels from the factory, a new kernel on every call, and a check may call the
 factory more than once. The factory must not bootstrap the kernel or run a command before it
-returns. `KitCommand.run` declares `throws Exception`: a client command interface that does not
+returns. `KitCommand.run(arguments, output, errors)` declares `throws Exception`: a client command interface that does not
 declare it needs an adapter that rethrows a `RuntimeException` or an `Error` as it is and wraps a
 checked `Exception`. Pass the bootstrap step as `fixture::bootstrapStep`, never as
 `fixture.bootstrapStep()`.
@@ -355,16 +355,19 @@ is the value the text parses to.
 ### Console
 
 `ConsoleKernel` runs commands by name for one application, from code or from the command line.
-The kernel lives as long as the application. It has five methods:
+The kernel lives as long as the application. Its members:
 
 - `bootstrap()` prepares the application and registers the commands. It runs once per kernel, and
   the other methods run it for you. A failed bootstrap is final: make a new kernel to retry.
-- `handle(arguments, output)` runs the command named by the first token and returns its exit
-  status, from 0 to 255. It does not throw for an `Exception`: the failure becomes status 1, with
-  one line in the writer that holds no argument after the command word. When the `Exception` is an
-  `InterruptedException`, the kernel sets the interrupt flag of the thread again first.
-- `call(command, arguments, output)` runs a named command from code. A `DiwanException` passes
-  unchanged, and any other `Exception` is wrapped as a `DiwanException`.
+- `handle(arguments, output, errors)` runs the command named by the first token and returns its
+  exit status, from 0 to 255. It does not throw for an `Exception`: the failure becomes status 1,
+  with one line in `errors` that holds no argument after the command word. When the `Exception` is
+  an `InterruptedException`, the kernel sets the interrupt flag of the thread again first.
+- `call(command, arguments, output, errors)` runs a named command from code. A `DiwanException`
+  passes unchanged, and any other `Exception` is wrapped as a `DiwanException`. The kernel writes
+  no line for a failed call.
+- `handle(arguments, output)` and `call(command, arguments, output)` are default methods that pass
+  `output` as both writers. Use them when one reader takes all the text.
 - `commandNames()` lists every accepted name, aliases included, in `String.compareTo` order.
 - `terminate(arguments, status)` ends the unit of work that `handle` started.
 
@@ -377,9 +380,13 @@ lets n levels run and level n+1 throws. Work handed to another thread is a new t
 limit is `maxCallDepth()`, which returns `DEFAULT_MAX_CALL_DEPTH` (16), also before bootstrap,
 unless an implementation overrides it. A call to `bootstrap`, `handle`, `call` or `commandNames`
 from the thread that runs bootstrap throws a `USAGE` `DiwanException` at once (`handle` returns 1)
-and never waits for itself; when bootstrap fails, every waiting caller gets the same failure. The
-writer is flushed also when an `Error` propagates, and `PrintWriter.checkError` does not change the
-status.
+and never waits for itself; when bootstrap fails, every waiting caller gets the same failure.
+
+The command gets both writers: its result goes to `output`, warnings and errors go to `errors`.
+Both are flushed, also when an `Error` propagates, and neither is closed or stored.
+`PrintWriter.checkError` on either one does not change the status. A null writer throws
+`NullPointerException`. Both may be the same writer, and its text keeps its order; between two
+different writers no order is promised. `terminate` has no writer.
 
 The entry point calls `handle`, then `terminate` in a `finally` block, and exits with the status.
 After an `Error` left `handle`, it lets the `Error` go on after `terminate`:
@@ -387,7 +394,8 @@ After an `Error` left `handle`, it lets the `Error` go on after `terminate`:
 ```java
 int status = 1;
 try {
-    status = kernel.handle(List.of(args), new PrintWriter(System.out, true));
+    status = kernel.handle(
+            List.of(args), new PrintWriter(System.out), new PrintWriter(System.err));
 } finally {
     kernel.terminate(List.of(args), status);
 }

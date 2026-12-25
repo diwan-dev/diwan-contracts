@@ -120,7 +120,7 @@ final class KernelArgsChecks {
         String name = KernelNames.exactName();
         List<List<String>> kept = new ArrayList<>();
         KernelScene scene = new KernelScene()
-                .command(name, (arguments, output) -> {
+                .command(name, (arguments, output, errors) -> {
                     kept.add(arguments);
                     return BODY_STATUS;
                 })

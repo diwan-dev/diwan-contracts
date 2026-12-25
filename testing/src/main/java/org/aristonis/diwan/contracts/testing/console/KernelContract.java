@@ -25,7 +25,7 @@ import org.aristonis.diwan.contracts.testing.internal.KitLocale;
  * a test framework finds tests by annotation and a base class without annotations would run
  * nothing.
  *
- * <p>The kit runs 56 checks, named {@code kernel.<group>.<rule>}; {@link #verifyAll()} runs 55 of
+ * <p>The kit runs 60 checks, named {@code kernel.<group>.<rule>}; {@link #verifyAll()} runs 59 of
  * them and skips the one that sets the JVM default locale.
  *
  * <p><strong>One check sets the JVM default locale</strong> for the whole process to prove that
@@ -47,9 +47,9 @@ import org.aristonis.diwan.contracts.testing.internal.KitLocale;
  * new KernelContract(fixture -> {
  *     MyKernel kernel = new MyKernel();
  *     fixture.commands().forEach((name, command) ->
- *             kernel.register(name, (arguments, output) -> {
+ *             kernel.register(name, (arguments, output, errors) -> {
  *                 try {
- *                     return command.run(arguments, output);
+ *                     return command.run(arguments, output, errors);
  *                 } catch (RuntimeException | Error e) {
  *                     throw e;
  *                 } catch (Exception e) {
@@ -106,7 +106,7 @@ import org.aristonis.diwan.contracts.testing.internal.KitLocale;
  * <ul>
  *   <li>A bad depth-limit value: it is a configuration error that needs the package's own key, so
  *       the kit cannot set it.
- *   <li>The rule that the kernel keeps no reference to the argument list or to the writer after a
+ *   <li>The rule that the kernel keeps no reference to the argument list or to a writer after a
  *       call returns.
  *   <li>A change of the argument list by another thread during the copy.
  *   <li>Leaks held inside the implementation, such as thread-locals and caches.
@@ -117,7 +117,7 @@ import org.aristonis.diwan.contracts.testing.internal.KitLocale;
  *       kernel as not waiting.
  *   <li>The process exit and the platform entry, such as a {@code main} method.
  * </ul>
- * The kernel has no {@code output()} method, so the kit reads output only from the writer it
+ * The kernel has no {@code output()} method, so the kit reads output only from the writers it
  * passes to {@code call} and {@code handle}.
  *
  * <p>Thread safety: {@link #checks()} is safe to call from any thread. A check runs on the thread

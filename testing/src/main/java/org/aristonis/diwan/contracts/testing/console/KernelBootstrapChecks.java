@@ -124,7 +124,7 @@ final class KernelBootstrapChecks {
         expectBootstrapFailure(kernel::bootstrap, "a second explicit bootstrap");
         PrintWriter output = new PrintWriter(new StringWriter());
         expectBootstrapFailure(
-                () -> kernel.call(name, Collections.<String>emptyList(), output),
+                () -> kernel.call(name, Collections.<String>emptyList(), output, output),
                 "call after a failed bootstrap");
         expectBootstrapFailure(kernel::commandNames, "commandNames after a failed bootstrap");
         expectFailureWithoutBody(KernelExpect.handle(kernel, KernelExpect.tokens(name)),
@@ -192,7 +192,7 @@ final class KernelBootstrapChecks {
             hold.awaitEntered();
             PrintWriter output = new PrintWriter(new StringWriter());
             Waiter viaCall = Waiter.start(pool,
-                    () -> kernel.call(name, Collections.<String>emptyList(), output));
+                    () -> kernel.call(name, Collections.<String>emptyList(), output, output));
             viaCall.awaitWaiting("the waiting call of the bootstrap");
             Waiter viaBootstrap = Waiter.start(pool, kernel::bootstrap);
             viaBootstrap.awaitWaiting("the waiting second bootstrap");
@@ -247,7 +247,7 @@ final class KernelBootstrapChecks {
         ConsoleKernel kernel = scene.kernel();
         PrintWriter output = new PrintWriter(new StringWriter());
         attempt(problems, "call from the bootstrap step", () -> KernelExpect.expectUsage(
-                () -> kernel.call(name, Collections.<String>emptyList(), output)));
+                () -> kernel.call(name, Collections.<String>emptyList(), output, output)));
         attempt(problems, "handle from the bootstrap step", () -> expectFailureWithoutBody(
                 KernelExpect.handle(kernel, KernelExpect.tokens(name)),
                 "from the bootstrap step"));
