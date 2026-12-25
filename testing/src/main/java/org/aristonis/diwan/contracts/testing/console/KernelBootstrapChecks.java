@@ -63,20 +63,22 @@ final class KernelBootstrapChecks {
      *
      * @param factory the factory of the implementation under test; each check builds its own
      *     kernel from it, and this method never calls it
+     * @param waits the wait limits of the checks that hold a thread
      * @return the checks of this group in a new list a caller may extend; never null
      */
-    static List<ContractCheck> of(Function<KernelFixture, ? extends ConsoleKernel> factory) {
+    static List<ContractCheck> of(
+            Function<KernelFixture, ? extends ConsoleKernel> factory, KernelWaits waits) {
         List<ContractCheck> checks = new ArrayList<>();
         checks.add(new ContractCheck("kernel.bootstrap.runsOnce",
                 () -> runsOnce(factory)));
         checks.add(new ContractCheck("kernel.bootstrap.failureIsFinal",
                 () -> failureIsFinal(factory)));
         checks.add(new ContractCheck("kernel.bootstrap.secondCallerWaits",
-                () -> secondCallerWaits(factory)));
+                () -> secondCallerWaits(factory, waits)));
         checks.add(new ContractCheck("kernel.bootstrap.failureReleasesWaiters",
-                () -> failureReleasesWaiters(factory)));
+                () -> failureReleasesWaiters(factory, waits)));
         checks.add(new ContractCheck("kernel.bootstrap.reentryIsUsage",
-                () -> reentryIsUsage(factory)));
+                () -> reentryIsUsage(factory, waits)));
         return checks;
     }
 
@@ -132,9 +134,9 @@ final class KernelBootstrapChecks {
     }
 
     private static void secondCallerWaits(
-            Function<KernelFixture, ? extends ConsoleKernel> factory) {
+            Function<KernelFixture, ? extends ConsoleKernel> factory, KernelWaits waits) {
         String name = KernelNames.exactName();
-        KernelHold hold = new KernelHold();
+        KernelHold hold = new KernelHold(waits);
         KernelScene scene = new KernelScene()
                 .command(name, KernelCommands.writeLine(OUTPUT_LINE, BODY_STATUS))
                 .onBootstrap(hold.step())
@@ -157,7 +159,7 @@ final class KernelBootstrapChecks {
                     "the bootstrap step did not run exactly once while a caller waited");
             hold.release();
             ConcurrentRun.joinAll(Arrays.asList(first, second.future),
-                    ConcurrentRun.START_WAIT_SECONDS, THREAD, THREADS);
+                    waits.startSeconds(), THREAD, THREADS);
             Throwable secondFailure = second.outcome.get();
             if (secondFailure != null && ran.get() == null) {
                 Verify.fail("the second caller failed with "
@@ -175,10 +177,10 @@ final class KernelBootstrapChecks {
     }
 
     private static void failureReleasesWaiters(
-            Function<KernelFixture, ? extends ConsoleKernel> factory) {
+            Function<KernelFixture, ? extends ConsoleKernel> factory, KernelWaits waits) {
         String name = KernelNames.exactName();
         KernelFaults.PlainFault fault = new KernelFaults.PlainFault(FAULT_TEXT);
-        KernelHold hold = new KernelHold(fault);
+        KernelHold hold = new KernelHold(waits, fault);
         KernelScene scene = new KernelScene()
                 .command(name, KernelCommands.writeLine(OUTPUT_LINE, BODY_STATUS))
                 .onBootstrap(hold.step())
@@ -197,7 +199,7 @@ final class KernelBootstrapChecks {
             hold.release();
             ConcurrentRun.joinAll(
                     Arrays.asList(first.future, viaCall.future, viaBootstrap.future),
-                    ConcurrentRun.START_WAIT_SECONDS, THREAD, THREADS);
+                    waits.startSeconds(), THREAD, THREADS);
             expectCauseHolds(first, fault, "the caller that ran the step");
             expectCauseHolds(viaCall, fault, "the waiting call");
             expectCauseHolds(viaBootstrap, fault, "the waiting second bootstrap");
@@ -210,7 +212,7 @@ final class KernelBootstrapChecks {
     }
 
     private static void reentryIsUsage(
-            Function<KernelFixture, ? extends ConsoleKernel> factory) {
+            Function<KernelFixture, ? extends ConsoleKernel> factory, KernelWaits waits) {
         String name = KernelNames.exactName();
         KernelScene scene = new KernelScene()
                 .command(name, KernelCommands.writeLine(OUTPUT_LINE, BODY_STATUS))
@@ -219,7 +221,7 @@ final class KernelBootstrapChecks {
         AtomicBoolean attempted = new AtomicBoolean();
         scene.onBootstrap(() -> reenter(scene, name, problems, attempted));
         ConsoleKernel kernel = scene.start(factory);
-        KernelThreads.runWithin(kernel::bootstrap, ConcurrentRun.START_WAIT_SECONDS);
+        KernelThreads.runWithin(kernel::bootstrap, waits.startSeconds());
         KernelExpect.Run called =
                 KernelExpect.call(kernel, name, Collections.<String>emptyList());
         KernelExpect.exactLine(called.text(), OUTPUT_LINE);

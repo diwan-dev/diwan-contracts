@@ -15,9 +15,10 @@ import org.aristonis.diwan.contracts.testing.internal.ConcurrentRun;
  * while another thread acts.
  *
  * <p>The held step counts down {@code entered} when it starts, counts the entry, then waits for
- * {@code release} within the shared start bound. When the hold was built with a fault, the step
- * throws that fault after the release; otherwise it returns. A check releases the hold in the same
- * {@code finally} block that shuts its pool down, so a failing check never leaves a step held.
+ * {@code release} within the start bound it was given. When the hold was built with a fault, the
+ * step throws that fault after the release; otherwise it returns. A check releases the hold in
+ * the same {@code finally} block that shuts its pool down, so a failing check never leaves a step
+ * held.
  *
  * <p>Thread safety: every member is safe to call from any thread.
  */
@@ -30,20 +31,27 @@ final class KernelHold {
     private final CountDownLatch entered = new CountDownLatch(1);
     private final CountDownLatch release = new CountDownLatch(1);
     private final AtomicInteger entries = new AtomicInteger();
+    private final KernelWaits waits;
     private final KernelFaults.PlainFault afterRelease;
 
-    /** Creates a hold whose step returns normally once it is released. */
-    KernelHold() {
-        this(null);
+    /**
+     * Creates a hold whose step returns normally once it is released.
+     *
+     * @param waits the wait limits of the check; its start limit bounds both waits of the hold
+     */
+    KernelHold(KernelWaits waits) {
+        this(waits, null);
     }
 
     /**
      * Creates a hold whose step throws one fault once it is released.
      *
+     * @param waits the wait limits of the check; its start limit bounds both waits of the hold
      * @param afterRelease the fault the step throws after the release; null for a step that
      *     returns normally
      */
-    KernelHold(KernelFaults.PlainFault afterRelease) {
+    KernelHold(KernelWaits waits, KernelFaults.PlainFault afterRelease) {
+        this.waits = waits;
         this.afterRelease = afterRelease;
     }
 
@@ -74,7 +82,7 @@ final class KernelHold {
     private void hold() {
         entries.incrementAndGet();
         entered.countDown();
-        ConcurrentRun.awaitLatch(release, NEVER_RELEASED, THREADS);
+        ConcurrentRun.awaitLatch(release, waits.startSeconds(), NEVER_RELEASED, THREADS);
         if (afterRelease != null) {
             throw afterRelease;
         }
@@ -85,7 +93,7 @@ final class KernelHold {
      * when none did.
      */
     void awaitEntered() {
-        ConcurrentRun.awaitLatch(entered, NEVER_ENTERED, THREADS);
+        ConcurrentRun.awaitLatch(entered, waits.startSeconds(), NEVER_ENTERED, THREADS);
     }
 
     /** Lets every held step go on; safe to call more than once. */

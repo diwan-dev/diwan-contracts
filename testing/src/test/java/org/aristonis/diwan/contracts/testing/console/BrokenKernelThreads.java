@@ -43,9 +43,17 @@ final class BrokenKernelThreads {
     private static final String DEPTH_THREAD = "kernel.depth.isPerThread";
     private static final String DEPTH_HANDOFF = "kernel.depth.handoffStartsAtLevelOne";
     private static final String DEPTH_NESTED_UNIT = "kernel.depth.nestedStaysInOuterUnit";
+
+    /** The row whose units wait for each other; run it with {@link #SERIAL_WAITS}. */
+    static final String ONE_AT_A_TIME = "unitsRunOneAtATime";
+
+    /** Limits whose probe ends before a waiting unit of that row gives up and runs. */
+    static final KernelWaits SERIAL_WAITS =
+            new KernelWaits(KernelWaits.STANDARD.startSeconds(), 1);
+
     private static final String UNITS_ONCE = "kernel.units.bootstrapOnceOverManyUnits";
     private static final String UNITS_CONCURRENT = "kernel.units.concurrentUnitsKeepOwnWriters";
-    private static final long SERIAL_WAIT_SECONDS = 8;
+    private static final long SERIAL_WAIT_SECONDS = 3;
     private static final int OVER_CAP = 2000;
     private static final int SMALL_LIMIT = 3;
 
@@ -224,7 +232,7 @@ final class BrokenKernelThreads {
                         "kernel.depth.nestedStaysInOuterUnit"));
         cases.add(
                 new BrokenCase<>(
-                        "unitsRunOneAtATime",
+                        ONE_AT_A_TIME,
                         fixture -> new SerialUnitsKernel(fixture),
                         UNITS_CONCURRENT));
         cases.add(
@@ -612,7 +620,7 @@ final class BrokenKernelThreads {
 
     /**
      * Lets one top-level unit run at a time: a unit that finds another running waits for it, up
-     * to a bound that is longer than the check's probe, and then runs anyway.
+     * to a bound that is longer than the probe of {@link #SERIAL_WAITS}, and then runs anyway.
      */
     private static final class SerialUnitsKernel extends ReferenceKernel {
 

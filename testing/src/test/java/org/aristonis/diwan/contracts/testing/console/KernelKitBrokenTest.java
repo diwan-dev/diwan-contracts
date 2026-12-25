@@ -2,7 +2,7 @@
 // desc: Tests the kernel kit against every broken kernel: each row fails exactly the checks
 // listed for it, a kernel that does nothing fails every group, and an out-of-range depth
 // limit stops the depth checks before any chain runs.
-// outline: KernelKitBrokenTest, NoOpKernel, ZeroDepthKernel
+// outline: KernelKitBrokenTest, NoOpKernel, ZeroDepthKernel, waitsByRow, kitOf
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.console;
 
@@ -94,16 +94,56 @@ class KernelKitBrokenTest {
     }
 
     private static final Map<String, Set<String>> FAILED_BY_ROW = new HashMap<>();
+    private static Set<String> failedByNoOp;
+
+    /**
+     * Limits for kernels that use up a whole start limit. The probe stays at the standard, because
+     * these kernels pass or never reach the check that probes.
+     */
+    private static final KernelWaits HANGING_WAITS =
+            new KernelWaits(5, KernelWaits.STANDARD.probeSeconds());
+
+    /** Limits for the do-nothing kernel, which must fail every check that waits anyway. */
+    private static final KernelWaits NO_OP_WAITS = new KernelWaits(1, 1);
+
+    /** The rows that would wait out the standard limits; every other row keeps the standard. */
+    private static final Map<String, KernelWaits> WAITS_BY_ROW = waitsByRow();
+
+    private static Map<String, KernelWaits> waitsByRow() {
+        Map<String, KernelWaits> waits = new HashMap<>();
+        waits.put("waitsOnItself", HANGING_WAITS);
+        waits.put("depthOffByOne", HANGING_WAITS);
+        waits.put(BrokenKernelThreads.ONE_AT_A_TIME, BrokenKernelThreads.SERIAL_WAITS);
+        return waits;
+    }
+
+    private static KernelContract kitOf(
+            BrokenCase<Function<KernelFixture, ? extends ConsoleKernel>> row) {
+        return new KernelContract(
+                row.factory(), WAITS_BY_ROW.getOrDefault(row.name(), KernelWaits.STANDARD));
+    }
 
     /** The checks a row's kernel fails, computed once per row and shared by the tests. */
     private static synchronized Set<String> failedOf(BrokenCase<Function<KernelFixture, ? extends ConsoleKernel>> row) {
         Set<String> cached = FAILED_BY_ROW.get(row.name());
         if (cached == null) {
             cached = KitCheckNames.failedNames(
-                    runnable(new KernelContract(row.factory())));
+                    runnable(kitOf(row)));
             FAILED_BY_ROW.put(row.name(), cached);
         }
         return cached;
+    }
+
+    private static KernelContract noOpKit() {
+        return new KernelContract(fixture -> new NoOpKernel(), NO_OP_WAITS);
+    }
+
+    /** The checks the do-nothing kernel fails, computed once and shared by the tests. */
+    private static synchronized Set<String> failedOfNoOp() {
+        if (failedByNoOp == null) {
+            failedByNoOp = KitCheckNames.failedNames(runnable(noOpKit()));
+        }
+        return failedByNoOp;
     }
 
     static List<BrokenCase<Function<KernelFixture, ? extends ConsoleKernel>>> allCases() {
@@ -148,6 +188,17 @@ class KernelKitBrokenTest {
         assertEquals(LOOKUP_ROWS, lookup, "BrokenKernelLookup row count");
         assertEquals(THREADS_ROWS, threads, "BrokenKernelThreads row count");
         assertEquals(VALUES_ROWS, values, "BrokenKernelValues row count");
+    }
+
+    @Test
+    void clientsGetTheLongWaitLimits() {
+        // Arrange
+        // Act
+        KernelWaits standard = KernelWaits.STANDARD;
+
+        // Assert
+        assertEquals(30, standard.startSeconds(), "start limit in seconds");
+        assertEquals(5, standard.probeSeconds(), "probe limit in seconds");
     }
 
     @Test
@@ -198,7 +249,7 @@ class KernelKitBrokenTest {
     @MethodSource("brokenKernels")
     void verifyAllNamesEveryFailedCheckAndHoldsNoMarker(String name, BrokenCase<Function<KernelFixture, ? extends ConsoleKernel>> row) {
         // Arrange
-        KernelContract kit = new KernelContract(row.factory());
+        KernelContract kit = kitOf(row);
         Set<String> failedChecks = failedOf(row);
 
         // Act
@@ -215,10 +266,8 @@ class KernelKitBrokenTest {
     @Test
     void kernelThatDoesNothingFailsEveryGroup() {
         // Arrange
-        KernelContract kit = new KernelContract(fixture -> new NoOpKernel());
-
         // Act
-        Set<String> failed = KitCheckNames.failedNames(runnable(kit));
+        Set<String> failed = failedOfNoOp();
 
         // Assert
         for (String group : GROUPS) {
@@ -234,9 +283,8 @@ class KernelKitBrokenTest {
     @Test
     void kernelThatDoesNothingPassesOnlyThePinnedChecks() {
         // Arrange
-        KernelContract kit = new KernelContract(fixture -> new NoOpKernel());
-        List<ContractCheck> checks = runnable(kit);
-        Set<String> failed = KitCheckNames.failedNames(checks);
+        List<ContractCheck> checks = runnable(noOpKit());
+        Set<String> failed = failedOfNoOp();
 
         // Act
         Set<String> passed = new LinkedHashSet<>();

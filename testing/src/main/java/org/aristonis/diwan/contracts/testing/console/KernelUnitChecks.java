@@ -119,13 +119,16 @@ final class KernelUnitChecks {
         private final int status;
         private final CountDownLatch inside;
         private final CountDownLatch otherInside;
+        private final long probeSeconds;
         private final AtomicReference<AssertionError> failure = new AtomicReference<>();
 
-        Meeting(String tag, int status, CountDownLatch inside, CountDownLatch otherInside) {
+        Meeting(String tag, int status, CountDownLatch inside, CountDownLatch otherInside,
+                long probeSeconds) {
             this.tag = tag;
             this.status = status;
             this.inside = inside;
             this.otherInside = otherInside;
+            this.probeSeconds = probeSeconds;
         }
 
         AssertionError failure() {
@@ -143,7 +146,7 @@ final class KernelUnitChecks {
             inside.countDown();
             try {
                 ConcurrentRun.awaitLatch(
-                        otherInside, ConcurrentRun.PROBE_WAIT_SECONDS, NOT_AT_ONCE, THREADS);
+                        otherInside, probeSeconds, NOT_AT_ONCE, THREADS);
             } catch (AssertionError notAtOnce) {
                 failure.set(notAtOnce);
                 return status;
@@ -158,14 +161,16 @@ final class KernelUnitChecks {
      *
      * @param factory the factory of the implementation under test; each check builds its own
      *     kernel from it, and this method never calls it
+     * @param waits the wait limits of the checks that hold a thread
      * @return the checks of this group in a new list a caller may extend; never null
      */
-    static List<ContractCheck> of(Function<KernelFixture, ? extends ConsoleKernel> factory) {
+    static List<ContractCheck> of(
+            Function<KernelFixture, ? extends ConsoleKernel> factory, KernelWaits waits) {
         List<ContractCheck> checks = new ArrayList<>();
         checks.add(new ContractCheck("kernel.units.bootstrapOnceOverManyUnits",
                 () -> bootstrapOnceOverManyUnits(factory)));
         checks.add(new ContractCheck("kernel.units.concurrentUnitsKeepOwnWriters",
-                () -> concurrentUnitsKeepOwnWriters(factory)));
+                () -> concurrentUnitsKeepOwnWriters(factory, waits)));
         return checks;
     }
 
@@ -179,15 +184,15 @@ final class KernelUnitChecks {
     }
 
     private static void concurrentUnitsKeepOwnWriters(
-            Function<KernelFixture, ? extends ConsoleKernel> factory) {
+            Function<KernelFixture, ? extends ConsoleKernel> factory, KernelWaits waits) {
         String nameA = KernelNames.exactName();
         String nameB = KernelNames.aliasName();
         String argumentA = KernelNames.fresh("first");
         String argumentB = KernelNames.fresh("second");
         CountDownLatch aInside = new CountDownLatch(1);
         CountDownLatch bInside = new CountDownLatch(1);
-        Meeting unitA = new Meeting("a.", STATUS_A, aInside, bInside);
-        Meeting unitB = new Meeting("b.", STATUS_B, bInside, aInside);
+        Meeting unitA = new Meeting("a.", STATUS_A, aInside, bInside, waits.probeSeconds());
+        Meeting unitB = new Meeting("b.", STATUS_B, bInside, aInside, waits.probeSeconds());
         KernelScene scene = new KernelScene()
                 .command(nameA, unitA)
                 .command(nameB, unitB)
@@ -212,11 +217,11 @@ final class KernelUnitChecks {
             }));
             AtomicReference<List<String>> listed = new AtomicReference<>();
             futures.add(pool.submit(() -> {
-                ConcurrentRun.awaitLatch(aInside, NOT_AT_ONCE, THREADS);
+                ConcurrentRun.awaitLatch(aInside, waits.startSeconds(), NOT_AT_ONCE, THREADS);
                 listed.set(KernelExpect.commandNames(kernel));
                 return Boolean.TRUE;
             }));
-            ConcurrentRun.joinAll(futures, ConcurrentRun.START_WAIT_SECONDS, THREAD, THREADS);
+            ConcurrentRun.joinAll(futures, waits.startSeconds(), THREAD, THREADS);
             List<String> expectedNames = new ArrayList<>(Arrays.asList(nameA, nameB));
             Collections.sort(expectedNames);
             Verify.isTrue(expectedNames.equals(listed.get()),

@@ -118,9 +118,11 @@ final class KernelDepthChecks {
      *
      * @param factory the factory of the implementation under test; each check builds its own
      *     kernel from it, and this method never calls it
+     * @param waits the wait limits of the checks that hold a thread
      * @return the checks of this group in a new list a caller may extend; never null
      */
-    static List<ContractCheck> of(Function<KernelFixture, ? extends ConsoleKernel> factory) {
+    static List<ContractCheck> of(
+            Function<KernelFixture, ? extends ConsoleKernel> factory, KernelWaits waits) {
         List<ContractCheck> checks = new ArrayList<>();
         checks.add(new ContractCheck("kernel.depth.limitRunsNLevels",
                 () -> limitRunsNLevels(factory)));
@@ -131,9 +133,9 @@ final class KernelDepthChecks {
         checks.add(new ContractCheck("kernel.depth.limitBeforeBootstrap",
                 () -> limitBeforeBootstrap(factory)));
         checks.add(new ContractCheck("kernel.depth.isPerThread",
-                () -> isPerThread(factory)));
+                () -> isPerThread(factory, waits)));
         checks.add(new ContractCheck("kernel.depth.handoffStartsAtLevelOne",
-                () -> handoffStartsAtLevelOne(factory)));
+                () -> handoffStartsAtLevelOne(factory, waits)));
         checks.add(new ContractCheck("kernel.depth.nestedStaysInOuterUnit",
                 () -> nestedStaysInOuterUnit(factory)));
         return checks;
@@ -192,10 +194,11 @@ final class KernelDepthChecks {
                 "maxCallDepth() ran the bootstrap step");
     }
 
-    private static void isPerThread(Function<KernelFixture, ? extends ConsoleKernel> factory) {
+    private static void isPerThread(
+            Function<KernelFixture, ? extends ConsoleKernel> factory, KernelWaits waits) {
         String parkedName = KernelNames.exactName();
         String otherName = KernelNames.aliasName();
-        KernelHold hold = new KernelHold();
+        KernelHold hold = new KernelHold(waits);
         ExecutorService pool = ConcurrentRun.daemonPool(POOL_SIZE, POOL_NAME);
         try {
             KernelScene scene = new KernelScene();
@@ -216,10 +219,10 @@ final class KernelDepthChecks {
                 return Boolean.TRUE;
             });
             ConcurrentRun.joinAll(only(free),
-                    ConcurrentRun.START_WAIT_SECONDS, THREAD, THREADS);
+                    waits.startSeconds(), THREAD, THREADS);
             hold.release();
             ConcurrentRun.joinAll(only(held),
-                    ConcurrentRun.START_WAIT_SECONDS, THREAD, THREADS);
+                    waits.startSeconds(), THREAD, THREADS);
         } finally {
             hold.release();
             pool.shutdownNow();
@@ -227,7 +230,7 @@ final class KernelDepthChecks {
     }
 
     private static void handoffStartsAtLevelOne(
-            Function<KernelFixture, ? extends ConsoleKernel> factory) {
+            Function<KernelFixture, ? extends ConsoleKernel> factory, KernelWaits waits) {
         String outerName = KernelNames.exactName();
         String otherName = KernelNames.aliasName();
         AtomicInteger limitRef = new AtomicInteger();
@@ -241,7 +244,7 @@ final class KernelDepthChecks {
                     return Boolean.TRUE;
                 });
                 ConcurrentRun.joinAll(only(elsewhere),
-                    ConcurrentRun.START_WAIT_SECONDS, THREAD, THREADS);
+                        waits.startSeconds(), THREAD, THREADS);
                 return 0;
             };
             Dive outer = new Dive(scene, outerName, handoff);
@@ -254,7 +257,7 @@ final class KernelDepthChecks {
                 return Boolean.TRUE;
             });
             ConcurrentRun.joinAll(only(chain),
-                    ConcurrentRun.START_WAIT_SECONDS, THREAD, THREADS);
+                    waits.startSeconds(), THREAD, THREADS);
         } finally {
             pool.shutdownNow();
         }

@@ -130,6 +130,7 @@ public final class KernelContract {
             new LinkedHashSet<>(Collections.singletonList(KernelLocaleChecks.TURKISH_LOOKUP)));
 
     private final Function<KernelFixture, ? extends ConsoleKernel> factory;
+    private final KernelWaits waits;
 
     /**
      * Creates the kit for one implementation.
@@ -139,7 +140,20 @@ public final class KernelContract {
      * @throws NullPointerException if {@code factory} is {@code null}
      */
     public KernelContract(Function<KernelFixture, ? extends ConsoleKernel> factory) {
+        this(factory, KernelWaits.STANDARD);
+    }
+
+    /**
+     * Creates the kit with other wait limits, for the kit's own tests of kernels that hang.
+     *
+     * @param factory a function that builds a new kernel from the given fixture
+     * @param waits the wait limits of the checks that hold a thread
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    KernelContract(
+            Function<KernelFixture, ? extends ConsoleKernel> factory, KernelWaits waits) {
         this.factory = Objects.requireNonNull(factory, "factory");
+        this.waits = Objects.requireNonNull(waits, "waits");
     }
 
     /**
@@ -162,9 +176,9 @@ public final class KernelContract {
         all.addAll(KernelUnknownChecks.of(factory));
         all.addAll(KernelPrivacyChecks.of(factory));
         all.addAll(KernelTerminateChecks.of(factory));
-        all.addAll(KernelBootstrapChecks.of(factory));
-        all.addAll(KernelDepthChecks.of(factory));
-        all.addAll(KernelUnitChecks.of(factory));
+        all.addAll(KernelBootstrapChecks.of(factory, waits));
+        all.addAll(KernelDepthChecks.of(factory, waits));
+        all.addAll(KernelUnitChecks.of(factory, waits));
         all.addAll(KernelGlobalChecks.of(factory));
         all.addAll(KernelNameChecks.of(factory));
         all.addAll(KernelLocaleChecks.of(factory));
