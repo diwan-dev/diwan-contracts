@@ -76,7 +76,8 @@ public interface FieldValues {
      *
      * <p>It is the key as written, stars included, and stays that of the rule's own list when the
      * rule runs ahead of it, as an implicit rule does. For rules added by {@code sometimes} it is
-     * the attribute given there.
+     * the attribute given there. For an {@code after} rule this text is empty, while
+     * {@link ValidationError#ruleKey()} of its failure is the reported field.
      *
      * @return the rule key; empty for an {@code after} rule, never null
      */

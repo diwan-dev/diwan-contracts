@@ -125,6 +125,53 @@ class RuleReportingTest {
         assertThrows(NullPointerException.class, validator::fails);
     }
 
+    private static ValidationRule keyedWith(String messageKey, Map<String, String> parameters) {
+        return new ValidationRule() {
+            @Override
+            public void validate(String attribute, Object value, Failures fail) {
+                fail.fail("bad", messageKey, parameters);
+            }
+
+            @Override
+            public String ruleName() {
+                return "inline";
+            }
+        };
+    }
+
+    @Test
+    void keyedFailGivesTheErrorItsKeyAndParameters() {
+        // Arrange
+        Validator validator = validatorFor(
+                "name", keyedWith("inline.bad", Collections.singletonMap("max", "3")));
+
+        // Act
+        ValidationError error = validator.errors().field("name").first().get();
+
+        // Assert
+        assertEquals("inline.bad", error.messageKey().get());
+        assertEquals(Collections.singletonMap("max", "3"), error.parameters());
+    }
+
+    @Test
+    void emptyMessageKeyIsRefused() {
+        // Arrange
+        Validator validator = validatorFor("name", keyedWith("", Collections.emptyMap()));
+
+        // Act and Assert
+        assertThrows(IllegalArgumentException.class, validator::fails);
+    }
+
+    @Test
+    void nullParameterValueIsRefused() {
+        // Arrange
+        Validator validator = validatorFor(
+                "name", keyedWith("inline.bad", Collections.singletonMap("max", null)));
+
+        // Act and Assert
+        assertThrows(NullPointerException.class, validator::fails);
+    }
+
     @Test
     void emptyMessageThrowsMessageEmptyException() {
         // Arrange

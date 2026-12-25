@@ -4,8 +4,8 @@
 // runImplicitFirst, declaringRules, orderAtPath, skipsNull, noteFailure, isStopped, stopsRun,
 // castAtPath, callTypeRule, recordCast, runCastAtPath, valueForRule, validatedValue,
 // checkOneTypeRule, requireOneTypeRule, runAtPath, callFieldRule, callMissingRule, callAfterRule,
-// runAfterRules, recordFailure, castHas, castGet, typeListFor, listsAt,
-// isTypeRuleCalled, viewValue, rethrowCastFault
+// runAfterRules, keptMessageKey, keptParameters, ruleKeyOf, recordFailure, castHas, castGet,
+// typeListFor, listsAt, isTypeRuleCalled, viewValue, rethrowCastFault
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
@@ -58,6 +58,9 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
     // The list whose turn is running: castAtPath has no list parameter.
     private List<ValidationRule> currentList;
     private Map<String, List<List<ValidationRule>>> listsByPath;
+    // Set by a sink for the one recordFailure call it makes, so that an override of
+    // recordFailure needs no more arguments. Null for a record made without a sink.
+    private Report reporting;
     private boolean stopRequested;
     private boolean ran;
     private boolean running;
@@ -256,7 +259,8 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
             if (stopsRun()) {
                 return;
             }
-            callAfterRule(rule, data, new Sink("", rule));
+            // The place still holds the last list's key; an after rule has none.
+            callAfterRule(rule, data, new Sink("", rule, ""));
         }
     }
 
@@ -736,6 +740,55 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
         }
     }
 
+    /**
+     * Picks the message key an error holds.
+     *
+     * @param messageKey the key the rule gave, null for a failure without one
+     * @param path the path the failing rule runs at
+     * @param attribute the attribute the failure is reported under
+     * @param rule the failing rule
+     * @return the given key, null for none
+     */
+    protected String keptMessageKey(String messageKey, String path, String attribute,
+            ValidationRule rule) {
+        return messageKey;
+    }
+
+    /**
+     * Picks the parameters an error holds.
+     *
+     * @param parameters the map the rule gave, empty for a failure without a key
+     * @param path the path the failing rule runs at
+     * @param attribute the attribute the failure is reported under
+     * @param rule the failing rule
+     * @return a read-only copy that iterates in the order of the given map
+     * @throws NullPointerException if a name or a value is null
+     */
+    protected Map<String, String> keptParameters(Map<String, String> parameters, String path,
+            String attribute, ValidationRule rule) {
+        // The copy is checked, not the source, which may answer differently on a second read.
+        Map<String, String> copy = new LinkedHashMap<>(parameters);
+        copy.forEach((name, value) -> {
+            Objects.requireNonNull(name, "parameter name");
+            Objects.requireNonNull(value, "parameter value");
+        });
+        return Collections.unmodifiableMap(copy);
+    }
+
+    /**
+     * Picks the rule key of an error.
+     *
+     * @param writtenKey the rule key of the list that holds the rule, empty for an after rule
+     * @param path the path the failing rule runs at
+     * @param attribute the attribute the failure is reported under
+     * @param rule the failing rule
+     * @return the written key for a failure under exactly the own path, else the attribute
+     */
+    protected String ruleKeyOf(String writtenKey, String path, String attribute,
+            ValidationRule rule) {
+        return !writtenKey.isEmpty() && path.equals(attribute) ? writtenKey : attribute;
+    }
+
     /** Records one failure for a field. */
     protected void recordFailure(String field, String text, ValidationRule rule) {
         Objects.requireNonNull(field, "attribute");
@@ -743,7 +796,11 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
         if (text.isEmpty()) {
             throw new DiwanContractsMessageEmptyException(field);
         }
-        recorded.add(new ReferenceError(field, lookup(field), text, rule));
+        recorded.add(reporting == null
+                ? new ReferenceError(field, lookup(field), text, rule)
+                : new ReferenceError(field, lookup(field), text, rule,
+                        Optional.ofNullable(reporting.messageKey()), reporting.parameters(),
+                        reporting.ruleKey()));
         bag.add(field, text);
         List<ValidationRule> rules = failed.computeIfAbsent(field, key -> new ArrayList<>());
         if (!containsSame(rules, rule)) {
@@ -760,15 +817,25 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
         return false;
     }
 
+    /** What a sink adds to the record it asks for. */
+    private record Report(String messageKey, Map<String, String> parameters, String ruleKey) {
+    }
+
     /** The sink one rule call reports to; a failure without an attribute goes to its path. */
     private final class Sink implements Failures {
 
         private final String path;
         private final ValidationRule rule;
+        private final String writtenKey;
 
         Sink(String path, ValidationRule rule) {
+            this(path, rule, currentPlace.ruleKey());
+        }
+
+        Sink(String path, ValidationRule rule, String writtenKey) {
             this.path = path;
             this.rule = rule;
+            this.writtenKey = writtenKey;
         }
 
         @Override
@@ -778,7 +845,38 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
 
         @Override
         public void fail(String attribute, String message) {
-            recordFailure(attribute, message, rule);
+            report(attribute, message, null, Collections.emptyMap());
+        }
+
+        @Override
+        public void fail(String message, String messageKey, Map<String, String> parameters) {
+            fail(path, message, messageKey, parameters);
+        }
+
+        @Override
+        public void fail(String attribute, String message, String messageKey,
+                Map<String, String> parameters) {
+            Objects.requireNonNull(attribute, "attribute");
+            Objects.requireNonNull(message, "message");
+            Objects.requireNonNull(messageKey, "messageKey");
+            Objects.requireNonNull(parameters, "parameters");
+            if (messageKey.isEmpty()) {
+                throw new IllegalArgumentException("messageKey must not be empty");
+            }
+            report(attribute, message, messageKey, parameters);
+        }
+
+        private void report(String attribute, String message, String messageKey,
+                Map<String, String> parameters) {
+            reporting = new Report(
+                    keptMessageKey(messageKey, path, attribute, rule),
+                    keptParameters(parameters, path, attribute, rule),
+                    ruleKeyOf(writtenKey, path, attribute, rule));
+            try {
+                recordFailure(attribute, message, rule);
+            } finally {
+                reporting = null;
+            }
             noteFailure(path, attribute, rule);
         }
     }

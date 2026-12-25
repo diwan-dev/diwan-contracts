@@ -28,8 +28,10 @@ package org.aristonis.diwan.contracts.validation;
  *       {@code fail} more than once.
  *   <li>The message passed to {@code fail} is a finished sentence (English by default in the rules
  *       of diwan-validation). It may name the field and never names {@code value} or any part of
- *       it. The validator never changes the text: {@link ValidationError#message()} equals what the
- *       rule gave, so an application translates it by {@link #ruleName()} and field.
+ *       it. The validator never changes the text: {@link ValidationError#message()} equals what
+ *       the rule gave. The application owns the text its user reads and maps
+ *       {@link ValidationError#messageKey()} and {@link ValidationError#parameters()} to it;
+ *       without a key it falls back to {@link #ruleName()} or to the message.
  *   <li>{@link #ruleName()} returns the same text on every call, and the text matches
  *       {@code [a-z][a-z0-9_]*}: a lowercase letter first, then lowercase letters, digits and
  *       underscores, with no dot and no colon. It is a declared name such as

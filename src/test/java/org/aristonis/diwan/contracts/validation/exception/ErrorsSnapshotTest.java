@@ -1,20 +1,24 @@
 // --- about start ---
-// desc: Tests that ErrorsSnapshot rejects a hostile source with a documented, value-free
-// exception.
-// outline: ErrorsSnapshotTest, MapErrors, StubError, StubRule
+// desc: Tests that ErrorsSnapshot copies each error into a frozen one and rejects a hostile
+//   source with a documented, value-free exception.
+// outline: ErrorsSnapshotTest, MapErrors, StubError, KeyedError, FirstReadEntry, StubRule
 // --- about end ---
 package org.aristonis.diwan.contracts.validation.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.aristonis.diwan.contracts.validation.Failures;
 import org.aristonis.diwan.contracts.validation.FieldErrors;
@@ -40,6 +44,27 @@ class ErrorsSnapshotTest {
 
     private static ValidationRule rule(String name) {
         return new StubRule(name);
+    }
+
+    private static Map<String, String> threeParameters() {
+        Map<String, String> parameters = new LinkedHashMap<>();
+        parameters.put("mid", "3");
+        parameters.put("alpha", "2");
+        parameters.put("zeta", "1");
+        return parameters;
+    }
+
+    private static List<Map.Entry<String, String>> threeEntries() {
+        return List.of(Map.entry("mid", "3"), Map.entry("alpha", "2"), Map.entry("zeta", "1"));
+    }
+
+    private static ValidationError keyed(
+            Optional<String> messageKey, Map<String, String> parameters, String ruleKey) {
+        return new KeyedError(messageKey, parameters, ruleKey);
+    }
+
+    private static ValidationError copyOfOne(ValidationError error) {
+        return ErrorsSnapshot.of(source(error.field(), error)).all().get(0);
     }
 
     private static void assertValueFree(Throwable thrown) {
@@ -218,6 +243,190 @@ class ErrorsSnapshotTest {
         assertEquals("name", copy.all().get(0).field());
     }
 
+    @Test
+    void copyKeepsMessageKeyParameterOrderAndRuleKey() {
+        // Arrange
+        ValidationError error = keyed(Optional.of("max.text"), threeParameters(), "tags.*");
+
+        // Act
+        ValidationError copy = copyOfOne(error);
+
+        // Assert
+        assertEquals(Optional.of("max.text"), copy.messageKey());
+        assertEquals(threeEntries(), List.copyOf(copy.parameters().entrySet()));
+        assertEquals("tags.*", copy.ruleKey());
+    }
+
+    // A second order: a map that sorts or hashes its names can match one order by chance.
+    @Test
+    void copyKeepsASecondParameterOrder() {
+        // Arrange
+        Map<String, String> parameters = new LinkedHashMap<>();
+        parameters.put("alpha", "2");
+        parameters.put("zeta", "1");
+        parameters.put("mid", "3");
+
+        // Act
+        ValidationError copy =
+                copyOfOne(keyed(Optional.of("max.text"), parameters, "tags.*"));
+
+        // Assert
+        assertEquals(List.of(Map.entry("alpha", "2"), Map.entry("zeta", "1"),
+                Map.entry("mid", "3")), List.copyOf(copy.parameters().entrySet()));
+    }
+
+    @Test
+    void copyOfAnErrorWithoutAKeyHasNoneAndTheFieldAsRuleKey() {
+        // Arrange
+        ValidationError error = error("name", "required", rule("required"));
+
+        // Act
+        ValidationError copy = copyOfOne(error);
+
+        // Assert
+        assertEquals(Optional.empty(), copy.messageKey());
+        assertTrue(copy.parameters().isEmpty());
+        assertThrows(UnsupportedOperationException.class,
+                () -> copy.parameters().put("extra", "4"));
+        assertEquals("name", copy.ruleKey());
+    }
+
+    @Test
+    void parametersAreReadFromTheSourceMapOnce() {
+        // Arrange
+        Map<String, String> readOnce = new AbstractMap<String, String>() {
+            private final Set<Map.Entry<String, String>> entries = new LinkedHashSet<>(
+                    Collections.singletonList(new FirstReadEntry("max", "3")));
+
+            @Override
+            public Set<Map.Entry<String, String>> entrySet() {
+                return entries;
+            }
+        };
+        ValidationError error = keyed(Optional.of("max.text"), readOnce, "tags.*");
+
+        // Act
+        ValidationError copy = copyOfOne(error);
+
+        // Assert
+        assertEquals(List.of(Map.entry("max", "3")), List.copyOf(copy.parameters().entrySet()));
+    }
+
+    @Test
+    void laterChangeOfTheSourceMapDoesNotReachTheCopy() {
+        // Arrange
+        Map<String, String> parameters = threeParameters();
+        ValidationError copy = copyOfOne(keyed(Optional.of("max.text"), parameters, "tags.*"));
+
+        // Act
+        parameters.put("zeta", "9");
+        parameters.put("extra", "4");
+        parameters.remove("alpha");
+
+        // Assert
+        assertEquals(threeEntries(), List.copyOf(copy.parameters().entrySet()));
+    }
+
+    @Test
+    void copiedParametersCannotBeWrittenByAnyPath() {
+        // Arrange
+        ValidationError copy =
+                copyOfOne(keyed(Optional.of("max.text"), threeParameters(), "tags.*"));
+        Map<String, String> parameters = copy.parameters();
+        Map.Entry<String, String> first = parameters.entrySet().iterator().next();
+
+        // Act and Assert
+        assertThrows(UnsupportedOperationException.class, () -> parameters.put("extra", "4"));
+        assertThrows(UnsupportedOperationException.class, () -> parameters.remove("zeta"));
+        assertThrows(UnsupportedOperationException.class, () -> parameters.clear());
+        assertThrows(UnsupportedOperationException.class, () -> first.setValue("9"));
+        assertThrows(UnsupportedOperationException.class,
+                () -> parameters.keySet().remove("zeta"));
+        assertThrows(UnsupportedOperationException.class,
+                () -> parameters.values().remove("1"));
+        assertEquals(threeEntries(), List.copyOf(parameters.entrySet()));
+    }
+
+    @Test
+    void nullMessageKeyOptionalThrowsNullPointerWithConstantMessage() {
+        // Arrange
+        ValidationError hostile = keyed(null, threeParameters(), "tags.*");
+
+        // Act
+        NullPointerException thrown = assertThrows(NullPointerException.class,
+                () -> copyOfOne(hostile));
+
+        // Assert
+        assertEquals(INVALID, thrown.getMessage());
+    }
+
+    @Test
+    void nullParametersThrowNullPointerWithConstantMessage() {
+        // Arrange
+        ValidationError hostile = keyed(Optional.of("max.text"), null, "tags.*");
+
+        // Act
+        NullPointerException thrown = assertThrows(NullPointerException.class,
+                () -> copyOfOne(hostile));
+
+        // Assert
+        assertEquals(INVALID, thrown.getMessage());
+    }
+
+    @Test
+    void nullParameterNameThrowsNullPointerWithConstantMessage() {
+        // Arrange
+        ValidationError hostile = keyed(
+                Optional.of("max.text"), Collections.singletonMap(null, SECRET), "tags.*");
+
+        // Act
+        NullPointerException thrown = assertThrows(NullPointerException.class,
+                () -> copyOfOne(hostile));
+
+        // Assert
+        assertEquals(INVALID, thrown.getMessage());
+    }
+
+    @Test
+    void nullParameterValueThrowsNullPointerWithConstantMessage() {
+        // Arrange
+        ValidationError hostile = keyed(
+                Optional.of("max.text"), Collections.singletonMap("max", null), "tags.*");
+
+        // Act
+        NullPointerException thrown = assertThrows(NullPointerException.class,
+                () -> copyOfOne(hostile));
+
+        // Assert
+        assertEquals(INVALID, thrown.getMessage());
+    }
+
+    @Test
+    void nullRuleKeyThrowsNullPointerWithConstantMessage() {
+        // Arrange
+        ValidationError hostile = keyed(Optional.of("max.text"), threeParameters(), null);
+
+        // Act
+        NullPointerException thrown = assertThrows(NullPointerException.class,
+                () -> copyOfOne(hostile));
+
+        // Assert
+        assertEquals(INVALID, thrown.getMessage());
+    }
+
+    @Test
+    void emptyMessageKeyThrowsIllegalArgumentWithConstantMessage() {
+        // Arrange
+        ValidationError hostile = keyed(Optional.of(""), threeParameters(), "tags.*");
+
+        // Act
+        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+                () -> copyOfOne(hostile));
+
+        // Assert
+        assertEquals(INVALID, thrown.getMessage());
+    }
+
     private static class MapErrors implements ValidationErrors {
 
         private final Map<String, List<ValidationError>> map;
@@ -292,6 +501,75 @@ class ErrorsSnapshotTest {
         @Override
         public ValidationRule rule() {
             return rule;
+        }
+    }
+
+    private static final class KeyedError implements ValidationError {
+
+        private final Optional<String> messageKey;
+        private final Map<String, String> parameters;
+        private final String ruleKey;
+
+        KeyedError(Optional<String> messageKey, Map<String, String> parameters, String ruleKey) {
+            this.messageKey = messageKey;
+            this.parameters = parameters;
+            this.ruleKey = ruleKey;
+        }
+
+        @Override
+        public String field() {
+            return "tags.1";
+        }
+
+        @Override
+        public Object input() {
+            return SECRET;
+        }
+
+        @Override
+        public String message() {
+            return "invalid";
+        }
+
+        @Override
+        public ValidationRule rule() {
+            return new StubRule("max");
+        }
+
+        @Override
+        public Optional<String> messageKey() {
+            return messageKey;
+        }
+
+        @Override
+        public Map<String, String> parameters() {
+            return parameters;
+        }
+
+        @Override
+        public String ruleKey() {
+            return ruleKey;
+        }
+    }
+
+    /** An entry that gives its value once and null on every later read. */
+    private static final class FirstReadEntry extends AbstractMap.SimpleEntry<String, String> {
+
+        private static final long serialVersionUID = 1L;
+
+        private boolean isRead;
+
+        FirstReadEntry(String key, String value) {
+            super(key, value);
+        }
+
+        @Override
+        public String getValue() {
+            if (isRead) {
+                return null;
+            }
+            isRead = true;
+            return super.getValue();
         }
     }
 

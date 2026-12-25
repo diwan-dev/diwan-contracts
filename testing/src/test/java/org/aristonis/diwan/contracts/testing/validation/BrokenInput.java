@@ -134,7 +134,12 @@ final class BrokenInput {
                         "validator.stopOnFirstFailure.skipsAfterRules",
                         "validator.casts.castsOtherFieldOnce",
                         "validator.casts.missingAndFailedHaveNoValue",
-                        "validator.casts.errorsRecordedAtFieldTurn"));
+                        "validator.casts.errorsRecordedAtFieldTurn",
+                        "validator.report.messageKeyAndParametersArrive",
+                        "validator.report.plainFailHasNoMessageKey",
+                        "validator.report.ruleKeyOfAnotherFieldIsThatField",
+                        "validator.report.afterRuleKeyIsTheField",
+                        "validator.report.heldCastFailureKeepsMessageKey"));
         cases.add(
                 new BrokenCase<>(
                         "KeysByClassName",
@@ -267,6 +272,25 @@ final class BrokenInput {
                         public void fail(String attribute, String message) {
                             failed[0] = true;
                             failures.fail(attribute, message);
+                        }
+
+                        @Override
+                        public void fail(
+                                String message,
+                                String messageKey,
+                                Map<String, String> parameters) {
+                            failed[0] = true;
+                            failures.fail(message, messageKey, parameters);
+                        }
+
+                        @Override
+                        public void fail(
+                                String attribute,
+                                String message,
+                                String messageKey,
+                                Map<String, String> parameters) {
+                            failed[0] = true;
+                            failures.fail(attribute, message, messageKey, parameters);
                         }
                     };
             call.accept(watching);
@@ -501,6 +525,21 @@ final class BrokenInput {
         @Override
         public ValidationRule rule() {
             return delegate.rule();
+        }
+
+        @Override
+        public Optional<String> messageKey() {
+            return delegate.messageKey();
+        }
+
+        @Override
+        public Map<String, String> parameters() {
+            return delegate.parameters();
+        }
+
+        @Override
+        public String ruleKey() {
+            return delegate.ruleKey();
         }
 
         @Override

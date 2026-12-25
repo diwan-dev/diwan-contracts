@@ -137,7 +137,8 @@ final class BrokenResult {
                         "validator.type.lastListCastWins",
                         "validator.allowsNull.implicitStillRuns",
                         "validator.casts.missingAndFailedHaveNoValue",
-                        "validator.fields.typeRuleStillCast"));
+                        "validator.fields.typeRuleStillCast",
+                        "validator.report.exceptionKeepsMessageKey"));
         cases.add(
                 new BrokenCase<>(
                         "ListBecomesMap",
@@ -813,6 +814,21 @@ final class BrokenResult {
         @Override
         public ValidationRule rule() {
             return source.rule();
+        }
+
+        @Override
+        public Optional<String> messageKey() {
+            return source.messageKey();
+        }
+
+        @Override
+        public Map<String, String> parameters() {
+            return source.parameters();
+        }
+
+        @Override
+        public String ruleKey() {
+            return source.ruleKey();
         }
 
         @Override

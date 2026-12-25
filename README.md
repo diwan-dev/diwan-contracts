@@ -149,7 +149,7 @@ public final class Server {
 `ValidationRule` checks one attribute. A rule names itself with `ruleName()` and checks the
 value in `validate(attribute, value, fail)`. It reports a problem through the `Failures` object:
 `fail(message)` marks the rule's own attribute, and `fail(attribute, message)` marks another
-attribute. The message is a finished sentence that the validator never changes. It may name the field and
+attribute. The forms that end in `messageKey, parameters` also give the error a key. The message is a finished sentence that the validator never changes. It may name the field and
 never contains the input value. `ruleName()` returns the same text on every call and
 matches `[a-z][a-z0-9_]*`: a lowercase letter first, then lowercase letters, digits and underscores,
 with no dot and no colon.
@@ -267,7 +267,11 @@ order. A list index in a rule key is `0|[1-9][0-9]*`; a map key is matched by `e
 
 `Validator` runs its rules once, path by path, and returns the result from `fails()`, `errors()`, `failed()`,
 `validated()` or `validate()`. `errors()` gives a `ValidationErrors` object grouped by field, and
-each `ValidationError` gives the field, the raw input, the message and the rule.
+each `ValidationError` gives the field, the raw input, the message and the rule, and also `messageKey()`,
+`parameters()` and `ruleKey()` (the rule key as written, such as `tags.*` when `tags.1` failed).
+The application owns the text its user reads: it builds it from the key and the parameters, and
+`message()` is the fallback. A rule gives both with `fail(message, messageKey, parameters)`, or with
+the attribute first.
 `stopOnFirstFailure()` ends the run at its first failure: the rule list in progress finishes its
 current path, then no path, list or `after` rule runs.
 `after(ValidationRule)` registers a rule that runs once after all field rules. It is called with the

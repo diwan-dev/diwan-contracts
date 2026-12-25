@@ -74,7 +74,8 @@ final class BrokenFields {
                 "validator.casts.errorsRecordedAtFieldTurn",
                 "validator.casts.errorsDiscardedWhenRunStops",
                 "validator.casts.castThrowEndsRun", "validator.casts.valuesAreReadOnly",
-                "validator.allowsNull.implicitStillRuns"));
+                "validator.allowsNull.implicitStillRuns",
+                "validator.report.heldCastFailureKeepsMessageKey"));
         cases.add(broken("MissingAsNullValue", MissingAsNullValue::new, CALLS,
                 MISSING_VIEW));
         cases.add(broken("PresentNullReadsMissing", PresentNullReadsMissing::new, PRESENT_NULL));

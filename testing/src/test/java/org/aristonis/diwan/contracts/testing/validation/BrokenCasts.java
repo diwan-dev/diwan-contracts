@@ -81,7 +81,8 @@ final class BrokenCasts {
                         "RecordsCastErrorsWhenAsked",
                         new ReferenceFactory(RecordsCastErrorsWhenAsked::new),
                         "validator.casts.errorsRecordedAtFieldTurn",
-                        "validator.casts.errorsDiscardedWhenRunStops"));
+                        "validator.casts.errorsDiscardedWhenRunStops",
+                        "validator.report.heldCastFailureKeepsMessageKey"));
         cases.add(
                 new BrokenCase<>(
                         "FlushesHeldErrors",
@@ -340,6 +341,22 @@ final class BrokenCasts {
                 @Override
                 public void fail(String attribute, String message) {
                     failures.fail(attribute, message);
+                    pending.add(new Held(attribute, message, rule));
+                }
+
+                @Override
+                public void fail(
+                        String message, String messageKey, Map<String, String> parameters) {
+                    fail(path, message, messageKey, parameters);
+                }
+
+                @Override
+                public void fail(
+                        String attribute,
+                        String message,
+                        String messageKey,
+                        Map<String, String> parameters) {
+                    failures.fail(attribute, message, messageKey, parameters);
                     pending.add(new Held(attribute, message, rule));
                 }
             });

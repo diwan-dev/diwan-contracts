@@ -110,7 +110,8 @@ final class BrokenRun {
                         "validator.input.missingCallsValidateMissing",
                         "validator.fields.mistakenPathThrows",
                         "validator.fields.afterRuleReadsPlainNames",
-                        "validator.fields.ruleKeyNamesTheHoldingList"));
+                        "validator.fields.ruleKeyNamesTheHoldingList",
+                        "validator.report.afterRuleKeyIsTheField"));
         cases.add(
                 new BrokenCase<>(
                         "ChangesResult",

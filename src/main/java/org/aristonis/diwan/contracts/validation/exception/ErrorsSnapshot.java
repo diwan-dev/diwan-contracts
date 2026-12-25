@@ -47,9 +47,11 @@ final class ErrorsSnapshot {
      * @param source the errors to copy
      * @return {@code source} itself when it already is a snapshot, otherwise a new copy; never null
      * @throws NullPointerException when {@code source}, its map, a list, an error, or a field,
-     *     message or rule of an error is null
-     * @throws IllegalArgumentException when a rule name is empty, a map key differs from the field
-     *     of its error, or a field has an empty list; the message never holds a value
+     *     message, rule, message key result, parameters map, parameter name, parameter value or
+     *     rule key of an error is null
+     * @throws IllegalArgumentException when a rule name or a message key is empty, a map key
+     *     differs from the field of its error, or a field has an empty list; the message never
+     *     holds a value
      */
     static ValidationErrors of(ValidationErrors source) {
         Objects.requireNonNull(source, "source");
@@ -190,19 +192,40 @@ final class ErrorsSnapshot {
         private final Object input;
         private final String message;
         private final ValidationRule rule;
+        private final Optional<String> messageKey;
+        private final Map<String, String> parameters;
+        private final String ruleKey;
 
         Item(ValidationError source) {
             this.field = source.field();
             this.input = source.input();
             this.message = source.message();
             this.rule = source.rule();
-            if (field == null || message == null || rule == null) {
+            this.messageKey = Objects.requireNonNull(source.messageKey(), INVALID);
+            this.parameters = frozen(Objects.requireNonNull(source.parameters(), INVALID));
+            this.ruleKey = source.ruleKey();
+            if (field == null || message == null || rule == null || ruleKey == null) {
                 throw new NullPointerException(INVALID);
             }
             String ruleName = rule.ruleName();
             if (ruleName == null || ruleName.isEmpty()) {
                 throw new IllegalArgumentException(INVALID);
             }
+            if (messageKey.isPresent() && messageKey.get().isEmpty()) {
+                throw new IllegalArgumentException(INVALID);
+            }
+        }
+
+        // The source map is read once and the copy is checked, so a map that answers differently
+        // on a second read cannot slip a null in. LinkedHashMap keeps the order; Map.copyOf
+        // would lose it.
+        private static Map<String, String> frozen(Map<String, String> source) {
+            Map<String, String> copy = new LinkedHashMap<>(source);
+            for (Map.Entry<String, String> parameter : copy.entrySet()) {
+                Objects.requireNonNull(parameter.getKey(), INVALID);
+                Objects.requireNonNull(parameter.getValue(), INVALID);
+            }
+            return Collections.unmodifiableMap(copy);
         }
 
         @Override
@@ -223,6 +246,21 @@ final class ErrorsSnapshot {
         @Override
         public ValidationRule rule() {
             return rule;
+        }
+
+        @Override
+        public Optional<String> messageKey() {
+            return messageKey;
+        }
+
+        @Override
+        public Map<String, String> parameters() {
+            return parameters;
+        }
+
+        @Override
+        public String ruleKey() {
+            return ruleKey;
         }
 
         @Override

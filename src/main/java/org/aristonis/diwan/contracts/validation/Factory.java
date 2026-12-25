@@ -42,8 +42,10 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       segment is matched against the map keys by {@code equals}, so a key such as {@code 01}
  *       is found.
  *   <li>Rule text. The validator never changes the text a rule reports and never renders text of
- *       its own: {@link ValidationError#message()} is the text as the rule gave it. An
- *       application translates by {@link ValidationRule#ruleName()} and field.
+ *       its own: {@link ValidationError#message()} is the text as the rule gave it. The
+ *       application owns the text its user reads and maps {@link ValidationError#messageKey()}
+ *       and {@link ValidationError#parameters()} to it; without a key it falls back to
+ *       {@link ValidationRule#ruleName()} or to the message.
  *   <li>One view. The validator makes one read-only copy of the input, and the input values that
  *       every {@link FieldAwareRule} reads through its {@link FieldValues} come from it.
  *   <li>Null. A null argument, or a null key or element in {@code rules}, is a

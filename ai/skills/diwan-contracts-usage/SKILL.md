@@ -589,7 +589,20 @@ BREAKING entry in the change log. The kit stops silent drift, not a planned chan
 `ruleName()` and `validate(attribute, value, fail)`. Call `fail.fail(message)` to report a failure for
 the rule's own attribute, or `fail.fail(attribute, message)` for another one. A message is used as
 given: a finished sentence that may name the field and must never contain the value. The validator
-never changes rule text; an application translates by `ruleName()` and field.
+never changes rule text.
+
+The application owns the text its user reads, so give each failure a key and parameters:
+
+```java
+default void fail(String message, String messageKey, Map<String, String> parameters);
+default void fail(String attribute, String message, String messageKey, Map<String, String> parameters);
+```
+
+- Parameters are the rule's settings, such as a limit, never the validated value. A key is not empty.
+- `fail(message)` and `fail(attribute, message)` give no key and no parameters.
+- A wrapper that hands a rule its own `Failures` passes these two methods on too, or the key and
+  the parameters are lost.
+
 `ruleName()` returns the same text on every call and matches `[a-z][a-z0-9_]*`: a lowercase letter
 first, then lowercase letters, digits and underscores, no dot and no colon.
 
@@ -612,6 +625,7 @@ another rule that catches it and then reports a failure.
 Java (API 28 safe: no pattern `instanceof`):
 
 ```java
+import java.util.Collections;
 import org.aristonis.diwan.contracts.validation.Failures;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 
@@ -630,7 +644,8 @@ public final class MinLength implements ValidationRule {
     @Override
     public void validate(String attribute, Object value, Failures fail) {
         if (!(value instanceof String) || ((String) value).length() < length) {
-            fail.fail("The name is too short.");
+            fail.fail("The name is too short.", "shop.min_length",
+                    Collections.singletonMap("min", String.valueOf(length)));
         }
     }
 }
@@ -648,7 +663,7 @@ class MinLength(private val length: Int) : ValidationRule {
 
     override fun validate(attribute: String, value: Any?, fail: Failures) {
         if (value !is String || value.length < length) {
-            fail.fail("The name is too short.")
+            fail.fail("The name is too short.", "shop.min_length", mapOf("min" to length.toString()))
         }
     }
 }
@@ -890,8 +905,14 @@ try {
 - `errors()` groups by field in insertion order. `FieldErrors.rule(name)` looks up by `ruleName()`.
 - A `ValidationError` has `field()`, `input()` (the raw value, `null` when missing), `message()` and
   `rule()` (the rule object). `failed()` returns `Map<String, List<ValidationRule>>`.
-- `message()` is the text as the rule gave it. To show another text or language, look it up by
-  `rule().ruleName()` and the field.
+- `messageKey()` is an `Optional<String>`, `parameters()` a read-only `Map<String, String>` in the
+  rule's order (empty without them), and `ruleKey()` the rule key as written: `tags.*` when `tags.1`
+  failed.
+- `message()` is the text as the rule gave it. To show another text or language, build it from
+  `messageKey()` and `parameters()`, and fall back to `message()`. Fill placeholders in one literal
+  pass, never with `MessageFormat` or chained `replace`. The keys of the built-in rules of Diwan
+  Validation are in `docs/en/validation/reference/message-keys.md` of
+  https://github.com/diwan-dev/diwan-docs.
 - `validated()` (and `validate()`) keep the input shape: they return the present input keys that have
   a rule of their own, plus the parents that hold them, and a list stays a `List`. A parent key ruled alone comes back whole, because its value is
   what its rule checked. When a parent and keys under it both have rules, only the ruled keys under
@@ -922,7 +943,7 @@ try {
 - `DiwanContractsValidationFailedException.errors()` is transient: never deserialize untrusted data into it.
 
 To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()` from the testing
-artifact. It runs 113 checks, named `validator.<group>.<name>`. The
+artifact. It runs 123 checks, named `validator.<group>.<name>`. The
 `validator.fields.*` group covers field-aware rules.
 
 ## Message bag

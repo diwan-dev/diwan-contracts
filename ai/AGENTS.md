@@ -77,10 +77,14 @@ validator calls `validateMissing(String attribute, Failures fail)` on an implici
 `validate`; the default calls `validate` with a `null` value. Override it
 when a missing field must differ from a present `null`. An implicit type rule still gets `cast` with
 `null`, and an `after` rule never gets `validateMissing`. A present `null`
-goes to `validate` as `null`, unless a rule of the path accepts it with `allowsNull()`. Report a problem only through `fail.fail(message)` (the rule's own
-attribute) or `fail.fail(attribute, message)` (another attribute). A wrong-typed value is a rule
+goes to `validate` as `null`, unless a rule of the path accepts it with `allowsNull()`. Report a problem only through the `fail` methods: `fail(message)` for the rule's own
+attribute, `fail(attribute, message)` for another one, and the same two ending in `messageKey, parameters`. A wrong-typed value is a rule
 failure, not an exception. The message is a finished sentence that may name the field and never contains the
-input. The validator never changes rule text: an application translates by `ruleName()` and field.
+input. The validator never changes rule text. The application owns the text its user reads: it builds it from the
+`messageKey()` and `parameters()` of each error, with `message()` as the fallback, and fills placeholders in one literal
+pass, never with `MessageFormat` or chained `replace`. The two `fail` methods without them give no key. Parameters are
+the rule's settings, never the validated value. A wrapper that hands a rule its own `Failures` passes the two keyed
+methods on, or the key and the parameters are lost.
 Any exception or `Error` from a rule ends the run: the first result call rethrows it as it is, every later
 result call throws the same one without running anything, and a retry needs a new validator. A `VirtualMachineError`
 (`StackOverflowError`, `OutOfMemoryError`) passes through unstored: do not use the validator after one; every later result call throws `VALIDATION_RUN_IN_PROGRESS`. Besides `implicit()`, a rule may
@@ -148,7 +152,9 @@ checked; when a parent and keys under it both have rules, only the ruled keys un
 `errors()` returns
 `ValidationErrors` grouped by field in insertion order; `FieldErrors.rule(name)` looks up by
 `ruleName()`. Each `ValidationError` gives `field()`, `input()` (the raw value, `null` when
-missing), `message()` and `rule()`. `failed()` is a `Map<String, List<ValidationRule>>`.
+missing), `message()`, `rule()`, `messageKey()` (`Optional<String>`), `parameters()` (`Map<String, String>`,
+read-only, in the rule's order) and `ruleKey()` (the rule key as written: `tags.*` when `tags.1` failed). `failed()` is a
+`Map<String, List<ValidationRule>>`.
 
 `validate()` throws `DiwanContractsValidationFailedException` on failure. Catch it and classify by `errorCode()`:
 `VALIDATION_FAILED` (kind `DATA`, context `fieldCount` and `errorCount`),
@@ -172,7 +178,7 @@ one exact key); `DiwanContractsMessageEmptyException` has the code
 `new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks by name prefix, such as
 `bag.add.` and `bag.merge.`.
 
-To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 113
+To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 123
 checks, named `validator.<group>.<name>`, grouped in `ValidatorRunChecks`,
 `ValidatorRegisterChecks`, `ValidatorReportChecks`, `ValidatorInputChecks`,
 `ValidatorPathChecks`, `ValidatorContentChecks`, `ValidatorResultChecks`,

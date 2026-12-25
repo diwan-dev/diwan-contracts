@@ -12,9 +12,11 @@
  * result ({@code ValidationErrors}, {@code FieldErrors}, {@code ValidationError}) and the
  * exceptions: the abstract {@link DiwanContractsValidationException}, whose codes each have a
  * final class in the {@code validation.exception} package, with {@code errors()} only on the
- * {@code DiwanContractsValidationFailedException} class. It does not hold a validator, a rule,
- * a rule parser or a message translator: diwan-validation or the client supplies them. It
- * depends on the JDK, the error package and the support package only.
+ * {@code DiwanContractsValidationFailedException} class. It does not hold a validator, a rule
+ * or a rule parser: diwan-validation or the client supplies them. It holds no message
+ * translator: the application owns the text its user reads and maps the message key and the
+ * parameters of a {@code ValidationError} to it; without a key it falls back to the rule name or
+ * the message. It depends on the JDK, the error package and the support package only.
  *
  * <p>The interfaces of this package grow only by default methods with a documented fallback.
  *

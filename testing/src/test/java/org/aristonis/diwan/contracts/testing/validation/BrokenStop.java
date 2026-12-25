@@ -174,7 +174,9 @@ final class BrokenStop {
                         "validator.fields.starReadsTheSameItem",
                         "validator.fields.listAndMapNamedByText",
                         "validator.fields.ruleKeyNamesTheHoldingList",
-                        "validator.fields.inputValuesNotCast"));
+                        "validator.fields.inputValuesNotCast",
+                        "validator.report.ruleKeyIsTheWrittenKey",
+                        "validator.report.exceptionKeepsMessageKey"));
         cases.add(
                 new BrokenCase<>(
                         "StopsOnOwnFieldOnly",

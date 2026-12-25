@@ -1,9 +1,10 @@
 // --- about start ---
 // desc: The sample validation rules the validator checks run, each with a fixed behaviour;
 //   the failing rule takes pairs with or without an attribute, and the casting rule is a type
-//   rule; the marking rule is a type rule that casts every value to a fixed marker.
+//   rule; the marking rule is a type rule that casts every value to a fixed marker; the
+//   reporting rules run a given report against their sink, and the asking rule reads a cast.
 // outline: ValidatorRules, Counting, Recording, Failing, Throwing, KitFault, KitError,
-//   ReentryProbe, Casting, Marking, Viewing
+//   ReentryProbe, Casting, Marking, Viewing, Reporting, ReportingCast, Asking
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
@@ -12,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.testing.internal.Verify;
 import org.aristonis.diwan.contracts.validation.Failures;
@@ -51,6 +53,9 @@ final class ValidatorRules {
     private static final String PROBE_NAME = "kit_probe";
     private static final String MARK_NAME = "kit_mark";
     private static final String RECORD_NAME = "kit_record";
+    private static final String KEYED_NAME = "kit_keyed";
+    private static final String KEYED_CAST_NAME = "kit_keyed_cast";
+    private static final String ASK_NAME = "kit_ask";
     private static final String FAULT_TEXT = "the kit rule threw its fault";
     private static final String ERROR_TEXT = "the kit rule threw its error";
 
@@ -726,6 +731,82 @@ final class ValidatorRules {
          */
         Map<String, Object> view() {
             return view;
+        }
+    }
+
+    /** A rule that hands the sink of every call to a given report. */
+    static final class Reporting implements ValidationRule {
+
+        private final Consumer<Failures> report;
+
+        /**
+         * Builds the reporting rule.
+         *
+         * @param report what each call does with its sink; it must not keep the sink
+         */
+        Reporting(Consumer<Failures> report) {
+            this.report = Objects.requireNonNull(report, "report");
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            report.accept(fail);
+        }
+
+        @Override
+        public String ruleName() {
+            return KEYED_NAME;
+        }
+    }
+
+    /** A type rule that hands the sink of every cast to a given report and returns null. */
+    static final class ReportingCast implements TypeRule<Object> {
+
+        private final Consumer<Failures> report;
+
+        /**
+         * Builds the reporting cast.
+         *
+         * @param report what each cast does with its sink; it must not keep the sink
+         */
+        ReportingCast(Consumer<Failures> report) {
+            this.report = Objects.requireNonNull(report, "report");
+        }
+
+        @Override
+        public Object cast(String attribute, Object value, Failures fail) {
+            report.accept(fail);
+            return null;
+        }
+
+        @Override
+        public String ruleName() {
+            return KEYED_CAST_NAME;
+        }
+    }
+
+    /** A field-aware rule that asks for the cast value of one field and never fails. */
+    static final class Asking implements FieldAwareRule {
+
+        private final String path;
+
+        /**
+         * Builds the asking rule.
+         *
+         * @param path the field whose cast value each call reads; not null
+         */
+        Asking(String path) {
+            this.path = Objects.requireNonNull(path, "path");
+        }
+
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            fields.getCast(path);
+        }
+
+        @Override
+        public String ruleName() {
+            return ASK_NAME;
         }
     }
 }

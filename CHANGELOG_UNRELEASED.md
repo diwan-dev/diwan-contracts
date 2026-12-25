@@ -18,8 +18,14 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   rule) and grouped by field. `Validator` has six result calls; the sixth, `getMessageBag()`, runs
   the validation once. `DiwanContractsValidationFailedException.errors()` returns the grouped errors.
 - `Factory.make(data, rules)` builds a validator. The validator never changes rule text:
-  `ValidationError.message()` is the finished sentence the rule reported. An application translates
-  by `error.rule().ruleName()` and `error.field()`.
+  `ValidationError.message()` is the finished sentence the rule reported. The application owns the
+  text its user reads and writes it from the message key and parameters.
+- A failure can carry a message key and parameters: `Failures.fail(message, messageKey,
+  parameters)` and `fail(attribute, message, messageKey, parameters)` are default methods, so a
+  `Failures` with only the two other methods still works and drops both. Parameter values are text,
+  kept in order and read-only.
+- `ValidationError.messageKey()`, `parameters()` and `ruleKey()`, the rule key as written (such as
+  `tags.*`) or the reported field. `DiwanContractsValidationFailedException.errors()` keeps all three.
 - Any `Throwable` thrown by a rule or an after rule, an exception or an error, ends the run. Every
   later result call throws the same object; a retry needs a new validator. A `VirtualMachineError`
   passes through unstored, and every later result call throws `VALIDATION_RUN_IN_PROGRESS`.
@@ -43,7 +49,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New `UncompromisedVerifierContract` and `VerifierSource` in the test kit. It runs named checks
   for a verifier, under the `verifier.*` names, including that a source failure becomes
   `DiwanContractsValidationVerifierUnavailableException` with no cause.
-- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 113 named checks for a
+- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 123 named checks for a
   `Factory` and the `Validator` it builds, under the `validator.<group>.<name>` names. Run them
   with `new ValidatorContract(MyFactory::new).verifyAll()`. Check names do not change once shipped.
 - New `Jsonable` in the `support` package. `toJson()` returns one compact RFC 8259 value as a

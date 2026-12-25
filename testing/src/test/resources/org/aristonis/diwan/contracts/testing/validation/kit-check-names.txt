@@ -122,3 +122,13 @@ validator.fields.typeRuleStillCast
 validator.casts.typeRuleGetsNoView
 validator.casts.starReadsTheSameItem
 validator.fields.ruleKeyNamesTheHoldingList
+validator.report.messageKeyAndParametersArrive
+validator.report.plainFailHasNoMessageKey
+validator.report.parametersAreCopied
+validator.report.parametersAreReadOnly
+validator.report.parametersKeepOrder
+validator.report.ruleKeyIsTheWrittenKey
+validator.report.ruleKeyOfAnotherFieldIsThatField
+validator.report.afterRuleKeyIsTheField
+validator.report.heldCastFailureKeepsMessageKey
+validator.report.exceptionKeepsMessageKey

@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: The checks of what a rule's reports become in the errors of a validator.
+// desc: The checks of what a rule's reports become in the errors of a validator, with their
+//   message key, parameters and rule key.
 // outline: ValidatorReportChecks, of
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
@@ -23,8 +24,9 @@ import org.aristonis.diwan.contracts.validation.Validator;
 
 /**
  * The checks of what a rule's reports become in the errors of a validator: a passing rule leaves
- * no error, a report lands under the rule's attribute or under the attribute it names, and the
- * errors are looked up by rule name, by field and by count.
+ * no error, a report lands under the rule's attribute or under the attribute it names, an error
+ * holds the message key, parameters and rule key of its report, and the errors are looked up by
+ * rule name, by field and by count.
  *
  * <p>Check names have the shape {@code validator.report.<rule>} or
  * {@code validator.errors.<rule>} and never change once shipped.
@@ -74,6 +76,8 @@ final class ValidatorReportChecks {
                 () -> failUnderRuleAttribute(factory)));
         checks.add(new ContractCheck("validator.report.failUnderGivenAttribute",
                 () -> failUnderGivenAttribute(factory)));
+        // Here, so the report checks stay together in the order of the kit.
+        checks.addAll(ValidatorMessageKeyChecks.of(factory));
         checks.add(new ContractCheck("validator.errors.lookupByRuleName",
                 () -> lookupByRuleName(factory)));
         checks.add(new ContractCheck("validator.errors.unknownFieldIsEmpty",

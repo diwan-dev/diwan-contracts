@@ -1,13 +1,15 @@
 // --- about start ---
 // desc: Test-only cast state of one ReferenceValidator run: each rule list's outcome by path,
 //   and the first throw of a cast made on demand.
-// outline: ReferenceCast, stored, store, fault, noteFault, Outcome
+// outline: ReferenceCast, stored, store, fault, noteFault, Outcome, Held
 // --- about end ---
 package org.aristonis.diwan.contracts.validation;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -68,13 +70,18 @@ final class ReferenceCast {
         }
     }
 
+    /** One held failure; the key is null for a failure without one. */
+    private record Held(String attribute, String message, String messageKey,
+            Map<String, String> parameters) {
+    }
+
     /**
      * One cast of one path, and the sink that holds its failures until the turn of the type rule.
      */
     static final class Outcome implements Failures {
 
         private final String path;
-        private final List<Map.Entry<String, String>> held = new ArrayList<>();
+        private final List<Held> held = new ArrayList<>();
         private boolean failed;
         private Object value;
 
@@ -96,7 +103,36 @@ final class ReferenceCast {
             if (message.isEmpty()) {
                 throw new DiwanContractsMessageEmptyException(attribute);
             }
-            held.add(Map.entry(attribute, message));
+            held.add(new Held(attribute, message, null, Collections.emptyMap()));
+        }
+
+        @Override
+        public void fail(String message, String messageKey, Map<String, String> parameters) {
+            fail(path, message, messageKey, parameters);
+        }
+
+        @Override
+        public void fail(String attribute, String message, String messageKey,
+                Map<String, String> parameters) {
+            // Set before the checks, as in the two-argument method.
+            failed = true;
+            Objects.requireNonNull(attribute, "attribute");
+            Objects.requireNonNull(message, "message");
+            Objects.requireNonNull(messageKey, "messageKey");
+            Objects.requireNonNull(parameters, "parameters");
+            if (messageKey.isEmpty()) {
+                throw new IllegalArgumentException("messageKey must not be empty");
+            }
+            if (message.isEmpty()) {
+                throw new DiwanContractsMessageEmptyException(attribute);
+            }
+            // Copied at the call: the rule may change its map before the turn of the type rule.
+            Map<String, String> copy = new LinkedHashMap<>(parameters);
+            copy.forEach((name, parameter) -> {
+                Objects.requireNonNull(name, "parameter name");
+                Objects.requireNonNull(parameter, "parameter value");
+            });
+            held.add(new Held(attribute, message, messageKey, Collections.unmodifiableMap(copy)));
         }
 
         boolean failed() {
@@ -112,8 +148,13 @@ final class ReferenceCast {
         }
 
         void replay(Failures sink) {
-            for (Map.Entry<String, String> failure : held) {
-                sink.fail(failure.getKey(), failure.getValue());
+            for (Held failure : held) {
+                if (failure.messageKey() == null) {
+                    sink.fail(failure.attribute(), failure.message());
+                } else {
+                    sink.fail(failure.attribute(), failure.message(), failure.messageKey(),
+                            failure.parameters());
+                }
             }
         }
     }

@@ -22,7 +22,7 @@ import org.aristonis.diwan.contracts.validation.Factory;
  * a test framework finds tests by annotation and a base class without annotations would run
  * nothing.
  *
- * <p>The kit runs 113 checks, named {@code validator.<group>.<rule>}. The group {@code type}
+ * <p>The kit runs 123 checks, named {@code validator.<group>.<rule>}. The group {@code type}
  * checks the type rule: it runs first among the rules of its list that are not implicit, a failed
  * cast skips the other rules of that list, those rules and the validated data hold the cast value,
  * the input stays unchanged, a field missing from the input stays out of the result, the last list
@@ -65,13 +65,15 @@ import org.aristonis.diwan.contracts.validation.Factory;
  * checks change in the same release, and the release notes name them, so a new version of the kit
  * can fail an implementation that passed the old one. A check name never changes once shipped.
  *
- * <p>The kit does not pin five rules of the validator contract, so no check fails when an
+ * <p>The kit does not pin six rules of the validator contract, so no check fails when an
  * implementation breaks them. A null argument to {@code make} throws {@link NullPointerException}.
  * The copy of the input that the validator keeps is random-access. Concurrent {@code make} calls
  * on one factory are safe. A {@link VirtualMachineError} passes through the run unstored, also
  * from a cast made on demand, and every result call after it is refused. A null or an empty
- * message given to {@code fail} during a cast throws at that call. An implementation must test
- * these rules itself. The kit also does not check the {@code toString()} of the validator.
+ * message given to {@code fail} during a cast throws at that call. A {@code fail} call with a
+ * null message key, parameters map, parameter name or parameter value, or with an empty message
+ * key, is refused and records nothing. An implementation must test these rules itself. The kit
+ * also does not check the {@code toString()} of the validator.
  *
  * <p>Thread safety: {@link #checks()} is safe to call from any thread. A check runs on the thread
  * that calls it, and the validator under test belongs to the caller.
