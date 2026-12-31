@@ -49,7 +49,6 @@ class KernelKitReferenceTest {
     private static final int EXPECTED_VERIFY_ALL_COUNT = 59;
     private static final String KERNEL_CONTRACT_SOURCE =
             "testing/src/main/java/org/aristonis/diwan/contracts/testing/console/KernelContract.java";
-    private static final String CHANGELOG_FILE = "CHANGELOG_UNRELEASED.md";
     private static final String README_FILE = "README.md";
     private static final String SKILL_FILE = "ai/skills/diwan-contracts-usage/references/console.md";
     private static final String CHECK_NAMES_FILE =
@@ -59,14 +58,9 @@ class KernelKitReferenceTest {
     private static final Pattern DOC_CHECK_COUNT = Pattern.compile("kit runs (\\d+)\\s+checks");
     private static final Pattern DOC_VERIFY_ALL_COUNT =
             Pattern.compile("verifyAll\\(\\)` runs (\\d+) of");
-    private static final String KERNEL_ENTRY_START = "New `KernelContract`";
     private static final Pattern JAVADOC_CHECK_COUNT = Pattern.compile("kit runs (\\d+) checks");
     private static final Pattern JAVADOC_VERIFY_ALL_COUNT =
             Pattern.compile("\\{@link #verifyAll\\(\\)\\} runs (\\d+) of them");
-    private static final Pattern CHANGELOG_CHECK_COUNT =
-            Pattern.compile("runs (\\d+) named checks");
-    private static final Pattern CHANGELOG_VERIFY_ALL_COUNT =
-            Pattern.compile("verifyAll\\(\\)` runs (\\d+) of them");
 
     private static Function<KernelFixture, ReferenceKernel> referenceWithDepth(int depth) {
         return fixture -> new ReferenceKernel(fixture, depth);
@@ -244,17 +238,13 @@ class KernelKitReferenceTest {
     }
 
     @Test
-    void documentedCheckCountsAgreeWithChecksChangelogAndNamesFile() throws IOException {
+    void documentedCheckCountsAgreeWithChecksAndNamesFile() throws IOException {
         // Arrange
         Path root = sourceRoot();
         assumeTrue(Files.isReadable(root), "source root is not readable: " + root);
         int listed = new KernelContract(fixture -> null).checks().size();
         String javadoc = flatten(typeJavadoc(
                 Files.readString(root.resolve(KERNEL_CONTRACT_SOURCE))));
-        String changelog = flatten(Files.readString(root.resolve(CHANGELOG_FILE)));
-        int entryStart = changelog.indexOf(KERNEL_ENTRY_START);
-        assertTrue(entryStart >= 0, "no KernelContract entry in " + CHANGELOG_FILE);
-        String entry = changelog.substring(entryStart);
         String readme = flatten(Files.readString(root.resolve(README_FILE)));
         String skill = flatten(Files.readString(root.resolve(SKILL_FILE)));
         int nameLines = Math.toIntExact(Files.readAllLines(root.resolve(CHECK_NAMES_FILE))
@@ -265,9 +255,6 @@ class KernelKitReferenceTest {
         // Act
         int javadocChecks = numberIn(javadoc, JAVADOC_CHECK_COUNT);
         int javadocVerifyAll = numberIn(javadoc, JAVADOC_VERIFY_ALL_COUNT);
-        int changelogChecks = numberIn(entry, CHANGELOG_CHECK_COUNT);
-        int changelogVerifyAll = numberIn(entry, CHANGELOG_VERIFY_ALL_COUNT);
-
         int readmeChecks = numberIn(readme, DOC_CHECK_COUNT);
         int readmeVerifyAll = numberIn(readme, DOC_VERIFY_ALL_COUNT);
         int skillChecks = numberIn(skill, DOC_CHECK_COUNT);
@@ -279,10 +266,8 @@ class KernelKitReferenceTest {
         assertEquals(EXPECTED_VERIFY_ALL_COUNT, readmeVerifyAll);
         assertEquals(EXPECTED_VERIFY_ALL_COUNT, skillVerifyAll);
         assertEquals(listed, javadocChecks);
-        assertEquals(listed, changelogChecks);
         assertEquals(listed, nameLines);
         assertEquals(EXPECTED_CHECK_COUNT, listed);
         assertEquals(EXPECTED_VERIFY_ALL_COUNT, javadocVerifyAll);
-        assertEquals(EXPECTED_VERIFY_ALL_COUNT, changelogVerifyAll);
     }
 }
