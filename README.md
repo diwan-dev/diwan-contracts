@@ -20,8 +20,12 @@ the rule and error types that validation libraries share, and the support packag
 checking a message bag, `UncompromisedVerifierContract` for checking a verifier, and
 `ValidatorContract` for checking a validator factory, and `KernelContract` for checking a
 `ConsoleKernel`.
+
 Version 0.4.0 also adds the console package `org.aristonis.diwan.contracts.console` with
-`ConsoleKernel`.
+`ConsoleKernel`, the JSON contracts `Jsonable` and `JsonEncoder` in the support package, and
+`ConfigFile` and `ConfigSource.snapshot` in the config package. It changes some 0.3.0 config rules;
+the [upgrade guide](https://github.com/diwan-dev/diwan-docs/blob/main/docs/en/contracts/project/upgrade.md)
+lists each one.
 
 ## Install
 
