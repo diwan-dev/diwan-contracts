@@ -112,11 +112,13 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  *       nested copy in rule order. It holds only the input keys that are present and have a rule
  *       of their own, plus the parent maps or lists needed to hold them. A parent key with a rule
  *       and no rule under it comes back with its whole value; when a parent and keys under it
- *       both have rules, only the ruled keys under it come back. When the input value at the
- *       parent is neither a map nor a list, the input holds nothing under it: a rule on a
- *       literal key below it sees a missing field, a {@code *} matches nothing, and without a
- *       type rule on the parent the value comes back as it is; a rule of the parent refuses such
- *       a value where it is not wanted. A present key whose value is null is kept with the
+ *       both have rules, only the ruled keys under it come back. When the input value at
+ *       such a parent is a map or a list, the cast of a type rule on the parent, a null cast too,
+ *       is not in the result; a ruled key under it still holds its own cast. When the input
+ *       value at the parent is neither a map nor a list, the input holds nothing under it: a
+ *       rule on a literal key below it sees a missing field, a {@code *} matches nothing, and
+ *       without a type rule on the parent the value comes back as it is; a rule of the parent
+ *       refuses such a value where it is not wanted. A present key whose value is null is kept with the
  *       value null. A path whose rule list has a type rule holds the cast
  *       value (a null cast is kept), any other path its input value; when two rule lists with
  *       type rules reach the same path, the cast of the last list in run order is kept. A present

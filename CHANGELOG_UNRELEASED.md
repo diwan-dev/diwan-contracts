@@ -270,3 +270,9 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `org.aristonis.diwan.contracts.testing.internal`. They are not API.
 - `ConfigSource.get` Javadoc now agrees with `keys()`: a key that has only child keys has no text
   of its own, and `keys` still lists those children.
+- `ConfigFile` Javadoc: a value that only one connection or store needs may stay text in the map; a
+  typed getter converts it when it is used.
+- `ConfigRepository` Javadoc: in a nested tree a repository is built from, a null leaf and an empty
+  map mean not set, and an empty list is a stored empty list.
+- `Validator` Javadoc: when a parent and keys under it both have rules, the cast of a type rule on a
+  map or list parent is not in the result.

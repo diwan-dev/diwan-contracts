@@ -25,8 +25,9 @@ import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueI
  * <p>Defaults are literals written in the class, for example {@code
  * env.getInt("DB_PORT").orElse(5432)}; the literal is the one default, and a reader finds every
  * value of the package in this one map. No value comes from a constant, a limit included. The
- * environment is read only through the typed getters of {@link ConfigSource}, and text is parsed
- * only there.
+ * environment is read only through the typed getters of {@link ConfigSource}. A value that only
+ * one connection or store needs may stay text in the map: the typed getters convert it when it is
+ * used, so a bad value never stops an application that does not use it.
  *
  * <p>A correct {@code ConfigFile} never throws on an empty environment: it never calls {@code
  * env.require()}. A required key fails in the consuming package when that package is built from
@@ -69,9 +70,10 @@ public interface ConfigFile {
      *
      * @implSpec Each call builds a new map and keeps no reference to it, and the result is never
      *     {@code null}. Two calls with the same environment give equal maps with the same entry
-     *     order. The environment is read only through its typed getters. A bad environment value
-     *     ends as the {@link DiwanContractsConfigValueInvalidException} of that getter, and this
-     *     method rewraps nothing.
+     *     order. The environment is read only through its typed getters. A bad value that this
+     *     method converts ends as the {@link DiwanContractsConfigValueInvalidException} of that
+     *     getter, and this method rewraps nothing. A value put in the map as text is not converted
+     *     here.
      * @param env the source the environment values are read from; never {@code null}
      * @return the nested map of the package keys; never {@code null}
      * @throws DiwanContractsConfigException passed through unchanged from a typed getter of {@code

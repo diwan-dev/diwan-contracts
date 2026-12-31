@@ -57,6 +57,13 @@ import org.aristonis.diwan.contracts.support.Arrayable;
  * text {@code null} and never as an error, while {@link #has(String)} is {@code true} for it. A
  * {@code null} is a value: setting a key below it is a conflict, as it is below any single value.
  *
+ * <p>A repository built from a nested tree, such as the result of {@link
+ * ConfigFile#values(ConfigSource)}, reads a {@code null} leaf and an empty map in that tree as not
+ * set: {@link #has(String)} is {@code false} for such a key, and setting a key below it is
+ * allowed. So a map that holds only these is not set either. An empty list is a stored empty list.
+ * This rule is about the tree only: {@code set(key, null)} still stores a {@code null}, as
+ * described above.
+ *
  * @implSpec An implementation writes ten methods: {@link #get(String)}, {@link #keys(String)},
  *     {@link #getStringList(String)}, {@link #has(String)}, {@link #set(String, Object)},
  *     {@link #setAll(Map)}, {@link #prepend(String, Object)}, {@link #push(String, Object)},
