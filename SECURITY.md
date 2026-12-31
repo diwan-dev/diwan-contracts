@@ -5,9 +5,7 @@
 Report a security problem privately. Do not open a public issue, a public discussion or a pull
 request for it, and do not post it anywhere else before it is fixed.
 
-Diwan Contracts has no public repository yet. Once the repository is public, use GitHub private
-vulnerability reporting on the project's GitHub repository. Until then, send the report privately
-to the maintainer at aristonis@outlook.com.
+Send the report privately to the maintainer at aristonis@outlook.com.
 
 Include:
 
