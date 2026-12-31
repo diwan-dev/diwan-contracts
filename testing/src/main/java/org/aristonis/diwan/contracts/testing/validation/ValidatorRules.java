@@ -2,8 +2,9 @@
 // desc: The sample validation rules the validator checks run, each with a fixed behaviour;
 //   the failing rule takes pairs with or without an attribute, and the casting rule is a type
 //   rule; the marking rule is a type rule that casts every value to a fixed marker; the
-//   reporting rules run a given report against their sink, and the asking rule reads a cast.
-// outline: ValidatorRules, Counting, Recording, Failing, Throwing, KitFault, KitError,
+//   reporting rules run a given report against their sink, and the asking rule reads a cast; the
+//   twin rules are distinct objects that are equal.
+// outline: ValidatorRules, Counting, Recording, Failing, Twin, Throwing, KitFault, KitError,
 //   ReentryProbe, Casting, Marking, Viewing, Reporting, ReportingCast, Asking
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
@@ -48,6 +49,7 @@ final class ValidatorRules {
     private static final int MAX_CAST_DIGITS = 9;
     private static final String VIEW_NAME = "kit_view";
     private static final String COUNT_NAME = "kit_count";
+    private static final String TWIN_NAME = "kit_twin";
     private static final String IMPLICIT_NAME = "kit_implicit";
     private static final String THROW_NAME = "kit_throw";
     private static final String PROBE_NAME = "kit_probe";
@@ -318,6 +320,41 @@ final class ValidatorRules {
         @Override
         public int hashCode() {
             return Objects.hash(name, attributes, texts, isImplicit);
+        }
+    }
+
+    /** A rule that never fails, counts its calls and equals every other rule of this class. */
+    static final class Twin implements ValidationRule {
+
+        private int calls;
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            calls++;
+        }
+
+        @Override
+        public String ruleName() {
+            return TWIN_NAME;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Twin;
+        }
+
+        @Override
+        public int hashCode() {
+            return TWIN_NAME.hashCode();
+        }
+
+        /**
+         * Tells how often the rule ran.
+         *
+         * @return the number of calls to {@code validate}
+         */
+        int calls() {
+            return calls;
         }
     }
 

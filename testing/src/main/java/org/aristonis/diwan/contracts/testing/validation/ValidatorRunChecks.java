@@ -1,6 +1,7 @@
 // --- about start ---
-// desc: The checks of the run lifecycle of a validator: when the rules run, how often, and what a
-//   throwing rule does, and that a result call from inside a running rule is refused.
+// desc: The checks of the run lifecycle of a validator: when the rules run, how often (a rule
+//   object listed twice too), what a throwing rule does, and that a result call from inside a
+//   running rule is refused.
 // outline: ValidatorRunChecks, of
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
@@ -20,13 +21,15 @@ import org.aristonis.diwan.contracts.testing.ContractCheck;
 import org.aristonis.diwan.contracts.testing.internal.ValidatorEquality;
 import org.aristonis.diwan.contracts.testing.internal.Verify;
 import org.aristonis.diwan.contracts.validation.Factory;
+import org.aristonis.diwan.contracts.validation.ValidationErrors;
 import org.aristonis.diwan.contracts.validation.ValidationRule;
 import org.aristonis.diwan.contracts.validation.Validator;
 
 /**
  * The checks of the run lifecycle of a validator: the rules run once over any of the six result
- * calls, {@code make} runs nothing, and a later call reads the same result. A result call made
- * from inside a running rule is refused.
+ * calls, {@code make} runs nothing, and a later call reads the same result. A rule object listed
+ * twice in one rule list is called once, while two equal rule objects are both called. A result
+ * call made from inside a running rule is refused.
  *
  * <p>Check names have the shape {@code validator.run.<rule>} and never change once shipped. Every
  * check builds its own validator from the factory, so no check depends on another.
@@ -60,6 +63,10 @@ final class ValidatorRunChecks {
                 () -> makeRunsNothing(factory)));
         checks.add(new ContractCheck("validator.run.sameResultOnLaterCalls",
                 () -> sameResultOnLaterCalls(factory)));
+        checks.add(new ContractCheck("validator.run.sameRuleTwiceInAListRunsOnce",
+                () -> sameRuleTwiceInAListRunsOnce(factory)));
+        checks.add(new ContractCheck("validator.run.equalRulesInAListBothRun",
+                () -> equalRulesInAListBothRun(factory)));
         checks.add(new ContractCheck("validator.throwing.firstCallRethrows",
                 () -> firstCallRethrows(factory)));
         checks.add(new ContractCheck("validator.throwing.laterCallsRethrowSame",
@@ -147,6 +154,36 @@ final class ValidatorRunChecks {
             ValidatorEquality.assertSame(first, snapshot(validator),
                     "the second read after " + firstCall.name());
         }
+    }
+
+    private static void sameRuleTwiceInAListRunsOnce(Supplier<? extends Factory> factory) {
+        ValidatorRules.Counting passing = new ValidatorRules.Counting();
+        ValidationRule failing = new ValidatorRules.Failing(FAILING_NAME, fresh(FAIL_TEXT));
+        ValidatorRules.Counting implicit = new ValidatorRules.Counting(true, null);
+        Validator validator = make(factory,
+                data(fresh(FIELD), 1, fresh(OTHER_FIELD), 2, fresh("third"), 3),
+                rules(fresh(FIELD), passing, passing, fresh(OTHER_FIELD), failing, failing,
+                        fresh("third"), implicit, implicit));
+        ValidationErrors errors = validator.errors();
+        Verify.isTrue(passing.calls() == 1,
+                "a rule listed twice ran " + passing.calls() + " times, expected once");
+        Verify.isTrue(implicit.calls() == 1, "an implicit rule listed twice ran "
+                + implicit.calls() + " times, expected once");
+        // Counted by rule object, so an error of another rule does not change the number.
+        long own = errors.all().stream().filter(error -> error.rule() == failing).count();
+        Verify.isTrue(own == 1,
+                "a failing rule listed twice left " + own + " errors, expected one");
+    }
+
+    private static void equalRulesInAListBothRun(Supplier<? extends Factory> factory) {
+        ValidatorRules.Twin first = new ValidatorRules.Twin();
+        ValidatorRules.Twin second = new ValidatorRules.Twin();
+        Verify.isTrue(first != second && first.equals(second),
+                "the kit built two rules that are not distinct and equal");
+        make(factory, data(fresh(FIELD), 1), rules(fresh(FIELD), first, second)).fails();
+        Verify.isTrue(first.calls() == 1 && second.calls() == 1,
+                "two equal rule objects of one list ran " + first.calls() + " and "
+                        + second.calls() + " times, expected once each");
     }
 
     private static Validator makeThrowing(

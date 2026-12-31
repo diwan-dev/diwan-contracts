@@ -2,7 +2,9 @@
 // desc: Test-only broken validators for the message, validated(), order, read-only, leak checks.
 // outline: BrokenResult, cases, RewritesText, BagInDifferentOrder, BagKeepsDuplicates,
 // RewritesAndKeepsDuplicates, DuplicatingBag, ValidatedVariant, KeepsAllInput,
-// DropsNull, OrderDependentMerge, KeepsUncheckedChildren, ReturnsPartial,
+// DropsNull, OrderDependentMerge, KeepsUncheckedChildren,
+// KeepsWholeMapWithNoRuledChild, KeepsWholeListWithNoRuledChild,
+// KeepsWholeNestedParent, MissesChildRuleAddedLater, EmptiesPlainParent, ReturnsPartial,
 // ListBecomesMap, SortsKeys, CopiesRule, DedupsByEquals, ReturnsLiveMap,
 // ReturnsArraysAsList, ReturnsLiveList, MessageHoldsInput, ToStringPrintsInput,
 // PrintsInputError
@@ -38,7 +40,7 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
 /**
  * Broken variants of the reference validator whose defect is in the texts they hand back: a rule
  * text that is rewritten, a bag whose keys are in another order, and a bag that keeps identical
- * texts. Six more break the map that {@code validated()} returns, and six break the order or the
+ * texts. Eleven more break the map that {@code validated()} returns, and six break the order or the
  * read-only form of {@code errors()}, {@code failed()} and {@code validated()}. Two more print
  * the input value, in the message bag and in the {@code toString()} of an error.
  *
@@ -97,6 +99,7 @@ final class BrokenResult {
                 new BrokenCase<>(
                         "DropsNull",
                         new ReferenceFactory(DropsNull::new),
+                        "validator.validated.parentMapWithNoRuledChildIsEmpty",
                         "validator.validated.nestingNullAndMissing",
                         "validator.type.nullCastKept",
                         "validator.allowsNull.appliesAcrossLists",
@@ -117,6 +120,7 @@ final class BrokenResult {
                 new BrokenCase<>(
                         "KeepsUncheckedChildren",
                         new ReferenceFactory(KeepsUncheckedChildren::new),
+                        "validator.validated.parentListWithNoRuledChildIsEmpty",
                         "validator.validated.parentBringsNoUncheckedChildren",
                         "validator.validated.parentAndChildInEitherOrder",
                         "validator.type.validatedHoldsCastValue",
@@ -141,8 +145,35 @@ final class BrokenResult {
                         "validator.report.exceptionKeepsMessageKey"));
         cases.add(
                 new BrokenCase<>(
+                        "KeepsWholeMapWithNoRuledChild",
+                        new ReferenceFactory(KeepsWholeMapWithNoRuledChild::new),
+                        "validator.validated.parentListWithNoRuledChildIsEmpty",
+                        "validator.validated.parentMapWithNoRuledChildIsEmpty"));
+        cases.add(
+                new BrokenCase<>(
+                        "KeepsWholeListWithNoRuledChild",
+                        new ReferenceFactory(KeepsWholeListWithNoRuledChild::new),
+                        "validator.validated.parentListWithNoRuledChildIsEmpty"));
+        cases.add(
+                new BrokenCase<>(
+                        "KeepsWholeNestedParent",
+                        new ReferenceFactory(KeepsWholeNestedParent::new),
+                        "validator.validated.parentListWithNoRuledChildIsEmpty"));
+        cases.add(
+                new BrokenCase<>(
+                        "MissesChildRuleAddedLater",
+                        new ReferenceFactory(MissesChildRuleAddedLater::new),
+                        "validator.validated.parentMapWithNoRuledChildIsEmpty"));
+        cases.add(
+                new BrokenCase<>(
+                        "EmptiesPlainParent",
+                        new ReferenceFactory(EmptiesPlainParent::new),
+                        "validator.validated.parentMapWithNoRuledChildIsEmpty"));
+        cases.add(
+                new BrokenCase<>(
                         "ListBecomesMap",
                         new ReferenceFactory(ListBecomesMap::new),
+                        "validator.validated.parentListWithNoRuledChildIsEmpty",
                         "validator.validated.listStaysList",
                         "validator.type.validatedHoldsCastValue",
                         "validator.type.nullCastKept",
@@ -382,9 +413,18 @@ final class BrokenResult {
                 if (skipParents && hasDescendantAfter(paths, -1, path)) {
                     continue;
                 }
-                ReferencePaths.put(input, result, path, ReferencePaths.deepCopy(lookup(path)));
+                ReferencePaths.put(input, result, path, valueAt(paths, path));
             }
             return ReferencePaths.unmodifiableDeep(ReferencePaths.settle(result));
+        }
+
+        /** The whole input value of a path with a ruled child present, else the reference value. */
+        final Object valueAt(List<String> paths, String path) {
+            if (hasDescendantAfter(paths, -1, path)) {
+                return ReferencePaths.deepCopy(lookup(path));
+            }
+            return emptiedParent(path)
+                    .orElseGet(() -> ReferencePaths.deepCopy(lookup(path)));
         }
     }
 
@@ -455,8 +495,7 @@ final class BrokenResult {
             for (int i = 0; i < paths.size(); i++) {
                 String path = paths.get(i);
                 if (!hasDescendantAfter(paths, i, path)) {
-                    ReferencePaths.put(
-                            input(), result, path, ReferencePaths.deepCopy(lookup(path)));
+                    ReferencePaths.put(input(), result, path, valueAt(paths, path));
                 }
             }
             return ReferencePaths.unmodifiableDeep(ReferencePaths.settle(result));
@@ -475,6 +514,93 @@ final class BrokenResult {
         public Map<String, Object> validated() {
             failIfRuleFailed();
             return keepPaths(false);
+        }
+    }
+
+    /** Keeps a ruled map whole, unchecked keys too, when no ruled child of it is present. */
+    private static final class KeepsWholeMapWithNoRuledChild extends ReferenceValidator {
+
+        KeepsWholeMapWithNoRuledChild(
+                Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+        }
+
+        @Override
+        protected Optional<Object> emptiedParent(String path) {
+            boolean isMap = lookup(path) instanceof Map<?, ?>;
+            return isMap ? Optional.empty() : super.emptiedParent(path);
+        }
+    }
+
+    /** Keeps a ruled list whole, unchecked items too, when no ruled child of it is present. */
+    private static final class KeepsWholeListWithNoRuledChild extends ReferenceValidator {
+
+        KeepsWholeListWithNoRuledChild(
+                Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+        }
+
+        @Override
+        protected Optional<Object> emptiedParent(String path) {
+            boolean isList = lookup(path) instanceof List<?>;
+            return isList ? Optional.empty() : super.emptiedParent(path);
+        }
+    }
+
+    /** Empties only a top-level parent, so a nested one keeps its unchecked keys. */
+    private static final class KeepsWholeNestedParent extends ReferenceValidator {
+
+        KeepsWholeNestedParent(
+                Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+        }
+
+        @Override
+        protected Optional<Object> emptiedParent(String path) {
+            return path.indexOf('.') >= 0 ? Optional.empty() : super.emptiedParent(path);
+        }
+    }
+
+    /** Looks for child rules only among the rules given to {@code make}. */
+    private static final class MissesChildRuleAddedLater extends ReferenceValidator {
+
+        private final Set<String> keysAtMake;
+
+        MissesChildRuleAddedLater(
+                Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+            keysAtMake = new TreeSet<>(rules.keySet());
+        }
+
+        @Override
+        protected Optional<Object> emptiedParent(String path) {
+            boolean isTopLevel = path.indexOf('.') < 0;
+            boolean hasChildRule =
+                    keysAtMake.stream().anyMatch(key -> key.startsWith(path + "."));
+            return isTopLevel && !hasChildRule ? Optional.empty() : super.emptiedParent(path);
+        }
+    }
+
+    /** Returns an empty map for a ruled parent that is neither a map nor a list. */
+    private static final class EmptiesPlainParent extends ReferenceValidator {
+
+        private final Set<String> keysAtMake;
+
+        EmptiesPlainParent(
+                Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+            keysAtMake = new TreeSet<>(rules.keySet());
+        }
+
+        @Override
+        protected Optional<Object> emptiedParent(String path) {
+            Object value = lookup(path);
+            boolean isPlain = !(value instanceof Map<?, ?>) && !(value instanceof List<?>);
+            boolean hasChildRule =
+                    keysAtMake.stream().anyMatch(key -> key.startsWith(path + "."));
+            return isPlain && hasChildRule
+                    ? Optional.of(new LinkedHashMap<>())
+                    : super.emptiedParent(path);
         }
     }
 
@@ -506,7 +632,7 @@ final class BrokenResult {
             Map<String, Object> result = new LinkedHashMap<>();
             for (String path : paths) {
                 if (!hasDescendantAfter(paths, -1, path)) {
-                    putAsMap(result, path, ReferencePaths.deepCopy(lookup(path)));
+                    putAsMap(result, path, valueAt(paths, path));
                 }
             }
             return ReferencePaths.unmodifiableDeep(result);

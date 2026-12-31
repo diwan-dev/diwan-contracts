@@ -45,12 +45,12 @@ class ValidatorKitBrokenTest {
         return allCases().stream().map(variant -> Arguments.of(variant.name(), variant));
     }
 
-    private static final int RUN_ROWS = 16;
+    private static final int RUN_ROWS = 19;
     private static final int REGISTER_ROWS = 10;
     private static final int INPUT_ROWS = 16;
     private static final int MISSING_ROWS = 5;
     private static final int PATH_ROWS = 9;
-    private static final int RESULT_ROWS = 18;
+    private static final int RESULT_ROWS = 23;
     private static final int READ_ONLY_ROWS = 5;
     private static final int TYPE_ROWS = 10;
     private static final int STOP_ROWS = 21;

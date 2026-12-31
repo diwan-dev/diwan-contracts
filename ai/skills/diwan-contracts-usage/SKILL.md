@@ -943,7 +943,7 @@ try {
 - `DiwanContractsValidationFailedException.errors()` is transient: never deserialize untrusted data into it.
 
 To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()` from the testing
-artifact. It runs 123 checks, named `validator.<group>.<name>`. The
+artifact. It runs 127 checks, named `validator.<group>.<name>`. The
 `validator.fields.*` group covers field-aware rules.
 
 ## Message bag

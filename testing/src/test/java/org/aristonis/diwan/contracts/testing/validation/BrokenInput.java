@@ -76,6 +76,8 @@ final class BrokenInput {
                         "validator.validated.nestingNullAndMissing",
                         "validator.validated.parentAndChildInEitherOrder",
                         "validator.validated.parentBringsNoUncheckedChildren",
+                        "validator.validated.parentMapWithNoRuledChildIsEmpty",
+                        "validator.validated.parentListWithNoRuledChildIsEmpty",
                         "validator.validated.listStaysList",
                         "validator.readOnly.validatedAndFailed",
                         "validator.type.failedCastSkipsListRules",

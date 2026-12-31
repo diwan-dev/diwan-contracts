@@ -1,12 +1,14 @@
 // --- about start ---
 // desc: The checks of the text and data a validator hands back: a rule's text reaches the errors
 //   and the bag unchanged, the bag mirrors the errors, identical texts collapse in the bag, and
-//   validated data keeps only ruled keys in the input shape (lists stay lists, maps stay maps).
+//   validated data keeps only ruled keys in the input shape (lists stay lists, maps stay maps),
+//   also when no ruled child of a parent is present.
 // outline: ValidatorContentChecks, of
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -33,7 +35,8 @@ import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidati
  * and the message bag exactly as the rule gave it, the bag lists the same fields and texts as the
  * errors, and identical texts under one field collapse to one in the bag. The validated group
  * checks {@code validated()} and {@code validate()}: only ruled keys remain, nesting and
- * {@code null} are kept, a list keeps its type and input order, and a failed run throws.
+ * {@code null} are kept, a list keeps its type and input order, a parent map or list whose ruled
+ * children are all missing comes back empty, and a failed run throws.
  *
  * <p>Check names have the shape {@code validator.messages.<rule>} and
  * {@code validator.validated.<rule>} and never change once shipped.
@@ -90,6 +93,10 @@ final class ValidatorContentChecks {
                 () -> parentAndChildInEitherOrder(factory)));
         checks.add(new ContractCheck("validator.validated.parentBringsNoUncheckedChildren",
                 () -> parentBringsNoUncheckedChildren(factory)));
+        checks.add(new ContractCheck("validator.validated.parentMapWithNoRuledChildIsEmpty",
+                () -> parentMapWithNoRuledChildIsEmpty(factory)));
+        checks.add(new ContractCheck("validator.validated.parentListWithNoRuledChildIsEmpty",
+                () -> parentListWithNoRuledChildIsEmpty(factory)));
         checks.add(new ContractCheck("validator.validated.throwsFailedWithErrors",
                 () -> throwsFailedWithErrors(factory)));
         checks.add(new ContractCheck("validator.validated.listStaysList",
@@ -226,6 +233,43 @@ final class ValidatorContentChecks {
         ValidatorEquality.assertSame(data(fresh(ADDRESS), city()),
                 passing(factory, input, ADDRESS, ADDRESS_CITY),
                 "validated() with the parent and one child ruled");
+    }
+
+    private static void parentMapWithNoRuledChildIsEmpty(Supplier<? extends Factory> factory) {
+        Map<String, Object> input = data(fresh(ADDRESS), data(fresh("zip"), 1));
+        ValidatorEquality.assertSame(data(fresh(ADDRESS), data()),
+                passing(factory, input, ADDRESS, ADDRESS_CITY),
+                "validated() with a ruled map and its ruled child missing");
+        Validator later = make(factory, input,
+                rules(fresh(ADDRESS), new ValidatorRules.Counting()));
+        later.sometimes(fresh(ADDRESS_CITY),
+                Collections.<ValidationRule>singletonList(new ValidatorRules.Counting()),
+                given -> true);
+        ValidatorEquality.assertSame(data(fresh(ADDRESS), data()), later.validated(),
+                "validated() with the rule of the missing child added by sometimes");
+        plainParentStaysAsItIs(factory, fresh("str"));
+        plainParentStaysAsItIs(factory, null);
+    }
+
+    private static void plainParentStaysAsItIs(
+            Supplier<? extends Factory> factory, Object value) {
+        ValidatorEquality.assertSame(data(fresh(ADDRESS), value),
+                passing(factory, data(fresh(ADDRESS), value), ADDRESS, ADDRESS_CITY),
+                "validated() with a ruled parent that is neither a map nor a list");
+    }
+
+    private static void parentListWithNoRuledChildIsEmpty(Supplier<? extends Factory> factory) {
+        Map<String, Object> input = data(fresh("items"), list(data(fresh("evil"), 1)));
+        ValidatorEquality.assertSame(data(fresh("items"), list()),
+                passing(factory, input, "items", "items.*.name"),
+                "validated() with a ruled list and no ruled child in any item");
+        // Each item is a parent named by a star, and only the first one has the ruled child.
+        Map<String, Object> mixed = data(fresh("items"), list(
+                data(fresh("name"), fresh("a"), fresh("evil"), 1), data(fresh("evil"), 2)));
+        ValidatorEquality.assertSame(
+                data(fresh("items"), list(data(fresh("name"), fresh("a")), data())),
+                passing(factory, mixed, "items.*", "items.*.name"),
+                "validated() with ruled items of which one has no ruled child");
     }
 
     private static void throwsFailedWithErrors(Supplier<? extends Factory> factory) {

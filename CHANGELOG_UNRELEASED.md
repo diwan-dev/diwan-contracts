@@ -49,7 +49,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - New `UncompromisedVerifierContract` and `VerifierSource` in the test kit. It runs named checks
   for a verifier, under the `verifier.*` names, including that a source failure becomes
   `DiwanContractsValidationVerifierUnavailableException` with no cause.
-- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 123 named checks for a
+- New `ValidatorContract` in the `diwan-contracts-testing` kit. It runs 127 named checks for a
   `Factory` and the `Validator` it builds, under the `validator.<group>.<name>` names. Run them
   with `new ValidatorContract(MyFactory::new).verifyAll()`. Check names do not change once shipped.
 - New `Jsonable` in the `support` package. `toJson()` returns one compact RFC 8259 value as a

@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Test-only Validator that runs its rules once, path by path, in overridable steps.
-// outline: ReferenceValidator, stopOnFirstFailure, run, runRuleList, runListAtPath,
+// outline: ReferenceValidator, emptiedParent, stopOnFirstFailure, run, distinctRules,
+// runRuleList, runListAtPath,
 // runImplicitFirst, declaringRules, orderAtPath, skipsNull, noteFailure, isStopped, stopsRun,
 // castAtPath, callTypeRule, recordCast, runCastAtPath, valueForRule, validatedValue,
 // checkOneTypeRule, requireOneTypeRule, runAtPath, callFieldRule, callMissingRule, callAfterRule,
@@ -99,11 +100,48 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
         Map<String, Object> result = new LinkedHashMap<>();
         for (String path : paths) {
             if (!hasRuledDescendant(paths, path)) {
-                Object value = ReferencePaths.deepCopy(validatedValue(path));
+                Object value = emptiedParent(path)
+                        .orElseGet(() -> ReferencePaths.deepCopy(validatedValue(path)));
                 ReferencePaths.put(data, result, path, value);
             }
         }
         return ReferencePaths.unmodifiableDeep(ReferencePaths.settle(result));
+    }
+
+    /**
+     * Picks what the result holds for a ruled parent of which no ruled child is present, so the
+     * parent brings no unchecked child with it.
+     *
+     * @param path the concrete data path of a present value
+     * @return a new empty map or list, as the input value is, when that value is a map or a list
+     *     and a rule key lies under the path; empty when the whole value comes back
+     */
+    protected Optional<Object> emptiedParent(String path) {
+        Object value = lookup(path);
+        boolean isContainer = value instanceof Map<?, ?> || value instanceof List<?>;
+        if (!isContainer || !hasRuleKeyUnder(path)) {
+            return Optional.empty();
+        }
+        return Optional.of(value instanceof List<?> ? new ArrayList<>() : new LinkedHashMap<>());
+    }
+
+    // Read from the rule keys, not the present paths: a child that is missing still counts.
+    private boolean hasRuleKeyUnder(String path) {
+        String[] parent = path.split("\\.");
+        return runList.stream()
+                .anyMatch(entry -> liesUnder(entry.getKey().split("\\."), parent));
+    }
+
+    private static boolean liesUnder(String[] key, String[] parent) {
+        if (key.length <= parent.length) {
+            return false;
+        }
+        for (int i = 0; i < parent.length; i++) {
+            if (!"*".equals(key[i]) && !key[i].equals(parent[i])) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private List<String> presentRuledPaths() {
@@ -221,6 +259,7 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
         running = true;
         try {
             addSometimesRules();
+            dropRepeatedRules();
             for (Map.Entry<String, List<ValidationRule>> entry : runList) {
                 runRuleList(entry.getKey(), entry.getValue());
             }
@@ -251,6 +290,32 @@ public class ReferenceValidator extends ReferenceRuleViews implements Validator 
     protected void addSometimesRules() {
         runList.addAll(pending);
         pending.clear();
+    }
+
+    // A list without a repeat stays the same object, because casts are stored by list identity.
+    private void dropRepeatedRules() {
+        runList.replaceAll(entry -> {
+            List<ValidationRule> distinct = distinctRules(entry.getValue());
+            return distinct.size() == entry.getValue().size()
+                    ? entry
+                    : new AbstractMap.SimpleImmutableEntry<>(entry.getKey(), distinct);
+        });
+    }
+
+    /**
+     * Picks the rules of a list that are called: a rule object listed twice is called once.
+     *
+     * @param rules the rules of the list
+     * @return the rules in list order, each object once; an equal but different object stays
+     */
+    protected List<ValidationRule> distinctRules(List<ValidationRule> rules) {
+        List<ValidationRule> distinct = new ArrayList<>();
+        for (ValidationRule rule : rules) {
+            if (!containsSame(distinct, rule)) {
+                distinct.add(rule);
+            }
+        }
+        return distinct;
     }
 
     /** Runs the after rules against the whole data, until the run stops. */

@@ -5,7 +5,8 @@
 // outline: BrokenRun, cases, RerunsEveryCall, BagDoesNotRun, RunsAtMake, ChangesResult,
 // SwallowsRuleException, WrapsException, RerunsAfterThrow, KeepsRunningAfterThrow,
 // CatchesRuntimeOnly, RethrowsEqualCopy, SwallowsAfterRuleException, ReentersFreely,
-// ReentersFreelyInAfterRule, RefusalPoisonsRun, ReentersUntilStackOverflow, GuardsOnlyFails
+// ReentersFreelyInAfterRule, RefusalPoisonsRun, ReentersUntilStackOverflow, GuardsOnlyFails,
+// RunsARepeatedRuleTwice, RunsARepeatedImplicitRuleTwice, SkipsARuleEqualToOneThatPassed
 // --- about end ---
 package org.aristonis.diwan.contracts.testing.validation;
 
@@ -30,7 +31,8 @@ import org.aristonis.diwan.contracts.validation.ValidationRule;
  * Broken variants of the reference validator whose defect is in the run itself: a rerun, a bag
  * that does not run, a run at make, a result that changes between calls, a throwing rule that is
  * swallowed, wrapped, rerun or stored only in part, and a result call made while the run is
- * going that is answered, poisons the run or never ends, or is refused only inside {@code fails}.
+ * going that is answered, poisons the run or never ends, or is refused only inside {@code fails},
+ * and a rule called twice for one list or skipped because an equal one passed.
  *
  * <p>Each variant is a nested subclass of {@link ReferenceValidator} that overrides one step.
  *
@@ -69,6 +71,7 @@ final class BrokenRun {
                 new BrokenCase<>(
                         "RunsAtMake",
                         new ReferenceFactory(RunsAtMake::new),
+                        "validator.validated.parentMapWithNoRuledChildIsEmpty",
                         "validator.run.onceOverEveryResultCall",
                         "validator.run.makeRunsNothing",
                         "validator.throwing.firstCallRethrows",
@@ -223,6 +226,21 @@ final class BrokenRun {
                         new ReferenceFactory(GuardsOnlyFails::new),
                         "validator.progress.resultCallInFieldRuleRefused",
                         "validator.progress.resultCallInAfterRuleRefused"));
+        cases.add(
+                new BrokenCase<>(
+                        "RunsARepeatedRuleTwice",
+                        new ReferenceFactory(RunsARepeatedRuleTwice::new),
+                        "validator.run.sameRuleTwiceInAListRunsOnce"));
+        cases.add(
+                new BrokenCase<>(
+                        "RunsARepeatedImplicitRuleTwice",
+                        new ReferenceFactory(RunsARepeatedImplicitRuleTwice::new),
+                        "validator.run.sameRuleTwiceInAListRunsOnce"));
+        cases.add(
+                new BrokenCase<>(
+                        "SkipsARuleEqualToOneThatPassed",
+                        new ReferenceFactory(SkipsARuleEqualToOneThatPassed::new),
+                        "validator.run.equalRulesInAListBothRun"));
         return cases;
     }
 
@@ -736,6 +754,66 @@ final class BrokenRun {
             } finally {
                 isRunning = false;
             }
+        }
+    }
+
+    /** Calls a rule object once for every place it takes in a list. */
+    private static final class RunsARepeatedRuleTwice extends ReferenceValidator {
+
+        RunsARepeatedRuleTwice(
+                Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+        }
+
+        @Override
+        protected List<ValidationRule> distinctRules(List<ValidationRule> rules) {
+            return rules;
+        }
+    }
+
+    /** Drops a repeated rule only from a list without an implicit rule. */
+    private static final class RunsARepeatedImplicitRuleTwice extends ReferenceValidator {
+
+        RunsARepeatedImplicitRuleTwice(
+                Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+        }
+
+        @Override
+        protected List<ValidationRule> distinctRules(List<ValidationRule> rules) {
+            boolean hasImplicit = rules.stream().anyMatch(ValidationRule::implicit);
+            return hasImplicit ? rules : super.distinctRules(rules);
+        }
+    }
+
+    /** Skips a rule when another object that equals it has already run without a failure. */
+    private static final class SkipsARuleEqualToOneThatPassed extends ReferenceValidator {
+
+        private final List<ValidationRule> passed = new ArrayList<>();
+        private final List<ValidationRule> failing = new ArrayList<>();
+
+        SkipsARuleEqualToOneThatPassed(
+                Map<String, Object> data, Map<String, List<ValidationRule>> rules) {
+            super(data, rules);
+        }
+
+        @Override
+        protected void callFieldRule(
+                ValidationRule rule, String path, Object value, Failures failures) {
+            // The same object is left alone: only an equal but different one counts.
+            if (passed.stream().anyMatch(other -> other != rule && other.equals(rule))) {
+                return;
+            }
+            super.callFieldRule(rule, path, value, failures);
+            if (failing.stream().noneMatch(other -> other == rule)) {
+                passed.add(rule);
+            }
+        }
+
+        @Override
+        protected void recordFailure(String field, String text, ValidationRule rule) {
+            super.recordFailure(field, text, rule);
+            failing.add(rule);
         }
     }
 }

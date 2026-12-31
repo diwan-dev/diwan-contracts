@@ -132,3 +132,7 @@ validator.report.ruleKeyOfAnotherFieldIsThatField
 validator.report.afterRuleKeyIsTheField
 validator.report.heldCastFailureKeepsMessageKey
 validator.report.exceptionKeepsMessageKey
+validator.validated.parentMapWithNoRuledChildIsEmpty
+validator.validated.parentListWithNoRuledChildIsEmpty
+validator.run.sameRuleTwiceInAListRunsOnce
+validator.run.equalRulesInAListBothRun

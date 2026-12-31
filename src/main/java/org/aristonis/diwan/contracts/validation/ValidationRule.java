@@ -9,6 +9,7 @@ package org.aristonis.diwan.contracts.validation;
  *
  * <p>The validator calls {@link #validate} at most once for each concrete path of each rule list
  * that holds the rule; see {@link Validator} for the order of the run and for the calls it skips.
+ * A rule object listed twice in one list is called once; two equal objects are two rules.
  * For a missing field, {@link #validateMissing} takes the place of that call. A
  * {@link FieldAwareRule} gets its own two calls, which take the field values, in place of these
  * two.
