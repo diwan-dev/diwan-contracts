@@ -13,3 +13,16 @@ diwan.contracts.CONFIG_KEY_MALFORMED USAGE key
 diwan.contracts.CONFIG_KEYS_CLASH USAGE key,otherKey
 diwan.contracts.CONFIG_ENUM_AMBIGUOUS USAGE type
 diwan.contracts.CONFIG_ENUM_UNAVAILABLE CONFIG type
+diwan.contracts.VALIDATION_FAILED DATA fieldCount,errorCount
+diwan.contracts.VALIDATION_ALREADY_RUN USAGE -
+diwan.contracts.VALIDATION_VERIFIER_UNAVAILABLE TRANSIENT -
+diwan.contracts.MESSAGE_EMPTY USAGE key
+diwan.contracts.VALIDATION_RUN_IN_PROGRESS USAGE -
+diwan.contracts.JSON_UNSUPPORTED_TYPE USAGE type
+diwan.contracts.JSON_NOT_FINITE USAGE -
+diwan.contracts.JSON_KEY_NOT_STRING USAGE type
+diwan.contracts.JSON_TOO_DEEP USAGE depth,limit
+diwan.contracts.JSON_INVALID_TEXT USAGE -
+diwan.contracts.CONFIG_KEY_TOO_DEEP USAGE depth,limit
+diwan.contracts.VALIDATION_TYPE_RULE_DUPLICATE USAGE -
+diwan.contracts.VALIDATION_RULE_MISPLACED USAGE rule

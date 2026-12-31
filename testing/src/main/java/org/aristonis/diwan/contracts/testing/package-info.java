@@ -1,24 +1,20 @@
 // --- about start ---
-// desc: Package doc: the contract test kit of the config contracts and the error-code pin kit,
-// shipped in the testing artifact.
+// desc: Package doc: the root of the contract test kit, which holds the shared rule type and
+// points to the group packages.
 // --- about end ---
 /**
- * The contract test kit for the config contracts and the error-code pin kit.
+ * The root of the contract test kit: the {@link
+ * org.aristonis.diwan.contracts.testing.ContractCheck} rule type that every kit builds on.
  *
- * <p>This package holds {@link org.aristonis.diwan.contracts.testing.ConfigSourceContract}, which
- * runs every rule of the source contract against an implementation, and {@link
- * org.aristonis.diwan.contracts.testing.ConfigRepositoryContract}, which does the same for the
- * repository contract. {@link org.aristonis.diwan.contracts.testing.ErrorCodePin} checks the
- * error-code enums of one package against that package's pin file, rule by rule. Each rule of
- * every kit is one {@link org.aristonis.diwan.contracts.testing.ContractCheck}, a named rule that
- * throws a plain {@link java.lang.AssertionError} when it is broken. The kit ships in the separate
- * testing artifact and is never part of the runtime jar. It does not hold a test framework, a base
- * class to extend or any dependency beyond the JDK and the contracts jar, so any test framework can
- * run the kit.
+ * <p>Each rule of every kit is one {@link org.aristonis.diwan.contracts.testing.ContractCheck}, a
+ * named rule that throws a plain {@link java.lang.AssertionError} when it is broken. The kit ships
+ * in the separate testing artifact and is never part of the runtime jar. It does not hold a test
+ * framework, a base class to extend or any dependency beyond the JDK and the contracts jar, so any
+ * test framework can run the kit.
  *
- * <p>The kit moves with the contract version. When the forms a contract accepts grow, the matching
- * checks change in the same release, and the release notes name them. A kit class runs every check
- * with {@code verifyAll()} except {@code source.typed.enumTurkishLocale}, which sets the JVM
- * default locale and is run on its own from {@code checks()}.
+ * <p>The kits themselves sit in five group packages that mirror the contracts: {@code config},
+ * {@code console}, {@code error}, {@code support} and {@code validation}. The kit moves with the
+ * contract version: when the forms a contract accepts grow, the matching checks change in the same
+ * release, and the release notes name them.
  */
 package org.aristonis.diwan.contracts.testing;

@@ -10,14 +10,18 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigEnumAmbiguousException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigEnumUnavailableException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedTypeException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 
 /**
  * Converts the stored text of a config key into the typed value of one supported class.
  *
  * <p>This helper does not depend on {@code ConfigSource}, so the interface can call it without a
- * dependency cycle. Every failure is raised through a {@link ConfigException} factory, which names
- * the key and the wanted type and never the text, and no cause is attached because the text of a
- * parse failure quotes its input.
+ * dependency cycle. Every failure is raised as one of the {@link DiwanContractsConfigException}
+ * cases, which names the key and the wanted type and never the text, and no cause is attached
+ * because the text of a parse failure quotes its input.
  *
  * <p>Boolean and enum names are matched with one private case fold that treats only the ASCII
  * letters {@code A-Z} and {@code a-z}. It never reads the JVM default locale, and a letter such as
@@ -41,8 +45,8 @@ final class ConfigConversions {
             Pattern.compile("P([0-9]+D)?(T([0-9]+H)?([0-9]+M)?([0-9]+(\\.[0-9]+)?S)?)?");
 
     // Whether an enum class has constants whose names differ only by ASCII case, computed once per
-    // class. One entry per enum class that is read, so the map stays bounded; only the flag is kept,
-    // so each refusal builds a fresh exception.
+    // class. One entry per enum class that is read, so the map stays bounded; only the flag is
+    // kept, so each refusal builds a fresh exception.
     private static final ConcurrentHashMap<Class<?>, Boolean> HAS_NAME_CLASH =
             new ConcurrentHashMap<>();
 
@@ -75,9 +79,9 @@ final class ConfigConversions {
      * @param type the asked class
      * @return the conversion for {@code type}
      * @throws NullPointerException if {@code type} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_UNSUPPORTED_TYPE} if {@code type} is outside
-     *     the supported set, or with code {@code CONFIG_ENUM_AMBIGUOUS} if an enum type has two
-     *     constants whose names differ only by ASCII letter case, or with code
+     * @throws DiwanContractsConfigException with code {@code CONFIG_UNSUPPORTED_TYPE} if {@code
+     *     type} is outside the supported set, or with code {@code CONFIG_ENUM_AMBIGUOUS} if an
+     *     enum type has two constants whose names differ only by ASCII letter case, or with code
      *     {@code CONFIG_ENUM_UNAVAILABLE} if an enum type's constants cannot be listed
      */
     static Target targetOf(Class<?> type) {
@@ -93,10 +97,10 @@ final class ConfigConversions {
      * @param constantsOf lists the constants of an enum class, or returns {@code null} if it cannot
      * @return the conversion for {@code type}
      * @throws NullPointerException if {@code type} or {@code constantsOf} is {@code null}
-     * @throws ConfigException with code {@code CONFIG_UNSUPPORTED_TYPE} if {@code type} is outside
-     *     the supported set, with code {@code CONFIG_ENUM_UNAVAILABLE} if an enum type's constants
-     *     are {@code null}, or with code {@code CONFIG_ENUM_AMBIGUOUS} if two constants have names
-     *     that differ only by ASCII letter case
+     * @throws DiwanContractsConfigException with code {@code CONFIG_UNSUPPORTED_TYPE} if {@code
+     *     type} is outside the supported set, with code {@code CONFIG_ENUM_UNAVAILABLE} if an enum
+     *     type's constants are {@code null}, or with code {@code CONFIG_ENUM_AMBIGUOUS} if two
+     *     constants have names that differ only by ASCII letter case
      */
     static Target targetOf(Class<?> type, Function<Class<?>, Object[]> constantsOf) {
         return select(type, constantsOf, false);
@@ -126,18 +130,18 @@ final class ConfigConversions {
         }
         Class<?> declaring = declaringEnumOf(type);
         if (declaring == null) {
-            throw ConfigException.unsupportedType(type);
+            throw new DiwanContractsConfigUnsupportedTypeException(type);
         }
         Object[] constants = constantsOf.apply(declaring);
         if (constants == null) {
-            throw ConfigException.enumUnavailable(declaring);
+            throw new DiwanContractsConfigEnumUnavailableException(declaring);
         }
         boolean hasClash =
                 isCached
                         ? HAS_NAME_CLASH.computeIfAbsent(declaring, c -> hasNameClash(constants))
                         : hasNameClash(constants);
         if (hasClash) {
-            throw ConfigException.enumAmbiguous(declaring);
+            throw new DiwanContractsConfigEnumAmbiguousException(declaring);
         }
         return Target.ENUM;
     }
@@ -153,8 +157,8 @@ final class ConfigConversions {
      * @return the converted value, never {@code null}
      * @throws NullPointerException if {@code key}, {@code type}, {@code target} or {@code text} is
      *     {@code null}
-     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if {@code text} cannot be
-     *     converted
+     * @throws DiwanContractsConfigValueInvalidException with code {@code CONFIG_VALUE_INVALID} if
+     *     {@code text} cannot be converted
      */
     static <T> T convert(String key, Class<T> type, Target target, String text) {
         return convert(key, type, target, text, Class::getEnumConstants);
@@ -172,9 +176,9 @@ final class ConfigConversions {
      * @param constantsOf lists the constants of an enum class, or returns {@code null} if it cannot
      * @return the converted value, never {@code null}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws ConfigException with code {@code CONFIG_VALUE_INVALID} if {@code text} cannot be
-     *     converted, or with code {@code CONFIG_ENUM_UNAVAILABLE} if the enum constants are
-     *     {@code null}
+     * @throws DiwanContractsConfigException with code {@code CONFIG_VALUE_INVALID} if {@code text}
+     *     cannot be converted, or with code {@code CONFIG_ENUM_UNAVAILABLE} if the enum constants
+     *     are {@code null}
      */
     static <T> T convert(
             String key,
@@ -205,40 +209,40 @@ final class ConfigConversions {
 
     private static Integer toInt(String key, Class<?> type, String text) {
         if (!INTEGER.matcher(text).matches()) {
-            throw ConfigException.valueInvalid(key, type);
+            throw new DiwanContractsConfigValueInvalidException(key, type);
         }
         try {
             return Integer.parseInt(text);
         } catch (NumberFormatException outOfRange) {
             // No cause is kept: the message of a parse failure quotes the text.
-            throw ConfigException.valueInvalid(key, type);
+            throw new DiwanContractsConfigValueInvalidException(key, type);
         }
     }
 
     private static Long toLong(String key, Class<?> type, String text) {
         if (!INTEGER.matcher(text).matches()) {
-            throw ConfigException.valueInvalid(key, type);
+            throw new DiwanContractsConfigValueInvalidException(key, type);
         }
         try {
             return Long.parseLong(text);
         } catch (NumberFormatException outOfRange) {
-            throw ConfigException.valueInvalid(key, type);
+            throw new DiwanContractsConfigValueInvalidException(key, type);
         }
     }
 
     private static Double toDouble(String key, Class<?> type, String text) {
         if (!DECIMAL.matcher(text).matches()) {
-            throw ConfigException.valueInvalid(key, type);
+            throw new DiwanContractsConfigValueInvalidException(key, type);
         }
         double value;
         try {
             value = Double.parseDouble(text);
         } catch (NumberFormatException unparsable) {
-            throw ConfigException.valueInvalid(key, type);
+            throw new DiwanContractsConfigValueInvalidException(key, type);
         }
         // An overflow gives infinity, and a nonzero mantissa that rounds to zero lost its value.
         if (Double.isInfinite(value) || (value == 0.0 && hasNonZeroMantissa(text))) {
-            throw ConfigException.valueInvalid(key, type);
+            throw new DiwanContractsConfigValueInvalidException(key, type);
         }
         return value;
     }
@@ -258,15 +262,15 @@ final class ConfigConversions {
 
     private static Duration toDuration(String key, Class<?> type, String text) {
         if (!ISO_DURATION.matcher(text).matches()) {
-            throw ConfigException.valueInvalid(key, type);
+            throw new DiwanContractsConfigValueInvalidException(key, type);
         }
         try {
             return Duration.parse(text);
         } catch (DateTimeParseException unparsable) {
             // Also an empty form such as P or PT, or a number too large for a duration.
-            throw ConfigException.valueInvalid(key, type);
+            throw new DiwanContractsConfigValueInvalidException(key, type);
         } catch (ArithmeticException tooLarge) {
-            throw ConfigException.valueInvalid(key, type);
+            throw new DiwanContractsConfigValueInvalidException(key, type);
         }
     }
 
@@ -277,7 +281,7 @@ final class ConfigConversions {
         if (equalsAsciiIgnoreCase(FALSE_TEXT, text)) {
             return Boolean.FALSE;
         }
-        throw ConfigException.valueInvalid(key, type);
+        throw new DiwanContractsConfigValueInvalidException(key, type);
     }
 
     private static Object toEnum(
@@ -285,14 +289,14 @@ final class ConfigConversions {
         Class<?> declaring = declaringEnumOf(type);
         Object[] constants = declaring == null ? new Object[0] : constantsOf.apply(declaring);
         if (constants == null) {
-            throw ConfigException.enumUnavailable(declaring);
+            throw new DiwanContractsConfigEnumUnavailableException(declaring);
         }
         for (Object constant : constants) {
             if (equalsAsciiIgnoreCase(((Enum<?>) constant).name(), text)) {
                 return constant;
             }
         }
-        throw ConfigException.valueInvalid(key, type);
+        throw new DiwanContractsConfigValueInvalidException(key, type);
     }
 
     /** Returns the enum class itself, also for the class of a constant with a body, else null. */

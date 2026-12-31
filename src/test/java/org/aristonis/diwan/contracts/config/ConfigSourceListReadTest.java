@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyMalformedException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigNotAListException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
@@ -29,7 +31,7 @@ class ConfigSourceListReadTest {
         return new InMemoryConfigSource(entries);
     }
 
-    private static void assertNotAList(ConfigException error) {
+    private static void assertNotAList(DiwanContractsConfigNotAListException error) {
         assertSame(DiwanContractsErrorCode.CONFIG_NOT_A_LIST, error.errorCode());
         assertEquals(LIST_KEY, error.context().get("key"));
     }
@@ -106,8 +108,10 @@ class ConfigSourceListReadTest {
         ConfigSource config = source(LIST_KEY, "a,b");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getStringList(LIST_KEY));
+        DiwanContractsConfigNotAListException error =
+                assertThrows(
+                        DiwanContractsConfigNotAListException.class,
+                        () -> config.getStringList(LIST_KEY));
 
         // Assert
         assertNotAList(error);
@@ -119,8 +123,10 @@ class ConfigSourceListReadTest {
         ConfigSource config = source(LIST_KEY, "");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getStringList(LIST_KEY));
+        DiwanContractsConfigNotAListException error =
+                assertThrows(
+                        DiwanContractsConfigNotAListException.class,
+                        () -> config.getStringList(LIST_KEY));
 
         // Assert
         assertNotAList(error);
@@ -132,8 +138,10 @@ class ConfigSourceListReadTest {
         ConfigSource config = source("servers.0", "a", "servers.2", "c");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getStringList(LIST_KEY));
+        DiwanContractsConfigNotAListException error =
+                assertThrows(
+                        DiwanContractsConfigNotAListException.class,
+                        () -> config.getStringList(LIST_KEY));
 
         // Assert
         assertNotAList(error);
@@ -145,8 +153,10 @@ class ConfigSourceListReadTest {
         ConfigSource config = source("servers.01", "a");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getStringList(LIST_KEY));
+        DiwanContractsConfigNotAListException error =
+                assertThrows(
+                        DiwanContractsConfigNotAListException.class,
+                        () -> config.getStringList(LIST_KEY));
 
         // Assert
         assertNotAList(error);
@@ -158,8 +168,10 @@ class ConfigSourceListReadTest {
         ConfigSource config = source("servers.-1", "a");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getStringList(LIST_KEY));
+        DiwanContractsConfigNotAListException error =
+                assertThrows(
+                        DiwanContractsConfigNotAListException.class,
+                        () -> config.getStringList(LIST_KEY));
 
         // Assert
         assertNotAList(error);
@@ -171,8 +183,10 @@ class ConfigSourceListReadTest {
         ConfigSource config = source("servers.0", "a", "servers.x", "b");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getStringList(LIST_KEY));
+        DiwanContractsConfigNotAListException error =
+                assertThrows(
+                        DiwanContractsConfigNotAListException.class,
+                        () -> config.getStringList(LIST_KEY));
 
         // Assert
         assertNotAList(error);
@@ -184,8 +198,10 @@ class ConfigSourceListReadTest {
         ConfigSource config = source("servers.0.x", "a");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getStringList(LIST_KEY));
+        DiwanContractsConfigNotAListException error =
+                assertThrows(
+                        DiwanContractsConfigNotAListException.class,
+                        () -> config.getStringList(LIST_KEY));
 
         // Assert
         assertNotAList(error);
@@ -197,8 +213,10 @@ class ConfigSourceListReadTest {
         ConfigSource config = source("servers.0", "a", "servers.1", null);
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getStringList(LIST_KEY));
+        DiwanContractsConfigNotAListException error =
+                assertThrows(
+                        DiwanContractsConfigNotAListException.class,
+                        () -> config.getStringList(LIST_KEY));
 
         // Assert
         assertNotAList(error);
@@ -243,8 +261,10 @@ class ConfigSourceListReadTest {
         ConfigSource config = source("servers.0", "a");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getStringList(key));
+        DiwanContractsConfigKeyMalformedException error =
+                assertThrows(
+                        DiwanContractsConfigKeyMalformedException.class,
+                        () -> config.getStringList(key));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_KEY_MALFORMED, error.errorCode());

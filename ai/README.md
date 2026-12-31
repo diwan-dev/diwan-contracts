@@ -6,13 +6,13 @@ project. Nothing here runs at build time, and nothing in it is needed at runtime
 | File | What it is |
 |---|---|
 | `AGENTS.md` | The rules file. Short: what Diwan Contracts is, the entry point, the must and never rules, and where the docs live. |
-| `skills/<name>/SKILL.md` | One task per skill, in the Agent Skills format (YAML frontmatter with `name` and `description`, then steps). |
+| `skills/<name>/` | One task per skill, in the Agent Skills format: a `SKILL.md` (YAML frontmatter with `name` and `description`, then steps), and for a large skill one file per topic in `references/`. |
 
 Skills:
 
 | Skill | Use it when |
 |---|---|
-| `diwan-contracts-usage` | Adding the package, implementing `Arrayable`, reading one, catching `DiwanException`, defining a package's error codes, pinning shipped error codes with the pin kit, implementing a `ConfigSource`, typed config reads, list reads, config errors, or testing a source with the kit. |
+| `diwan-contracts-usage` | You are adding Diwan Contracts, or implementing, calling or testing one of its types: `Arrayable`, configuration (`ConfigSource`, `ConfigRepository`, `ConfigFile`), validation (`ValidationRule`, `Validator`, `Factory`), `MessageBag`, JSON (`Jsonable`, `JsonEncoder`), `ConsoleKernel`, or errors (`DiwanException`, a package's error codes, `ErrorCodePin`). |
 | `diwan-contracts-report-issue` | Filing a bug against Diwan Contracts. |
 
 The skill names start with `diwan-contracts-` so they sit beside the Diwan Database skills in one
@@ -30,7 +30,7 @@ cp -r ai/skills/* .claude/skills/
 ```
 
 Other agents that support the Agent Skills format read the same folders from their own skills
-directory. Each skill is one folder with one `SKILL.md`.
+directory. Each skill is one folder with a `SKILL.md`; keep the whole folder, `references/` included.
 
 The guides in `docs/en/contracts/` of https://github.com/diwan-dev/diwan-docs stay the source of
 truth. If a skill and a guide disagree, trust the guide and report the difference through the

@@ -1,0 +1,12 @@
+# Every stable check name of the pin kit, in kit order. A shipped name
+# never changes or goes away.
+# Add new names at the end.
+pin.file.present
+pin.file.notEmpty
+pin.file.wellFormed
+pin.file.noDuplicateCodes
+pin.enum.noUnpinnedCode
+pin.enum.noRemovedCode
+pin.enum.kind
+pin.enum.contextKeys
+pin.enum.extraColumns

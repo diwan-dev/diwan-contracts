@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.aristonis.diwan.contracts.config.ConfigConversions.Target;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigEnumAmbiguousException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigEnumUnavailableException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedTypeException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
@@ -114,8 +117,10 @@ class ConfigConversionsTargetTest {
         Class<?> asked = type;
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> ConfigConversions.targetOf(asked));
+        DiwanContractsConfigUnsupportedTypeException error =
+                assertThrows(
+                        DiwanContractsConfigUnsupportedTypeException.class,
+                        () -> ConfigConversions.targetOf(asked));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_TYPE, error.errorCode());
@@ -129,8 +134,10 @@ class ConfigConversionsTargetTest {
         Class<?> ambiguous = CaseOnly.class;
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> ConfigConversions.targetOf(ambiguous));
+        DiwanContractsConfigEnumAmbiguousException error =
+                assertThrows(
+                        DiwanContractsConfigEnumAmbiguousException.class,
+                        () -> ConfigConversions.targetOf(ambiguous));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_ENUM_AMBIGUOUS, error.errorCode());
@@ -144,10 +151,14 @@ class ConfigConversionsTargetTest {
         Class<?> ambiguous = CaseOnly.class;
 
         // Act
-        ConfigException first =
-                assertThrows(ConfigException.class, () -> ConfigConversions.targetOf(ambiguous));
-        ConfigException second =
-                assertThrows(ConfigException.class, () -> ConfigConversions.targetOf(ambiguous));
+        DiwanContractsConfigEnumAmbiguousException first =
+                assertThrows(
+                        DiwanContractsConfigEnumAmbiguousException.class,
+                        () -> ConfigConversions.targetOf(ambiguous));
+        DiwanContractsConfigEnumAmbiguousException second =
+                assertThrows(
+                        DiwanContractsConfigEnumAmbiguousException.class,
+                        () -> ConfigConversions.targetOf(ambiguous));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_ENUM_AMBIGUOUS, first.errorCode());
@@ -171,9 +182,10 @@ class ConfigConversionsTargetTest {
         Class<?> type = Plain.class;
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigEnumUnavailableException error =
                 assertThrows(
-                        ConfigException.class, () -> ConfigConversions.targetOf(type, c -> null));
+                        DiwanContractsConfigEnumUnavailableException.class,
+                        () -> ConfigConversions.targetOf(type, c -> null));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_ENUM_UNAVAILABLE, error.errorCode());
@@ -187,9 +199,10 @@ class ConfigConversionsTargetTest {
         Class<?> type = UUID.class;
 
         // Act
-        ConfigException error =
+        DiwanContractsConfigUnsupportedTypeException error =
                 assertThrows(
-                        ConfigException.class, () -> ConfigConversions.targetOf(type, c -> null));
+                        DiwanContractsConfigUnsupportedTypeException.class,
+                        () -> ConfigConversions.targetOf(type, c -> null));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_TYPE, error.errorCode());
@@ -212,7 +225,7 @@ class ConfigConversionsTargetTest {
         // Arrange
         Class<?> type = SeamOnly.class;
         assertThrows(
-                ConfigException.class,
+                DiwanContractsConfigEnumAmbiguousException.class,
                 () -> ConfigConversions.targetOf(type, c -> CaseOnly.class.getEnumConstants()));
 
         // Act

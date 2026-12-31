@@ -7,14 +7,17 @@ package org.aristonis.diwan.contracts.testing;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import org.aristonis.diwan.contracts.testing.internal.Verify;
 
 /**
  * One rule of a contract, with a stable name and a body that throws {@link AssertionError} when the
  * implementation under test breaks the rule.
  *
  * <p>A client never creates a check: the kit builds them and hands them out through
- * the {@code checks()} method of a kit class, so the set of rules stays the kit's own. The name
- * has the shape {@code <contract>.<group>.<rule>}, such as {@code source.read.missingIsEmpty} or
+ * the {@code checks()} method of a kit class, so the set of rules stays the kit's own. The
+ * constructor and {@link #verifyAll(List, String)} are public only because the kit's group
+ * packages call them; only kit code uses them. The name has the shape
+ * {@code <contract>.<group>.<rule>}, such as {@code source.read.missingIsEmpty} or
  * {@code repository.write.storedNullIsNotText}, and never changes once shipped, so a test report
  * or a build history can track a rule by it. The kit moves with the contract version: when the
  * forms a contract accepts grow, the matching checks change in the same release, and the release
@@ -31,14 +34,15 @@ public final class ContractCheck {
     private final Runnable body;
 
     /**
-     * Creates a check; only the kit creates one, so there is no extension point.
+     * Creates a check; only kit code calls this constructor, so there is no extension point for a
+     * client.
      *
      * @param name the stable rule name, such as {@code source.read.missingIsEmpty}; not blank
      * @param body the rule, which throws an {@link AssertionError} when it is broken
      * @throws NullPointerException if {@code name} or {@code body} is {@code null}
      * @throws IllegalArgumentException if {@code name} is blank
      */
-    ContractCheck(String name, Runnable body) {
+    public ContractCheck(String name, Runnable body) {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(body, "body");
         if (name.trim().isEmpty()) {
@@ -95,13 +99,14 @@ public final class ContractCheck {
      *
      * <p>The run does not stop at the first failure. The message is {@code N of M <label> rules
      * failed:} followed by one line per failed rule, and each failure is also attached as a
-     * suppressed error. Nothing is thrown when every check passes.
+     * suppressed error. Nothing is thrown when every check passes. Only kit code calls this
+     * method; a client runs a kit class's own {@code verifyAll()}.
      *
      * @param checks the checks to run, in order; not null
      * @param label the word in the message that names the kind of rule, such as {@code source}
      * @throws AssertionError if at least one check fails
      */
-    static void verifyAll(List<ContractCheck> checks, String label) {
+    public static void verifyAll(List<ContractCheck> checks, String label) {
         List<AssertionError> failures = new ArrayList<>();
         for (ContractCheck check : checks) {
             try {

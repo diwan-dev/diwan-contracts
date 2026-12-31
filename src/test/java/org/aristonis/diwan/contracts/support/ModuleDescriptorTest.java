@@ -27,6 +27,11 @@ class ModuleDescriptorTest {
     private static final String SUPPORT_PACKAGE = "org.aristonis.diwan.contracts.support";
     private static final String ERROR_PACKAGE = "org.aristonis.diwan.contracts.error";
     private static final String CONFIG_PACKAGE = "org.aristonis.diwan.contracts.config";
+    private static final String VALIDATION_PACKAGE = "org.aristonis.diwan.contracts.validation";
+    private static final String SUPPORT_EXCEPTION_PACKAGE = SUPPORT_PACKAGE + ".exception";
+    private static final String CONFIG_EXCEPTION_PACKAGE = CONFIG_PACKAGE + ".exception";
+    private static final String VALIDATION_EXCEPTION_PACKAGE = VALIDATION_PACKAGE + ".exception";
+    private static final String CONSOLE_PACKAGE = "org.aristonis.diwan.contracts.console";
     private static final String DESCRIPTOR_FILE = "module-info.class";
 
     @Test
@@ -87,7 +92,53 @@ class ModuleDescriptorTest {
     }
 
     @Test
-    void supportErrorAndConfigAreTheOnlyExportedPackages() throws Exception {
+    void validationPackageIsExportedUnqualified() throws Exception {
+        // Arrange
+        ModuleDescriptor descriptor = readOwnDescriptor();
+
+        // Act
+        Optional<ModuleDescriptor.Exports> validation = descriptor.exports().stream()
+                .filter(exports -> exports.source().equals(VALIDATION_PACKAGE))
+                .findFirst();
+
+        // Assert
+        assertTrue(validation.isPresent());
+        assertFalse(validation.get().isQualified());
+    }
+
+    @Test
+    void consolePackageIsExportedUnqualified() throws Exception {
+        // Arrange
+        ModuleDescriptor descriptor = readOwnDescriptor();
+
+        // Act
+        Optional<ModuleDescriptor.Exports> console = descriptor.exports().stream()
+                .filter(exports -> exports.source().equals(CONSOLE_PACKAGE))
+                .findFirst();
+
+        // Assert
+        assertTrue(console.isPresent());
+        assertFalse(console.get().isQualified());
+    }
+
+    @Test
+    void exceptionPackagesAreExportedUnqualified() throws Exception {
+        // Arrange
+        ModuleDescriptor descriptor = readOwnDescriptor();
+
+        // Act
+        Set<String> unqualified = descriptor.exports().stream()
+                .filter(exports -> !exports.isQualified())
+                .map(ModuleDescriptor.Exports::source)
+                .collect(Collectors.toSet());
+
+        // Assert
+        assertTrue(unqualified.containsAll(Set.of(SUPPORT_EXCEPTION_PACKAGE,
+                CONFIG_EXCEPTION_PACKAGE, VALIDATION_EXCEPTION_PACKAGE)));
+    }
+
+    @Test
+    void groupAndExceptionPackagesAreTheOnlyExportedPackages() throws Exception {
         // Arrange
         ModuleDescriptor descriptor = readOwnDescriptor();
 
@@ -97,8 +148,10 @@ class ModuleDescriptorTest {
                 .collect(Collectors.toSet());
 
         // Assert
-        assertEquals(3, descriptor.exports().size());
-        assertEquals(Set.of(SUPPORT_PACKAGE, ERROR_PACKAGE, CONFIG_PACKAGE), exported);
+        assertEquals(8, descriptor.exports().size());
+        assertEquals(Set.of(SUPPORT_PACKAGE, ERROR_PACKAGE, CONFIG_PACKAGE, VALIDATION_PACKAGE,
+                CONSOLE_PACKAGE, SUPPORT_EXCEPTION_PACKAGE, CONFIG_EXCEPTION_PACKAGE,
+                VALIDATION_EXCEPTION_PACKAGE), exported);
     }
 
     @Test

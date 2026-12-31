@@ -13,8 +13,12 @@ import java.time.Period;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigEnumAmbiguousException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigUnsupportedTypeException;
+import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigValueInvalidException;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
@@ -55,7 +59,8 @@ class ConfigSourceTypedReadTest {
         return new InMemoryConfigSource(entries);
     }
 
-    private static void assertInvalid(ConfigException error, String key, String typeName) {
+    private static void assertInvalid(
+            DiwanContractsConfigValueInvalidException error, String key, String typeName) {
         assertSame(DiwanContractsErrorCode.CONFIG_VALUE_INVALID, error.errorCode());
         assertSame(ErrorKind.CONFIG, error.errorCode().kind());
         assertEquals(key, error.context().get("key"));
@@ -118,8 +123,10 @@ class ConfigSourceTypedReadTest {
         ConfigSource config = source("password.ttl", "secret99");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getInt("password.ttl"));
+        DiwanContractsConfigValueInvalidException error =
+                assertThrows(
+                        DiwanContractsConfigValueInvalidException.class,
+                        () -> config.getInt("password.ttl"));
 
         // Assert
         assertInvalid(error, "password.ttl", "int");
@@ -133,7 +140,10 @@ class ConfigSourceTypedReadTest {
         ConfigSource config = source("token", "abc");
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.getInt("token"));
+        DiwanContractsConfigValueInvalidException error =
+                assertThrows(
+                        DiwanContractsConfigValueInvalidException.class,
+                        () -> config.getInt("token"));
 
         // Assert
         assertInvalid(error, "token", "int");
@@ -147,7 +157,10 @@ class ConfigSourceTypedReadTest {
         ConfigSource config = source("n", "3000000000");
 
         // Act
-        ConfigException error = assertThrows(ConfigException.class, () -> config.getInt("n"));
+        DiwanContractsConfigValueInvalidException error =
+                assertThrows(
+                        DiwanContractsConfigValueInvalidException.class,
+                        () -> config.getInt("n"));
 
         // Assert
         assertInvalid(error, "n", "int");
@@ -160,8 +173,10 @@ class ConfigSourceTypedReadTest {
         ConfigSource config = source("flag", "yes");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getBoolean("flag"));
+        DiwanContractsConfigValueInvalidException error =
+                assertThrows(
+                        DiwanContractsConfigValueInvalidException.class,
+                        () -> config.getBoolean("flag"));
 
         // Assert
         assertInvalid(error, "flag", "boolean");
@@ -173,8 +188,10 @@ class ConfigSourceTypedReadTest {
         ConfigSource config = source("speed", "slow");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getEnum("speed", Speed.class));
+        DiwanContractsConfigValueInvalidException error =
+                assertThrows(
+                        DiwanContractsConfigValueInvalidException.class,
+                        () -> config.getEnum("speed", Speed.class));
 
         // Assert
         assertInvalid(error, "speed", Speed.class.getName());
@@ -186,8 +203,10 @@ class ConfigSourceTypedReadTest {
         ConfigSource config = source("short", "5s", "iso", "PT5S");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getDuration("short"));
+        DiwanContractsConfigValueInvalidException error =
+                assertThrows(
+                        DiwanContractsConfigValueInvalidException.class,
+                        () -> config.getDuration("short"));
 
         // Assert
         assertInvalid(error, "short", Duration.class.getName());
@@ -205,8 +224,10 @@ class ConfigSourceTypedReadTest {
         for (Class<?> type : List.of(Money.class, List.class, Period.class)) {
             for (String key : List.of("missing", "servers")) {
                 // Act
-                ConfigException error =
-                        assertThrows(ConfigException.class, () -> config.get(key, type));
+                DiwanContractsConfigUnsupportedTypeException error =
+                        assertThrows(
+                                DiwanContractsConfigUnsupportedTypeException.class,
+                                () -> config.get(key, type));
 
                 // Assert
                 assertSame(DiwanContractsErrorCode.CONFIG_UNSUPPORTED_TYPE, error.errorCode());
@@ -223,8 +244,10 @@ class ConfigSourceTypedReadTest {
         ConfigSource config = source("k", "a");
 
         // Act
-        ConfigException error =
-                assertThrows(ConfigException.class, () -> config.getEnum("k", Letters.class));
+        DiwanContractsConfigEnumAmbiguousException error =
+                assertThrows(
+                        DiwanContractsConfigEnumAmbiguousException.class,
+                        () -> config.getEnum("k", Letters.class));
 
         // Assert
         assertSame(DiwanContractsErrorCode.CONFIG_ENUM_AMBIGUOUS, error.errorCode());
@@ -257,20 +280,65 @@ class ConfigSourceTypedReadTest {
     }
 
     @Test
-    void sourceWithOnlyGetAndKeysReadsEveryType() {
+    void sourceWithOnlyGetKeysAndSnapshotReadsEveryType() {
         // Arrange
         ConfigSource config =
                 new ConfigSource() {
                     @Override
                     public Optional<String> get(String key) {
-                        ConfigKeys.requireKey(key);
+                        ConfigKeys.requireKey(ConfigKeys.join(prefix(), key), maxKeyDepth());
                         return key.equals("v") ? Optional.of("1") : Optional.empty();
                     }
 
                     @Override
                     public Set<String> keys(String prefix) {
-                        ConfigKeys.requirePrefix(prefix);
+                        Objects.requireNonNull(prefix, "prefix");
+                        ConfigKeys.requirePrefix(
+                                ConfigKeys.joinPrefix(prefix(), prefix), maxKeyDepth());
                         return Set.of();
+                    }
+
+                    @Override
+                    public ConfigSource snapshot(String prefix) {
+                        Objects.requireNonNull(prefix, "prefix");
+                        ConfigKeys.requirePrefix(
+                                ConfigKeys.joinPrefix(prefix(), prefix), maxKeyDepth());
+                        if (prefix.isEmpty()) {
+                            return this;
+                        }
+                        ConfigSource self = this;
+                        return new ConfigSource() {
+                            @Override
+                            public Optional<String> get(String key) {
+                                ConfigKeys.requireKey(
+                                        ConfigKeys.join(prefix(), key), maxKeyDepth());
+                                return Optional.empty();
+                            }
+
+                            @Override
+                            public Set<String> keys(String childPrefix) {
+                                Objects.requireNonNull(childPrefix, "prefix");
+                                ConfigKeys.requirePrefix(
+                                        ConfigKeys.joinPrefix(prefix(), childPrefix),
+                                        maxKeyDepth());
+                                return Set.of();
+                            }
+
+                            @Override
+                            public String prefix() {
+                                return ConfigKeys.joinPrefix(self.prefix(), prefix);
+                            }
+
+                            @Override
+                            public ConfigSource snapshot(String childPrefix) {
+                                Objects.requireNonNull(childPrefix, "prefix");
+                                ConfigKeys.requirePrefix(
+                                        ConfigKeys.joinPrefix(prefix(), childPrefix),
+                                        maxKeyDepth());
+                                return self.snapshot(
+                                        ConfigKeys.joinPrefix(prefix(), childPrefix));
+                            }
+                        };
                     }
                 };
 
