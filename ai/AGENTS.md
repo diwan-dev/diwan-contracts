@@ -27,7 +27,7 @@ class implements it to give its data as keys and values. Code that accepts an `A
 error. Catch it to handle any Diwan error. Read `errorCode().code()` for the stable code,
 `errorCode().kind()` for the `ErrorKind`, and `context()` for the read-only values that describe
 the error. To pin a package's shipped error codes, add `org.aristonis:diwan-contracts-testing` as a test
-dependency and run `new ErrorCodePin(() -> MyCodesPinTest.class.getResourceAsStream("shipped-codes.txt"),
+dependency (package `org.aristonis.diwan.contracts.testing.error`) and run `new ErrorCodePin(() -> MyCodesPinTest.class.getResourceAsStream("shipped-codes.txt"),
 "shipped-codes.txt", MyErrorCode.class).verifyAll()`; the supplier opens the pin from the test's own
 class and must return a new stream on every call.
 
@@ -38,10 +38,13 @@ dot-separated keys such as `database.connections.main.host`. An implementer writ
 (the stored text, or empty), `keys(String)` (the child names one level below a prefix, in
 natural string order) and `snapshot(String)`; every other method is a default built on `get`, `keys` and
 `prefix()`.
-`snapshot(prefix)` returns a source for one branch: its keys are relative to the branch, errors name the full
-key, `prefix()` is the branch path, `maxKeyDepth()` is unchanged, a missing branch gives an empty source, and
-the result is fixed at the call. Build keys with `ConfigKeys.join(prefix(), key)` and
-`ConfigKeys.joinPrefix(prefix(), prefix)`. A source built from flat keys keeps both a key's value and its child
+`snapshot(prefix)` returns a read-only source over one branch: its keys are relative to the prefix, every
+read acts like the read of the full key on the parent, an error names the full key, `prefix()` is the full
+path of the branch, `maxKeyDepth()` is the parent's and a key counts prefix plus key. The empty prefix gives
+the whole source; a missing, value-only or stored-null prefix gives an empty source; the value of the prefix
+stays on the parent; the values are fixed at the call, so take the snapshot where the values are used. A
+repository snapshot reads one root. Build full keys with `ConfigKeys.join(prefix(), key)` and
+`ConfigKeys.joinPrefix(prefix(), child)`. A source built from flat keys keeps both a key's value and its child
 keys (`a` and `a.b`); a repository refuses that shape. Typed reads are
 `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum`, `getDuration` and
 `getStringList`, plus `require` for a text that must exist. `ConfigRepository` is a source that
@@ -51,7 +54,8 @@ can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()
 `org.aristonis.diwan.contracts.testing.config`) as a test dependency and run
 `new ConfigSourceContract(MySource::new).verifyAll()`. For a repository run
 `new ConfigRepositoryContract(MyRepository::new).verifyAll()` (the repository kit takes a
-supplier of an empty repository). A repository calls `ConfigValues.copyForSet` or
+supplier of an empty repository). The snapshot checks are named `source.snapshot.*`,
+`source.shape.snapshotKeepsParentValue` and `repository.snapshot.*`. A repository calls `ConfigValues.copyForSet` or
 `ConfigValues.checkElement` before its lock, and `ConfigValues.nativeText` for the text view.
 
 A package that reads config ships one public, non-final `<Package>ConfigFile` class that implements
@@ -104,7 +108,7 @@ it, run first with the input value; one that fails ends the path for every list.
 rule does the same. Otherwise a failure skips nothing, except a failed cast (the other rules of that list
 at that path) and the two cases below. `stopOnFirstFailure()` on the validator ends the run at its first
 failure: the list in progress finishes its current path, then no path, list or `after` rule runs. A result call made from inside a rule throws
-`new DiwanContractsValidationRunInProgressException()` (`VALIDATION_RUN_IN_PROGRESS`).
+`DiwanContractsValidationRunInProgressException` (`VALIDATION_RUN_IN_PROGRESS`).
 
 A `TypeRule<T>` turns the input into the type the other rules check. Implement
 `T cast(String attribute, Object value, Failures fail)`: call `fail` and return anything to fail the
@@ -148,7 +152,7 @@ read-only input map as its value, reports with `fail.fail(attribute, message)` (
 records under `""`), its errors carry its `ruleName()`, and it may also implement `FieldAwareRule`.
 `validated()` keeps the input shape: it returns the present input keys that have a rule of their
 own, plus the parents that hold them, and a list stays a `List`. A parent key ruled alone comes back whole, because its value is what its rule
-checked; when a parent and keys under it both have rules, only the ruled keys under it come back. A present key whose value is null is kept with the value null. The keys come in rule order.
+checked; when a parent and keys under it both have rules, only the ruled keys under it come back. The cast of a type rule on that map or list parent is not in the result; a ruled key under it still holds its own cast. A present key whose value is null is kept with the value null. The keys come in rule order.
 `errors()` returns
 `ValidationErrors` grouped by field in insertion order; `FieldErrors.rule(name)` looks up by
 `ruleName()`. Each `ValidationError` gives `field()`, `input()` (the raw value, `null` when
@@ -156,24 +160,28 @@ missing), `message()`, `rule()`, `messageKey()` (`Optional<String>`), `parameter
 read-only, in the rule's order) and `ruleKey()` (the rule key as written: `tags.*` when `tags.1` failed). `failed()` is a
 `Map<String, List<ValidationRule>>`.
 
-`validate()` throws `DiwanContractsValidationFailedException` on failure. Catch it and classify by `errorCode()`:
-`VALIDATION_FAILED` (kind `DATA`, context `fieldCount` and `errorCount`),
-`VALIDATION_ALREADY_RUN` (kind `USAGE`), `VALIDATION_RUN_IN_PROGRESS` (kind `USAGE`), `VALIDATION_TYPE_RULE_DUPLICATE` (kind `USAGE`),
-`VALIDATION_RULE_MISPLACED` (kind `USAGE`, context `rule`, class
-`DiwanContractsValidationRuleMisplacedException`: a path with more stars than the rule key, or a
-rule that works on a field given to `after`) and
-`VALIDATION_VERIFIER_UNAVAILABLE` (kind `TRANSIENT`, no cause). `errors()` of `DiwanContractsValidationFailedException` is a frozen copy with a constant message.
-`ValidatesWhenResolved.validateResolved()` returns on a pass and throws `VALIDATION_FAILED`.
+`validate()` throws `DiwanContractsValidationFailedException` on failure (code `VALIDATION_FAILED`,
+kind `DATA`, context `fieldCount` and `errorCount`). Catch that class, or the abstract base
+`DiwanContractsValidationException` to cover all six validation error classes, and classify by the class
+or by `errorCode()`: `DiwanContractsValidationAlreadyRunException` (`VALIDATION_ALREADY_RUN`, kind
+`USAGE`), `DiwanContractsValidationRunInProgressException` (`VALIDATION_RUN_IN_PROGRESS`, kind
+`USAGE`), `DiwanContractsValidationTypeRuleDuplicateException` (`VALIDATION_TYPE_RULE_DUPLICATE`, kind
+`USAGE`), `DiwanContractsValidationRuleMisplacedException` (`VALIDATION_RULE_MISPLACED`, kind `USAGE`,
+context `rule`: a path with more stars than the rule key, or a rule that works on a field given to
+`after`) and `DiwanContractsValidationVerifierUnavailableException` (`VALIDATION_VERIFIER_UNAVAILABLE`,
+kind `TRANSIENT`, no cause). Only the failed exception has `errors()`: a frozen copy, with a constant
+message. `ValidatesWhenResolved.validateResolved()` returns on a pass and throws
+`DiwanContractsValidationFailedException`.
 
 `UncompromisedVerifier.verify(CharSequence value, int threshold)` returns `true` when the value
 was seen at most `threshold` times. A value of length 0 returns `false` without asking. An
-unreachable or failing answer is `verifierUnavailable()`; other `RuntimeException`s propagate; a
+unreachable or failing answer is a `new DiwanContractsValidationVerifierUnavailableException()`; other `RuntimeException`s propagate; a
 negative threshold is an `IllegalArgumentException`.
 
 `MessageBag` (package `support`) holds messages by key; `matching(pattern)` treats `*` as a
 wildcard and nothing else (a key equal to the pattern text has no special rank; use `get(key)` for
-one exact key); `DiwanContractsMessageEmptyException` has the code
-`MESSAGE_EMPTY` (kind `USAGE`, context key `key`). To test your own bag, add
+one exact key); `DiwanContractsMessageBagException` is the abstract base of the bag error; its one case is
+`DiwanContractsMessageEmptyException` with the code `MESSAGE_EMPTY` (kind `USAGE`, context key `key`). To test your own bag, add
 `org.aristonis:diwan-contracts-testing` (package `org.aristonis.diwan.contracts.testing.support`) as a test dependency and run
 `new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks by name prefix, such as
 `bag.add.` and `bag.merge.`.
@@ -183,7 +191,7 @@ checks, named `validator.<group>.<name>`, grouped in `ValidatorRunChecks`,
 `ValidatorRegisterChecks`, `ValidatorReportChecks`, `ValidatorInputChecks`,
 `ValidatorPathChecks`, `ValidatorContentChecks`, `ValidatorResultChecks`,
 `ValidatorTypeChecks`, `ValidatorFieldStopChecks`, `ValidatorRunStopChecks`,
-`ValidatorCastChecks` and `ValidatorFieldChecks`.
+`ValidatorCastChecks`, `ValidatorCastPathChecks` and `ValidatorFieldChecks`.
 
 To test your own `UncompromisedVerifier`, run
 `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`. The kit passes
@@ -257,9 +265,13 @@ Always:
 - Build the map with a `LinkedHashMap` (wrapped read-only if needed) when a value can be `null`.
   `Map.of` and `Map.copyOf` reject `null` values.
 - Catch `DiwanException` for a Diwan error, not `RuntimeException`.
-- Call `ConfigKeys.requireKey(key, maxKeyDepth())` or `ConfigKeys.requirePrefix(prefix, maxKeyDepth())`
-  first inside `get` and `keys` of a `ConfigSource`, so a bad key is one error everywhere. The one-argument
-  forms apply 32 segments.
+- Call `ConfigKeys.requireKey(full, maxKeyDepth())` or `ConfigKeys.requirePrefix(full, maxKeyDepth())`
+  first inside `get`, `keys` and `snapshot` of a `ConfigSource`, on the full key or prefix from
+  `ConfigKeys.join` or `joinPrefix`, so a bad key is one error everywhere and the error names the full
+  key. The one-argument forms apply 32 segments.
+- Take `snapshot(prefix)` where its values are used; it never shows a later change.
+- Give a snapshot the full path of its branch as `prefix()`, and an empty source for a missing,
+  value-only or stored-null prefix.
 - Read config through the named getters. From Kotlin call `getInt`, never
   `get(key, Int::class.java)`.
 - Override `getStringList` in a source that can change, also one that wraps a repository, so one

@@ -274,5 +274,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   typed getter converts it when it is used.
 - `ConfigRepository` Javadoc: in a nested tree a repository is built from, a null leaf and an empty
   map mean not set, and an empty list is a stored empty list.
+- The AI skill `diwan-contracts-usage` is split into a short `SKILL.md` and one file per topic in
+  `references/`. Copy the whole skill folder when you update it.
 - `Validator` Javadoc: when a parent and keys under it both have rules, the cast of a type rule on a
   map or list parent is not in the result.

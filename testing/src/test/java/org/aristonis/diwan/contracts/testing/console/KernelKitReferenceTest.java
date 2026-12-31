@@ -51,7 +51,7 @@ class KernelKitReferenceTest {
             "testing/src/main/java/org/aristonis/diwan/contracts/testing/console/KernelContract.java";
     private static final String CHANGELOG_FILE = "CHANGELOG_UNRELEASED.md";
     private static final String README_FILE = "README.md";
-    private static final String SKILL_FILE = "ai/skills/diwan-contracts-usage/SKILL.md";
+    private static final String SKILL_FILE = "ai/skills/diwan-contracts-usage/references/console.md";
     private static final String CHECK_NAMES_FILE =
             "testing/src/test/resources/org/aristonis/diwan/contracts/testing/console/"
                     + "kit-check-names.txt";
